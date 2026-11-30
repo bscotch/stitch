@@ -90,14 +90,11 @@ class FrameImage {
       this._zoom = zoom;
       FrameImage.frames.forEach((f) => f.zoom());
       elements.zoom.value = zoom.toFixed(1);
-      document.documentElement.style.setProperty('--zoom', `${zoom}`);
     },
     get zoom() {
       return this._zoom;
     },
 
-    displayWidth: sprite.width * sprite.zoom,
-    displayHieght: sprite.height * sprite.zoom,
   };
 
   /** @param {string} uri  */
@@ -127,7 +124,22 @@ class FrameImage {
         this.handleCrosshairEvent(e);
       });
     };
+    // The image can get resized by things other than the zoom, like
+    // loading or the panel becoming narrower than the zoomed image.
+    new ResizeObserver(() => this.updateDot()).observe(this.image);
     this.load();
+  }
+
+  /**
+   * The number of screen pixels per sprite pixel. This can be smaller than the
+   * zoom, since images are shrunk to fit the panel (by VSCode's default webview styles).
+   * @private
+   */
+  get scale() {
+    const displayWidth = this.image.getBoundingClientRect().width;
+    return displayWidth
+      ? displayWidth / FrameImage.dims.width
+      : FrameImage.dims.zoom;
   }
 
   /**
@@ -138,9 +150,10 @@ class FrameImage {
     assert(rect && typeof rect.left === 'number', 'Bounding rect not found');
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
-    // Normalize based on the zoom level
-    FrameImage.dims.xorigin = x / FrameImage.dims.zoom;
-    FrameImage.dims.yorigin = y / FrameImage.dims.zoom;
+    // Normalize based on the displayed size
+    const scale = this.scale;
+    FrameImage.dims.xorigin = x / scale;
+    FrameImage.dims.yorigin = y / scale;
   }
 
   zoom() {
@@ -155,10 +168,10 @@ class FrameImage {
   }
 
   updateDot() {
-    const x = FrameImage.dims.xorigin * FrameImage.dims.zoom;
-    const y = FrameImage.dims.yorigin * FrameImage.dims.zoom;
-    this.dot.style.left = x + 'px';
-    this.dot.style.top = y + 'px';
+    const scale = this.scale;
+    this.dot.style.left = FrameImage.dims.xorigin * scale + 'px';
+    this.dot.style.top = FrameImage.dims.yorigin * scale + 'px';
+    this.dot.style.setProperty('--scale', `${scale}`);
   }
   static updateDot() {
     for (const f of FrameImage.frames) {

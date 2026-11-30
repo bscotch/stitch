@@ -18,7 +18,6 @@
       --color-background: #0e0e0e;
       --color-text: #ffffff;
       --color-text-muted: rgb(169, 169, 169);
-      --zoom: 1;
     }
     body {
       font-size: var(--vscode-editor-font-size);
@@ -61,7 +60,8 @@
     }
     #frames img {
       position: relative;
-      border: 1px solid white;
+      /* Not a border, since that would offset the image from its box */
+      outline: 1px solid white;
       user-select: none;
       cursor: pointer;
     }
@@ -72,16 +72,19 @@
       font-weight: bold;
     }
     .crosshair {
-      --pixel: calc(1px * var(--zoom));
-      --width: calc(3 * var(--pixel));
-      --offset: calc(calc(var(--width) / -2) + calc(var(--pixel) / 2));
+      /* The displayed size of one sprite pixel (--scale is set per-frame) */
+      --pixel: calc(1px * var(--scale, 1));
+      /* Keep the crosshair visible when zoomed out */
+      --stroke: max(1px, var(--pixel));
+      --width: calc(3 * var(--stroke));
+      --offset: calc((var(--pixel) - var(--width)) / 2);
       width: var(--width);
       height: var(--width);
       background-color: transparent;
       position: absolute;
       transform: translate(var(--offset), var(--offset));
       pointer-events: none;
-      border: var(--pixel) solid red;
+      border: var(--stroke) solid red;
     }
   </style>
   <script>
