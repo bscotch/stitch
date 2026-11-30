@@ -5,6 +5,7 @@ import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, before, describe, it } from 'node:test';
 import {
+  CompletionItemKind,
   createConnection,
   createProtocolConnection,
   StreamMessageReader,
@@ -295,6 +296,10 @@ describe('GmlLanguageServer', function () {
     const symbols = await complete('\nglob', 5);
     assert.ok(symbols?.some((i) => i.label === 'global_function'));
     assert.ok(symbols?.some((i) => i.label === 'GLOBAL_SCRIPT_VAR'));
+    for (const name of ['o_child1', 'sp_new', 'Room1', 'audiogroup_default']) {
+      const asset = symbols?.find((i) => i.label === name);
+      assert.equal(asset?.kind, CompletionItemKind.Reference, name);
+    }
 
     const tags = await complete('/// @\n', 5, '@');
     assert.ok(tags?.some((i) => i.label === 'param'));

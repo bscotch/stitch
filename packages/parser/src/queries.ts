@@ -137,13 +137,16 @@ export class GmlQueries {
 
   /**
    * The symbols that can be referenced at an offset: locals, then `self`
-   * members, then globals. After a `.`, only members of what's before it.
+   * members, then globals (including assets). After a `.`, only members of
+   * what's before it.
    */
   symbolsInScopeAt(fileId: string, offset: number): SymbolEntry[] {
     const scope = this.scopeAt(fileId, offset);
     if (!scope) return [];
     const table = this.table;
-    const usable = (s: SymbolEntry) => !!s.def || !!s.native;
+    // (Assets aren't declared in code. Notes can't be referenced by it.)
+    const usable = (s: SymbolEntry) =>
+      !!s.def || !!s.native || (s.kind === 'asset' && s.assetKind !== 'notes');
     if (scope.dot) {
       if (scope.self === ids.globalShape || !scope.self) {
         // `global.`: only things defined in the project that live on `global`

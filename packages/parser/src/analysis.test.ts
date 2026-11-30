@@ -365,5 +365,35 @@ describe('Analysis', function () {
       const text = p.analyzer.getFile('objects/o_x/Create_0')!.text;
       assert.deepEqual(names(text.length), ['member']);
     });
+
+    it('lists assets, except where only members make sense (#314)', async function () {
+      const file = 'objects/o_x/Create_0';
+      const p = await analyzeFiles(
+        {
+          [file]:
+            'undeclared_read();\nglobal.thing = 1;\nvar s = { member: 1 };\n\nglobal.;\ns.',
+        },
+        {
+          assets: [
+            { name: 'o_other', kind: 'objects' },
+            { name: 'sp_sprite', kind: 'sprites' },
+            { name: 'A_Note', kind: 'notes' },
+          ],
+        },
+      );
+      const names = (offset: number) =>
+        p.queries.symbolsInScopeAt(file, offset).map((s) => s.name);
+      const inScope = names(p.at(file, '\n\n') + 1);
+      for (const n of ['o_x', 'o_other', 'sp_sprite', 's']) {
+        assert.ok(inScope.includes(n), n);
+      }
+      // Notes can't be referenced in code
+      assert.ok(!inScope.includes('A_Note'));
+      assert.ok(!inScope.includes('undeclared_read'));
+
+      assert.deepEqual(names(p.at(file, 'global.;') + 7), ['thing']);
+      const text = p.analyzer.getFile(file)!.text;
+      assert.deepEqual(names(text.length), ['member']);
+    });
   });
 });
