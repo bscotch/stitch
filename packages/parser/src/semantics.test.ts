@@ -203,6 +203,35 @@ describe('Semantics', function () {
       ]);
     });
 
+    it('lets macros inherit the docs of the function they alias (#313)', async function () {
+      const p = await analyzeFiles({
+        'scripts/Lib': [
+          '/// Publishes an event',
+          'function publish(e) {}',
+          'function undocumented() {}',
+          '/// The protocol',
+          'globalvar protocol;',
+          'protocol = {',
+          '  /// Sends a message',
+          '  send: function(m) {},',
+          '};',
+        ].join('\n'),
+        'scripts/A': [
+          '#macro event_publish publish',
+          '#macro event_send protocol.send',
+          '#macro event_undocumented undocumented',
+          'event_publish(1); event_send(1); event_undocumented();',
+        ].join('\n'),
+      });
+      const missing = fileDiagnostics(p.analyzer, 'scripts/A', {
+        missingDocs: 'info',
+      }).filter((d) => d.code === 'missing-docs');
+      assert.deepEqual(
+        missing.map((d) => d.message),
+        ['`event_undocumented` has no documentation.'],
+      );
+    });
+
     it('checks argument types (#91)', async function () {
       const p = await analyzeFiles({
         'scripts/A': [

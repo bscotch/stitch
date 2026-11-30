@@ -155,6 +155,31 @@ export class SymbolTable {
     return this.types.get(name) ?? this.base?.getType(name);
   }
 
+  /** The function a `Function` type refers to, if known */
+  functionOfType(type: Type): FunctionEntry | undefined {
+    if (type.kind !== 'Function') return undefined;
+    return this.getFunction(
+      type.entity ?? (type.name ? ids.fn(type.name) : undefined),
+    );
+  }
+
+  /**
+   * A symbol's description. A macro without its own docs that evaluates to
+   * a function inherits that function's description, since a macro is just
+   * an alias for its value.
+   */
+  descriptionOf(symbol: SymbolEntry): string | undefined {
+    if (symbol.description || symbol.kind !== 'macro') {
+      return symbol.description;
+    }
+    const fns = new Set(
+      symbol.type.map((t) => this.functionOfType(t)).filter((f) => !!f),
+    );
+    if (fns.size !== 1) return undefined;
+    const [fn] = fns;
+    return fn.description || this.getSymbol(fn.symbol)?.description;
+  }
+
   /**
    * Find a member of a shape, searching its parents. Records the lookup
    * on every shape it visits, so that adding the member to any of them

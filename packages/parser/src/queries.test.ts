@@ -39,6 +39,29 @@ describe('Queries', function () {
     );
   });
 
+  it('gives function-valued macros the function docs (#313)', async function () {
+    const p = await analyzeFiles({
+      'scripts/Lib': lib,
+      'scripts/Macros': [
+        '#macro point_alias Point',
+        '/// My own docs',
+        '#macro add_alias add',
+      ].join('\n'),
+      'scripts/Use': 'var a = new point_alias(1);\nvar b = add_alias(a);',
+    });
+    const alias = p.queries.hover(
+      'scripts/Use',
+      p.at('scripts/Use', 'point_alias'),
+    );
+    assert.ok(alias?.text.includes('Makes a point.'));
+    assert.ok(
+      alias?.text.some((t) => t.includes('@param* `x` - The x position')),
+    );
+
+    const own = p.queries.hover('scripts/Use', p.at('scripts/Use', 'add_alias'));
+    assert.equal(own?.text[0], 'My own docs');
+  });
+
   it('finds definitions, type definitions and references', async function () {
     const p = await analyzeFiles({ 'scripts/Lib': lib, 'scripts/Use': use });
     const def = p.queries.definition('scripts/Use', p.at('scripts/Use', 'add'));

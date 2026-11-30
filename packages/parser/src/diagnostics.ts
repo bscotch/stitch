@@ -156,8 +156,13 @@ export function fileDiagnostics(
   const missingDocs = options.missingDocs ?? 'off';
   if (missingDocs !== 'off') {
     for (const symbol of analyzer.globalsDeclaredIn(fileId)) {
-      if (symbol.native || symbol.def?.file !== fileId || symbol.description)
+      if (
+        symbol.native ||
+        symbol.def?.file !== fileId ||
+        table.descriptionOf(symbol)
+      ) {
         continue;
+      }
       if (
         !['function', 'constructor', 'enum', 'macro', 'variable'].includes(
           symbol.kind,

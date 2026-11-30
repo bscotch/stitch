@@ -219,10 +219,12 @@ export class GmlQueries {
 
   /** The function a type refers to, if any */
   functionOf(type: Type): FunctionEntry | undefined {
-    if (type.kind !== 'Function') return undefined;
-    return this.table.getFunction(
-      type.entity ?? (type.name ? ids.fn(type.name) : undefined),
-    );
+    return this.table.functionOfType(type);
+  }
+
+  /** A symbol's description, including any it inherits (e.g. macros) */
+  descriptionOf(symbol: SymbolEntry): string | undefined {
+    return this.table.descriptionOf(symbol);
   }
 
   /** The shape a type's members come from, if any */
@@ -252,11 +254,12 @@ export class GmlQueries {
   describe(symbol: SymbolEntry): { code: string[]; text: string[] } {
     const code = new Set<string>();
     const text = new Set<string>();
-    if (symbol.description) text.add(symbol.description);
+    const description = this.descriptionOf(symbol);
+    if (description) text.add(description);
     const fn = this.table.getFunction(symbol.fn);
     if (fn) {
       code.add(this.formatSignature(fn));
-      if (fn.description && fn.description !== symbol.description) {
+      if (fn.description && fn.description !== description) {
         text.add(fn.description);
       }
       const details = this.functionDetails(fn);
@@ -266,7 +269,11 @@ export class GmlQueries {
     for (const type of symbol.type) {
       const typeFn = this.functionOf(type);
       if (typeFn) {
-        if (typeFn !== fn) code.add(this.formatSignature(typeFn));
+        if (typeFn !== fn) {
+          code.add(this.formatSignature(typeFn));
+          const details = this.functionDetails(typeFn);
+          if (details) text.add(details);
+        }
         continue;
       }
       code.add(
