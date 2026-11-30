@@ -133,6 +133,8 @@ export interface MemberContribution {
   idx?: number;
   /** For enum members, their value (when known) */
   value?: number;
+  /** From the object editor: docs in code take precedence for type and description */
+  editor?: boolean;
 }
 
 /** Entities a file defines that nothing else contributes to */

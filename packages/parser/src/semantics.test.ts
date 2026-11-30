@@ -163,6 +163,121 @@ describe('Semantics', function () {
       assert.equal(p.typeAt('objects/o_child/Create_0', 'label'), 'String');
       assert.deepEqual(codes(p, 'objects/o_base/Step_0'), []);
     });
+
+    /** A project whose `o_enemy` has one variable from the object editor */
+    const withVariable = (
+      variable: { name: string; varType: number; value?: string },
+      code: Record<string, string>,
+    ) =>
+      analyzeFiles(
+        { 'objects/obj_player/Create_0': 'hp = 10;', ...code },
+        {
+          assets: [
+            { name: 'obj_player', kind: 'objects' },
+            { name: 'spr_player', kind: 'sprites' },
+            {
+              name: 'o_enemy',
+              kind: 'objects',
+              variables: [{ ...variable, file: 'objects/o_enemy/o_enemy.yy' }],
+            },
+            { name: 'o_child', kind: 'objects', parent: 'o_enemy' },
+          ],
+        },
+      );
+    const step = 'objects/o_enemy/Step_0';
+
+    it('types asset variables by their default (#312)', async function () {
+      const p = await withVariable(
+        { name: 'player', varType: 5, value: 'obj_player' },
+        { [step]: 'player.x = 10;\nplayer.hp -= 1;' },
+      );
+      assert.equal(p.typeAt(step, 'player'), 'Asset.GMObject.obj_player');
+      assert.equal(
+        p.defAt(step, 'hp'),
+        p.declaration('objects/obj_player/Create_0', 'hp'),
+      );
+      assert.deepEqual(codes(p, step), []);
+    });
+
+    it('allows dot access on assets of unknown kind', async function () {
+      for (const value of ['noone', '', undefined, 'obj_deleted']) {
+        const p = await withVariable(
+          { name: 'player', varType: 5, value },
+          { [step]: 'player.x = 10;' },
+        );
+        assert.equal(p.typeAt(step, 'player'), 'Asset');
+        assert.deepEqual(codes(p, step), []);
+      }
+      const p = await withVariable(
+        { name: 'icon', varType: 5, value: 'spr_player' },
+        { [step]: 'icon.x = 10;' },
+      );
+      assert.equal(p.typeAt(step, 'icon'), 'Asset.GMSprite.spr_player');
+      assert.deepEqual(codes(p, step), ['invalid-operation']);
+    });
+
+    it('includes the types of values assigned to asset variables', async function () {
+      const p = await withVariable(
+        { name: 'target', varType: 5, value: 'spr_player' },
+        {
+          'objects/o_enemy/Create_0': 'target = { value: 1 };',
+          [step]: 'target.value += 1;',
+        },
+      );
+      assert.equal(
+        p.defAt(step, 'value'),
+        p.declaration('objects/o_enemy/Create_0', 'value'),
+      );
+      assert.deepEqual(codes(p, step), []);
+    });
+
+    it('lets docs override the type and description (#312)', async function () {
+      for (const varType of [0, 4, 5]) {
+        for (const doc of [
+          '/// @instancevar {Asset.GMobject.obj_player} player The player instance.\n',
+          '/// @type {Asset.GMObject.obj_player} The player instance.\nplayer = noone;\n',
+        ]) {
+          for (const file of [
+            'objects/o_enemy/Create_0',
+            'objects/o_child/Create_0',
+          ]) {
+            const p = await withVariable(
+              { name: 'player', varType, value: 'noone' },
+              {
+                [file]: `event_inherited();\n${doc}`,
+                [step]: 'player.hp = 10;',
+              },
+            );
+            assert.equal(p.typeAt(step, 'player'), 'Asset.GMObject.obj_player');
+            assert.deepEqual(codes(p, step), []);
+            const symbol = p.symbolAt(step, 'player');
+            assert.equal(symbol?.def?.file, 'objects/o_enemy/o_enemy.yy');
+            assert.equal(
+              symbol?.description,
+              'The player instance.\n\nDefined in the object editor (default: `noone`).',
+            );
+          }
+        }
+      }
+    });
+
+    it('restores the editor type when docs are removed', async function () {
+      const create = 'objects/o_enemy/Create_0';
+      const p = await withVariable(
+        { name: 'player', varType: 2, value: 'x' },
+        {
+          [create]: '/// @instancevar {Real} player Documented.',
+          [step]: 'player = player;',
+        },
+      );
+      assert.equal(p.typeAt(step, 'player'), 'Real');
+      p.update(create, '');
+      assert.equal(p.typeAt(step, 'player'), 'String');
+      assert.equal(
+        p.symbolAt(step, 'player')?.description,
+        'Defined in the object editor (default: `x`).',
+      );
+    });
   });
 
   describe('reported issues', function () {

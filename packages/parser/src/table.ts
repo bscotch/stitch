@@ -581,6 +581,12 @@ export class ProjectTable {
     // before any of its code runs
     for (const asset of this.project.assets) {
       for (const variable of asset.variables ?? []) {
+        // An asset variable's default is only evidence of its type: it can be
+        // overridden per instance, and reassigned
+        const type =
+          variable.varType === 5
+            ? { inferredType: this.assetVariableType(variable.value) }
+            : { declaredType: this.objectVariableType(variable.varType) };
         this.addContribution(variable.file, {
           shape: ids.objectShape(asset.name),
           name: variable.name,
@@ -589,9 +595,10 @@ export class ProjectTable {
           end: 0,
           priority: -1,
           kind: 'variable',
-          declaredType: this.objectVariableType(variable.varType),
+          ...type,
           description: `Defined in the object editor${variable.value !== undefined ? ` (default: \`${variable.value}\`)` : ''}.`,
           instance: true,
+          editor: true,
         });
       }
     }
@@ -622,13 +629,21 @@ export class ProjectTable {
         return [{ kind: 'String' }];
       case 3:
         return [{ kind: 'Bool' }];
-      case 5:
-        return [{ kind: 'Asset' }];
       case 7:
         return [this.natives.getType('Constant.Color') ?? { kind: 'Real' }];
       default:
         return [{ kind: 'Any' }];
     }
+  }
+
+  /** The type of an asset variable, given its default value (an asset's name) */
+  protected assetVariableType(value: string | undefined): Type[] {
+    const symbol = value
+      ? this.table.symbols.get(ids.global(value))
+      : undefined;
+    const isKnown =
+      symbol?.kind === 'asset' && assetTypeKinds[symbol.assetKind ?? ''];
+    return isKnown ? [...symbol.type] : [{ kind: 'Asset' }];
   }
 
   protected addContribution(fileId: string, c: MemberContribution) {
@@ -843,7 +858,16 @@ export function deriveSymbol(
   );
   const def = sorted[0];
   if (def.alias) return { alias: def.alias };
-  const declared = sorted.find((c) => c.declaredType?.length)?.declaredType;
+  // Docs in code win over what's set in the object editor
+  const editor = sorted.find((c) => c.editor);
+  const inCode = editor ? sorted.filter((c) => !c.editor) : sorted;
+  const declared =
+    inCode.find((c) => c.declaredType?.length)?.declaredType ??
+    editor?.declaredType;
+  const descriptions = [
+    inCode.find((c) => c.description)?.description,
+    editor?.description,
+  ].filter((d) => !!d);
   // Without a declared type, a variable's type is everything assigned to it
   const inferred = union(...sorted.map((c) => c.inferredType));
   const withFn = def.fn ? def : sorted.find((c) => c.fn);
@@ -860,7 +884,7 @@ export function deriveSymbol(
     kind,
     def: { file: def.file, start: def.start, end: def.end },
     type: declared ?? inferred,
-    description: sorted.find((c) => c.description)?.description,
+    description: descriptions.join('\n\n') || undefined,
     fn: withFn?.fn,
     shape: sorted.find((c) => c.shapeRef)?.shapeRef,
     idx: def.idx,

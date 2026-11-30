@@ -1900,8 +1900,11 @@ export class Checker {
     });
     this.pushScope(dotStart, Math.max(node.property.end, dotStart), true);
     this.frames.pop();
-    // (Variables are often initialized to `undefined`, so that's allowed)
-    const known = objectType.filter((t) => t.kind !== 'Undefined');
+    // (Variables are often initialized to `undefined`, so that's allowed.
+    // An asset of unknown kind might be an object.)
+    const known = objectType.filter(
+      (t) => t.kind !== 'Undefined' && t.kind !== 'Asset',
+    );
     if (!chosen && known.length && !isUntyped(known)) {
       this.diagnostic(
         'invalid-operation',
