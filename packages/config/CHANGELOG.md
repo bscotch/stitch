@@ -1,5 +1,11 @@
 # @bscotch/stitch-config Changelog
 
+## 0.7.2 (2026-11-25)
+
+### Fixes
+
+- Made it so that "$schema" is no longer a required field for Stitch config files. (This was an incidental regression caused by the upgrade to Zod4)
+
 ## 0.7.0 (2026-01-09)
 
 ### Features

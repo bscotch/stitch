@@ -1,5 +1,13 @@
 # @bscotch/gml-parser Changelog
 
+## 3.0.2 (2026-11-30)
+
+### Fixes
+
+- Variables defined in the object editor are now typed by their default asset, and can be documented with @instancevar and @type.
+- Autocomplete now includes resources (objects, sprites, rooms, etc.) again.
+- Macros that unambiguously resolve to functions now inherit their docs (if not overridden on the macro definition).
+
 ## 3.0.1 (2026-11-24)
 
 ### Fixes

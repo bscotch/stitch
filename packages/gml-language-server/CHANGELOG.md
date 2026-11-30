@@ -1,5 +1,11 @@
 # @bscotch/gml-language-server Changelog
 
+## 1.1.3 (2026-11-30)
+
+### Fixes
+
+- Autocomplete now includes resources (objects, sprites, rooms, etc.) again.
+
 ## 1.1.1 (2026-11-24)
 
 ### Fixes

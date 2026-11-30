@@ -1,5 +1,11 @@
 # Stitch Changelog
 
+## 2.2.1 (2026-11-30)
+
+### Fixes
+
+- In the sprite viewer, the sprite's origin position no longer ends up in the wrong place when the window is shrunk down to less than 100% its normal width. (This was causing origins to be put in the wrong place!)
+
 ## 2.2.0 (2026-11-25)
 
 ### Docs
