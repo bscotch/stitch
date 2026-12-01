@@ -1,0 +1,89 @@
+/* Approximations of VSCode's default themes. Add variables as views need them. */
+body {
+	--vscode-font-family: system-ui, sans-serif;
+	--vscode-font-size: 13px;
+	--vscode-editor-font-family: monospace;
+	padding: 0 20px;
+	background-color: var(--vscode-editor-background);
+}
+body.vscode-dark {
+	color-scheme: dark;
+	--vscode-foreground: #cccccc;
+	--vscode-descriptionForeground: #9d9d9d;
+	--vscode-errorForeground: #f85149;
+	--vscode-editorWarning-foreground: #cca700;
+	--vscode-textLink-foreground: #4daafc;
+	--vscode-editor-background: #1f1f1f;
+	--vscode-editorWidget-background: #202020;
+	--vscode-widget-border: #313131;
+	--vscode-input-background: #313131;
+	--vscode-input-foreground: #cccccc;
+	--vscode-input-border: #3c3c3c;
+	--vscode-focusBorder: #0078d4;
+	--vscode-button-background: #0078d4;
+	--vscode-button-foreground: #ffffff;
+	--vscode-button-hoverBackground: #026ec1;
+	--vscode-button-secondaryBackground: #313131;
+	--vscode-button-secondaryForeground: #cccccc;
+	--vscode-button-secondaryHoverBackground: #3c3c3c;
+	--vscode-inputOption-activeBackground: #2489db82;
+	--vscode-inputOption-activeForeground: #ffffff;
+	--vscode-inputOption-activeBorder: #2488db;
+	--vscode-toolbar-hoverBackground: #5a5d5e50;
+	--vscode-editor-findMatchBackground: #9e6a03;
+	--vscode-editor-findMatchHighlightBackground: #ea5c0055;
+}
+body.vscode-light {
+	color-scheme: light;
+	--vscode-foreground: #3b3b3b;
+	--vscode-descriptionForeground: #3b3b3b;
+	--vscode-errorForeground: #f85149;
+	--vscode-editorWarning-foreground: #bf8803;
+	--vscode-textLink-foreground: #005fb8;
+	--vscode-editor-background: #ffffff;
+	--vscode-editorWidget-background: #f8f8f8;
+	--vscode-widget-border: #e5e5e5;
+	--vscode-input-background: #ffffff;
+	--vscode-input-foreground: #3b3b3b;
+	--vscode-input-border: #cecece;
+	--vscode-focusBorder: #005fb8;
+	--vscode-button-background: #005fb8;
+	--vscode-button-foreground: #ffffff;
+	--vscode-button-hoverBackground: #0258a8;
+	--vscode-button-secondaryBackground: #e5e5e5;
+	--vscode-button-secondaryForeground: #3b3b3b;
+	--vscode-button-secondaryHoverBackground: #cccccc;
+	--vscode-inputOption-activeBackground: #bed6ed;
+	--vscode-inputOption-activeForeground: #000000;
+	--vscode-inputOption-activeBorder: #005fb8;
+	--vscode-toolbar-hoverBackground: #b8b8b850;
+	--vscode-editor-findMatchBackground: #a8ac94;
+	--vscode-editor-findMatchHighlightBackground: #ea5c0055;
+}
+body.vscode-high-contrast {
+	color-scheme: dark;
+	--vscode-foreground: #ffffff;
+	--vscode-descriptionForeground: #ffffffb3;
+	--vscode-errorForeground: #f48771;
+	--vscode-editorWarning-foreground: #ffd370;
+	--vscode-textLink-foreground: #21a6ff;
+	--vscode-contrastBorder: #6fc3df;
+	--vscode-editor-background: #000000;
+	--vscode-editorWidget-background: #0c141f;
+	--vscode-widget-border: #6fc3df;
+	--vscode-input-background: #000000;
+	--vscode-input-foreground: #ffffff;
+	--vscode-input-border: #6fc3df;
+	--vscode-focusBorder: #f38518;
+	--vscode-button-background: #000000;
+	--vscode-button-foreground: #ffffff;
+	--vscode-button-border: #6fc3df;
+	--vscode-button-secondaryForeground: #ffffff;
+	--vscode-inputOption-activeForeground: #ffffff;
+	--vscode-inputOption-activeBorder: #f38518;
+}
+#dev-theme {
+	position: fixed;
+	bottom: 0;
+	left: 0;
+}

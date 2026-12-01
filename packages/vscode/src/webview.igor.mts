@@ -1,24 +1,32 @@
 import type {
-  IgorExitedMessage,
   IgorWebviewConfig,
-  IgorWebviewExtensionPostLogs,
   IgorWebviewExtensionPostRun,
+  IgorWebviewExtensionPosts,
   IgorWebviewLog,
   IgorWebviewPosts,
 } from '@local-vscode/shared';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import vscode from 'vscode';
-import html from '../webviews/build/igor.html';
 import { assertLoudly } from './assert.mjs';
 import { stitchConfig } from './config.mjs';
 import { StitchEvents, stitchEvents } from './events.mjs';
 import type { StitchWorkspace } from './extension.workspace.mjs';
 import { registerCommand } from './lib.mjs';
 import { assetMainFile } from './tree.items.mjs';
+import { WebviewHost } from './webviews.host.mjs';
+
+/** The latest run, for showing in the view whenever it (re)loads */
+interface IgorSession {
+  run: IgorWebviewExtensionPostRun;
+  logs: IgorWebviewLog[];
+  exitCode: number | null;
+}
 
 export class StitchIgorView implements vscode.WebviewViewProvider {
   readonly viewType = 'bscotch-stitch-igor';
+  session?: IgorSession;
   protected container?: vscode.WebviewView;
+  protected host?: WebviewHost<'igor'>;
   protected lastRequest?: StitchEvents.RequestRunInWebview['payload'][0];
   protected runner?: ChildProcessWithoutNullStreams;
 
@@ -28,51 +36,50 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
     await vscode.commands.executeCommand(`${this.viewType}.focus`);
   }
 
-  resolveWebviewView(webviewView: vscode.WebviewView): void | Thenable<void> {
-    if (this.container) return;
-    this.container = webviewView;
-    const webview = webviewView.webview;
-    webview.options = { enableScripts: true, enableCommandUris: true };
-    webview.html = this.getWebviewContent(webview);
-    webview.onDidReceiveMessage(async (e: IgorWebviewPosts) => {
-      if (e.kind === 'open') {
-        // Go to the asset in the editor
-        const asset = this.workspace
-          .getActiveProject()
-          ?.getAssetByName(e.asset);
-        assertLoudly(asset, `Asset not found: ${e.asset}`);
-        const file =
-          (asset.isKind('objects') && e.event
-            ? asset.getEventFile(e.event)
-            : undefined) ?? assetMainFile(asset);
-        const editor = await vscode.window.showTextDocument(
-          vscode.Uri.file(file),
-        );
-        // Go to the line
-        if (e.line) {
-          const line = e.line - 1;
-          const range = editor.document.lineAt(line).range;
-          editor.selection = new vscode.Selection(range.start, range.start);
-          editor.revealRange(range);
-        }
-      }
+  /** Called by VSCode each time it creates the view (e.g. after it was closed) */
+  resolveWebviewView(view: vscode.WebviewView): void {
+    this.container = view;
+    this.host = new WebviewHost(view.webview, {
+      extensionUri: this.workspace.ctx.extensionUri,
+      view: 'igor',
+      onMessage: (message) => this.onMessage(message),
+    });
+    view.onDidDispose(() => {
+      if (this.container !== view) return;
+      this.container = undefined;
+      this.host = undefined;
     });
   }
 
-  protected getWebviewContent(webview: vscode.Webview) {
-    let preparedHtml = html;
-    // Add the <base> tag so that relative paths work
-    const basePath = vscode.Uri.joinPath(
-      this.workspace.ctx.extensionUri,
-      'webviews',
-      'build',
-    );
-    const compatibleBasePath = webview.asWebviewUri(basePath);
-    preparedHtml = preparedHtml.replace(
-      '<head>',
-      `<head><base href="${compatibleBasePath}/">`,
-    );
-    return preparedHtml;
+  protected async onMessage(message: IgorWebviewPosts) {
+    if (message.kind === 'ready') {
+      if (this.session) this.post({ kind: 'snapshot', ...this.session });
+    } else if (message.kind === 'open') {
+      // Go to the asset in the editor
+      const asset = this.workspace
+        .getActiveProject()
+        ?.getAssetByName(message.asset);
+      assertLoudly(asset, `Asset not found: ${message.asset}`);
+      const file =
+        (asset.isKind('objects') && message.event
+          ? asset.getEventFile(message.event)
+          : undefined) ?? assetMainFile(asset);
+      const editor = await vscode.window.showTextDocument(
+        vscode.Uri.file(file),
+      );
+      // Go to the line
+      if (message.line) {
+        const line = message.line - 1;
+        const range = editor.document.lineAt(line).range;
+        editor.selection = new vscode.Selection(range.start, range.start);
+        editor.revealRange(range);
+      }
+    }
+  }
+
+  protected post(message: IgorWebviewExtensionPosts) {
+    // When hidden, the view will get everything once it's shown again
+    if (this.container?.visible) void this.host?.post(message);
   }
 
   protected async getConfig(): Promise<IgorWebviewConfig> {
@@ -85,10 +92,9 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
   }
 
   async refreshConfig() {
-    this.container?.webview.postMessage({
-      kind: 'config',
-      config: await this.getConfig(),
-    });
+    const config = await this.getConfig();
+    if (this.session) this.session.run.config = config;
+    this.post({ kind: 'config', config });
   }
 
   kill() {
@@ -107,11 +113,9 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
   }
 
   async run(event: StitchEvents.RequestRunInWebview['payload'][0]) {
-    await this.reveal(); // So that VSCode creates the container
-    assertLoudly(
-      this.container,
-      'Runner container not initialized! Please try again.',
-    );
+    // The view might still be loading after this, in which
+    // case it'll get the whole session once it's ready
+    await this.reveal();
     this.kill();
     // Make sure our config is up to date for styling
     this.lastRequest = event;
@@ -124,36 +128,43 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
       projectDir: event.project.dir.absolute,
       config: await this.getConfig(),
     };
-    const webview = this.container.webview;
+    const session: IgorSession = { run: runMessage, logs: [], exitCode: null };
+    this.session = session;
 
     // Tell the view we're about to run!
-    await webview.postMessage(runMessage);
+    this.post(runMessage);
 
     // No shell: the arguments are passed through exactly as built
-    this.runner = spawn(event.command.cmd, event.command.args, {
+    const runner = spawn(event.command.cmd, event.command.args, {
       cwd: event.command.cwd,
       env: {
         ...event.command.env,
         STITCH_VSCODE_RUNNER: 'custom',
       },
     });
-    this.runner.stdout.on('data', (data) => {
-      webview.postMessage(messagesFromStdio(data, 'stdout'));
-    });
-    this.runner.stderr.on('data', (data) => {
-      webview.postMessage(messagesFromStdio(data, 'stderr'));
-    });
-    this.runner.on('exit', (code) => {
-      this.runner = undefined;
-      webview.postMessage({
-        kind: 'exited',
-        code,
-      } satisfies IgorExitedMessage);
+    this.runner = runner;
+
+    // A killed runner can still have output after the next one has started
+    const isCurrent = () => this.session === session;
+    const addLogs = (data: Buffer, stream: 'stdout' | 'stderr') => {
+      if (!isCurrent()) return;
+      const logs = logsFromStdio(data, stream);
+      session.logs.push(...logs);
+      this.post({ kind: 'log', logs });
+    };
+    runner.stdout.on('data', (data) => addLogs(data, 'stdout'));
+    runner.stderr.on('data', (data) => addLogs(data, 'stderr'));
+    runner.on('exit', (code) => {
+      if (this.runner === runner) this.runner = undefined;
+      if (!isCurrent()) return;
+      session.exitCode = code;
+      this.post({ kind: 'exited', code });
     });
   }
 
   static register(workspace: StitchWorkspace) {
     const igorView = new StitchIgorView(workspace);
+    workspace.igorView = igorView;
     stitchEvents.on('request-run-project-in-webview', (payload) => {
       void igorView.run(payload);
     });
@@ -164,10 +175,10 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
     return [
       vscode.window.registerWebviewViewProvider(igorView.viewType, igorView),
       registerCommand('stitch.runner.toggleSearchWidget', () => {
-        igorView.container?.webview.postMessage({ kind: 'toggle-search' });
+        igorView.post({ kind: 'toggle-search' });
       }),
       registerCommand('stitch.runner.toggleLineWrap', () => {
-        igorView.container?.webview.postMessage({ kind: 'toggle-line-wrap' });
+        igorView.post({ kind: 'toggle-line-wrap' });
       }),
       registerCommand('stitch.runner.refresh', () => {
         void igorView.refreshConfig();
@@ -176,14 +187,13 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
   }
 }
 
-function messagesFromStdio(
+function logsFromStdio(
   data: Buffer,
-  stream: 'stdout' | 'stderr',
-): IgorWebviewExtensionPostLogs {
-  const logs: IgorWebviewLog[] = data
+  kind: IgorWebviewLog['kind'],
+): IgorWebviewLog[] {
+  return data
     .toString()
     .split(/\r?\n/)
-    .map((message) => ({ kind: stream, message }))
-    .filter((x) => !!x.message);
-  return { kind: 'log', logs };
+    .filter((message) => !!message)
+    .map((message) => ({ kind, message }));
 }

@@ -49,14 +49,14 @@ export async function activateStitchExtension(
 
   await workspace.clearProjects();
 
-  // Dev-only watcher: reload window when files in dist/ or assets/ change,
+  // Dev-only watcher: reload window when built files change,
   // debounced so rapid changes only trigger one reload.
   if (ctx.extensionMode === vscode.ExtensionMode.Development) {
     const scheduleReload = debounce(() => {
       console.log('Extension source updated. Reloading!');
       void vscode.commands.executeCommand('workbench.action.reloadWindow');
     }, 100);
-    for (const pattern of ['dist/**', 'assets/**']) {
+    for (const pattern of ['dist/**', 'assets/**', 'webviews/build/**']) {
       const watcher = vscode.workspace.createFileSystemWatcher(
         new vscode.RelativePattern(ctx.extensionPath, pattern),
       );

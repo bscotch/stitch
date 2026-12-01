@@ -1,9 +1,18 @@
 {
-	"extends": "$app/tsconfig",
 	"compilerOptions": {
+		"target": "esnext",
+		"module": "esnext",
+		"moduleResolution": "bundler",
+		"lib": ["esnext", "DOM", "DOM.Iterable"],
+		"types": ["vite/client", "vscode-webview", "node"],
+		"allowImportingTsExtensions": true,
+		"erasableSyntaxOnly": true,
+		"isolatedModules": true,
+		"verbatimModuleSyntax": true,
+		"skipLibCheck": true,
+		"noEmit": true,
 		"sourceMap": true,
 		"strict": true
 	},
-	"include": ["src", "vite.config.ts"],
-	"exclude": ["src/service-worker"]
+	"include": ["src", "vite.config.ts"]
 }

@@ -2,14 +2,8 @@
 	import CaseSensitiveIcon from '#lib/icons/CaseSensitiveIcon.svelte';
 	import RegexIcon from '#lib/icons/RegexIcon.svelte';
 	import WholeWordIcon from '#lib/icons/WholeWordIcon.svelte';
-	import { createEventDispatcher } from 'svelte';
 	import SearchIcon from './icons/SearchIcon.svelte';
 	import type { SearchProps } from './search.js';
-
-	const dispatch = createEventDispatcher<{
-		change: SearchProps;
-		close: undefined;
-	}>();
 
 	let {
 		caseSensitive,
@@ -17,7 +11,13 @@
 		wholeWord,
 		query,
 		results,
-	}: SearchProps & { results?: HTMLElement[] } = $props();
+		onchange,
+		onclose
+	}: SearchProps & {
+		results?: HTMLElement[];
+		onchange: (props: SearchProps) => void;
+		onclose: () => void;
+	} = $props();
 
 	let currentResultIdx = $state(0);
 	let total = $derived(results?.length || 0);
@@ -64,7 +64,7 @@
 			clearTimeout(updateTimeout);
 		}
 		updateTimeout = setTimeout(() => {
-			dispatch('change', { caseSensitive, regex, query, wholeWord });
+			onchange({ caseSensitive, regex, query, wholeWord });
 			updateTimeout = undefined;
 			currentResultIdx = 0;
 			if (query && queryHistory.at(-1) !== query) {
@@ -77,12 +77,13 @@
 <search>
 	<span class="search-field">
 		<SearchIcon --icon-width="0.6em" />
+		<!-- svelte-ignore a11y_autofocus -->
 		<input
 			autofocus
 			bind:value={query}
-			on:keyup={(event) => {
+			onkeyup={(event) => {
 				if (event.key === 'Escape') {
-					dispatch('close');
+					onclose();
 				} else if (event.key === 'ArrowUp') {
 					goToPrior();
 				} else if (event.key === 'ArrowDown') {
@@ -98,7 +99,7 @@
 			<button
 				title="Toggle Case Sensitive search"
 				class={'option ' + (caseSensitive ? 'active' : 'inactive')}
-				on:click={() => {
+				onclick={() => {
 					caseSensitive = !caseSensitive;
 					update();
 				}}
@@ -108,7 +109,7 @@
 			<button
 				title="Toggle Whole Word search"
 				class={'option ' + (wholeWord ? 'active' : 'inactive')}
-				on:click={() => {
+				onclick={() => {
 					wholeWord = !wholeWord;
 					if (wholeWord) regex = false; // wholeWord and regex are mutually exclusive
 					update();
@@ -119,7 +120,7 @@
 			<button
 				title="Toggle Regular Expression search"
 				class={'option ' + (regex ? 'active' : 'inactive')}
-				on:click={() => {
+				onclick={() => {
 					regex = !regex;
 					if (regex) wholeWord = false; // wholeWord and regex are mutually exclusive
 					update();
@@ -134,10 +135,10 @@
 			{:else}
 				<span class={`tally ${query ? 'no-results' : ''}`}>0/0</span>
 			{/if}
-			<button disabled={!total} class="option" title="Prior Result" on:click={() => goToPrior()}>
+			<button disabled={!total} class="option" title="Prior Result" onclick={() => goToPrior()}>
 				▲
 			</button>
-			<button disabled={!total} class="option" title="Next Result" on:click={() => goToNext()}>
+			<button disabled={!total} class="option" title="Next Result" onclick={() => goToNext()}>
 				▼
 			</button>
 		</span>
@@ -150,7 +151,7 @@
 		grid-template-columns: 1fr auto;
 		align-items: center;
 		gap: 0.25em;
-		background-color: var(--color-background);
+		background-color: var(--color-background-widget);
 		width: 100%;
 		font-size: 1em;
 	}
@@ -192,7 +193,7 @@
 	}
 	button.option {
 		background-color: transparent;
-		border: none;
+		border: 1px solid transparent;
 		color: inherit;
 		padding: 0.25em 0.4em;
 		display: flex;
@@ -200,15 +201,14 @@
 		justify-content: center;
 	}
 	button.option:hover {
-		background-color: rgba(90, 93, 94, 0.5);
+		background-color: var(--vscode-toolbar-hoverBackground);
 	}
 	button.option.active {
-		color: #ffffff;
-		border-color: #2488db;
-		background-color: rgba(36, 137, 219, 0.51);
+		color: var(--vscode-inputOption-activeForeground);
+		border-color: var(--vscode-inputOption-activeBorder, transparent);
+		background-color: var(--vscode-inputOption-activeBackground);
 	}
 	.tally {
-		--color-border: rgb(84, 84, 84);
 		font-size: 0.75em;
 		padding-inline: 0.4em;
 		border-inline: 1px solid var(--color-border);

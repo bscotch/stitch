@@ -1,0 +1,68 @@
+import type { WebviewMessages } from '@local-vscode/shared';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import vscode from 'vscode';
+
+export interface WebviewHostOptions<View extends keyof WebviewMessages> {
+  extensionUri: vscode.Uri;
+  /** The name of the view's page in the `webviews` project */
+  view: View;
+  onMessage: (
+    message: WebviewMessages[View]['toExtension'],
+  ) => void | Promise<void>;
+  /** Folders with files that the view can load, in addition to its own */
+  resourceRoots?: vscode.Uri[];
+}
+
+/**
+ * Shows a page from the `webviews` project in one of VSCode's webviews.
+ *
+ * Messages aren't kept for webviews that aren't loaded (yet, or because
+ * they're hidden). Instead, respond to the `ready` message, which is
+ * sent every time the page loads, with everything the page needs.
+ */
+export class WebviewHost<View extends keyof WebviewMessages> {
+  readonly webview: vscode.Webview;
+
+  constructor(webview: vscode.Webview, options: WebviewHostOptions<View>) {
+    this.webview = webview;
+    const root = vscode.Uri.joinPath(options.extensionUri, 'webviews', 'build');
+    webview.options = {
+      enableScripts: true,
+      localResourceRoots: [root, ...(options.resourceRoots ?? [])],
+    };
+    // Before loading the page, so that its messages can't be missed
+    webview.onDidReceiveMessage(options.onMessage);
+    webview.html = compileHtml(webview, root, options.view);
+  }
+
+  post(message: WebviewMessages[View]['toWebview']) {
+    return this.webview.postMessage(message);
+  }
+}
+
+function compileHtml(webview: vscode.Webview, root: vscode.Uri, view: string) {
+  // Not bundled into the extension, so that it always matches the other built files
+  const html = fs.readFileSync(
+    vscode.Uri.joinPath(root, `${view}.html`).fsPath,
+    'utf8',
+  );
+  const nonce = crypto.randomBytes(16).toString('base64');
+  const csp = [
+    `default-src 'none'`,
+    `base-uri ${webview.cspSource}`,
+    // Scripts imported by a script with the nonce are also allowed
+    `script-src 'nonce-${nonce}'`,
+    `style-src ${webview.cspSource} 'unsafe-inline'`,
+    `img-src ${webview.cspSource} data: blob:`,
+    `font-src ${webview.cspSource}`,
+  ].join('; ');
+  return html
+    .replace(/<(script|link) /g, (_, tag) => `<${tag} nonce="${nonce}" `)
+    .replace(
+      '<head>',
+      () => `<head>
+    <meta http-equiv="Content-Security-Policy" content="${csp}" />
+    <base href="${webview.asWebviewUri(root)}/" />`,
+    );
+}

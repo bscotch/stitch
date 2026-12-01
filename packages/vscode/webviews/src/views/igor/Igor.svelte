@@ -2,33 +2,28 @@
 	import { parseArg } from '#lib/args.ts';
 	import AnglesDownIcon from '#lib/icons/AnglesDownIcon.svelte';
 	import SearchIcon from '#lib/icons/SearchIcon.svelte';
+	import { renderLog } from '#lib/renderLog.ts';
 	import { markSearchResults, type SearchProps } from '#lib/search.ts';
 	import Search from '#lib/Search.svelte';
 	import { Vscode } from '#lib/Vscode.ts';
 	import type {
 		IgorWebviewConfig,
 		IgorWebviewExtensionPostRun,
-		IgorWebviewExtensionPosts,
-		IgorWebviewLog,
-		IgorWebviewPosts
+		IgorWebviewLog
 	} from '@local-vscode/shared';
-	import MagicString from 'magic-string';
 	import { tick } from 'svelte';
-	import { extractTraceLocations } from '../../lib/util.gml.js';
 
-	const vscode = new Vscode<
-		{
-			running?: IgorWebviewExtensionPostRun;
-			exitCode?: number | null;
-			logs?: IgorWebviewLog[];
-		},
-		IgorWebviewPosts,
-		IgorWebviewExtensionPosts
-	>();
+	/** Kept by VSCode, so that the latest run can still be seen after reloading the window */
+	interface State {
+		running?: IgorWebviewExtensionPostRun;
+		exitCode?: number | null;
+		logs?: IgorWebviewLog[];
+	}
+	const vscode = new Vscode<'igor', State>();
 
 	interface Log extends IgorWebviewLog {
 		asSearchResult?: string;
-		asHtml?: string;
+		asHtml: string;
 	}
 
 	let running = $state<IgorWebviewExtensionPostRun | undefined>(undefined);
@@ -63,109 +58,61 @@
 		}
 	});
 
-	vscode.postMessage({ kind: 'ready' });
 	vscode.onMessage((message) => {
 		if (message.kind === 'run') {
 			running = message;
 			logs = [];
 			exitCode = null;
 			config = message.config;
-			vscode.setState({ running, logs, exitCode });
+			saveState();
+		} else if (message.kind === 'snapshot') {
+			running = message.run;
+			exitCode = message.exitCode;
+			config = message.run.config;
+			logs = message.logs.map(styleLog);
+			debouncedScrollToBottom();
+			saveState();
 		} else if (message.kind === 'config') {
 			config = message.config;
-			logs = logs.map((log) => styleLog(log));
-			vscode.setState({ running, logs, exitCode });
+			logs = logs.map(styleLog);
 		} else if (message.kind === 'log') {
-			logs.push(...message.logs.map((log) => styleLog(log)));
+			logs.push(...message.logs.map(styleLog));
 			// Auto-scroll to the bottom
 			debouncedScrollToBottom();
-			vscode.setState({ running, logs, exitCode });
-		} else if (message.kind === 'reset') {
-			running = undefined;
-			logs = [];
-			vscode.postMessage({ kind: 'ready' });
-		} else if (message.kind == 'exited') {
+			saveState();
+		} else if (message.kind === 'exited') {
 			exitCode = message.code;
+			saveState();
 		} else if (message.kind === 'toggle-search') {
 			toggleSearch();
 		} else if (message.kind === 'toggle-line-wrap') {
 			wrapLines = !wrapLines;
 		}
 	});
+	// Now that we're listening, ask for whatever we've missed
+	vscode.postMessage({ kind: 'ready' });
 
-	// Non-reactive cache of compiled patterns
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity
-	const stylePatterns = new Map<string, RegExp | null>();
-	function styleLog(log: Log): Log {
-		log.asHtml = undefined; // reset
-		// Extract any linkable traces
-		const locationsExtracted = running
-			? extractTraceLocations(running.projectDir, log.message)
-			: { traces: [], messageWithoutLocations: log.message };
+	// Debounced, since it's saving *all* of the logs
+	let saveTimeout: number | undefined;
+	function saveState() {
+		saveTimeout ??= window.setTimeout(() => {
+			saveTimeout = undefined;
+			vscode.setState({
+				running,
+				exitCode,
+				logs: logs.map(({ kind, message }) => ({ kind, message }))
+			});
+		}, 500);
+	}
 
-		// Style the message after the links have been extracted
-		const source = new MagicString(locationsExtracted.messageWithoutLocations);
-		// Find the first matching line, if any
-		for (const line of config?.lines || []) {
-			let pattern = stylePatterns.get(line.pattern);
-			if (pattern === null) continue;
-			if (pattern === undefined) {
-				try {
-					let flags = 'd';
-					if (!line.caseSensitive) {
-						flags += 'i';
-					}
-					pattern = new RegExp(line.pattern, flags);
-					stylePatterns.set(line.pattern, pattern);
-				} catch (err) {
-					console.error(`Failed create regex for pattern ${line.pattern}`, err);
-					stylePatterns.set(line.pattern, null);
-					continue;
-				}
-			}
-			const match = locationsExtracted.messageWithoutLocations.match(pattern);
-			if (match) {
-				// If this has a base style, apply it!
-				if (line.base) {
-					source.prepend(`<span style="${line.base}">`);
-					source.append('</span>');
-				}
-
-				// We're using the 'd' flag, so we have index positions of groups
-				const groupPositions = match.indices?.groups;
-				const groupNames = Object.keys(groupPositions || {});
-
-				for (const groupName of groupNames) {
-					const position = groupPositions?.[groupName] as [number, number] | undefined;
-					if (!position) continue; // The key can exist without the indices, for conditional groups
-					if (line.styles?.[groupName]) {
-						source.prependRight(position[0], `<span style="${line.styles[groupName]}">`);
-						source.appendLeft(position[1], '</span>');
-					}
-				}
-				break; // Only use the first match!
-			}
-		}
-
-		// Add the links back
-		let offset = 0;
-		for (const trace of locationsExtracted.traces) {
-			source.appendLeft(
-				trace.start - offset,
-				`<span role="button" class="asset-link hoverable" data-type="${trace.kind}" data-asset="${trace.asset}" data-event="${trace.event || ''}" data-line="${trace.line}" title="Open in editor">${trace.text}</span>`
-			);
-			// The locations are from the *original* source, so their
-			// locations in the extracted source are offset by the accumulated length
-			offset += trace.text.length;
-		}
-		log.asHtml = source.toString();
-		return log;
+	function styleLog({ kind, message }: IgorWebviewLog): Log {
+		return { kind, message, asHtml: renderLog(message, config?.lines) };
 	}
 
 	async function loadSamples() {
 		const samples = await import('./samples.js');
 		running = samples.running;
-		logs = samples.logs;
+		logs = samples.logs.map(styleLog);
 	}
 
 	async function onSearchChange(props: SearchProps) {
@@ -178,7 +125,7 @@
 			});
 			return {
 				...log,
-				asSearchResult: marked === log.message ? undefined : marked
+				asSearchResult: marked.includes('<mark ') ? marked : undefined
 			};
 		});
 
@@ -226,14 +173,14 @@
 
 	// Initial state
 
-	if (vscode.developmentMode) {
-		loadSamples();
-	} else {
+	if (!vscode.developmentMode) {
 		const init = vscode.getState() || {};
 		running = init.running;
-		logs = init.logs || [];
+		config = init.running?.config;
+		logs = (init.logs || []).map(styleLog);
 		exitCode = init.exitCode ?? null;
-		config = running?.config;
+	} else if (import.meta.env.DEV) {
+		loadSamples();
 	}
 </script>
 
@@ -246,8 +193,8 @@
 				<Search
 					{...search}
 					results={searchResults}
-					on:change={(event) => onSearchChange(event.detail)}
-					on:close={() => closeSearch()}
+					onchange={onSearchChange}
+					onclose={closeSearch}
 				/>
 			</aside>
 		{/if}
@@ -274,9 +221,7 @@
 							{@const parsed = parseArg(arg)}
 							{#if parsed.flag}
 								<li class="arg-flag">
-									<!-- `flag` is a `--word` CLI flag wrapped in a span by `parseArg` -->
-									<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-									<samp>{@html parsed.flag}</samp>
+									<samp>{parsed.flag}</samp>
 								</li>
 							{/if}
 							{#if parsed.value}
@@ -314,10 +259,9 @@
 					<li class={`log ${log.kind}`}>
 						<!-- svelte-ignore a11y_consider_explicit_label -->
 						<a href={`#log-${i}`}></a>
-						<!-- Log HTML is raw Igor output plus our own styling/link spans (not escaped) -->
+						<!-- Escaped by `renderLog` and `markSearchResults`, which add our own styling/link/mark tags -->
 						<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-						<pre>{#if log.asSearchResult}{@html log.asSearchResult}{:else}{@html log.asHtml ||
-									log.message}{/if}</pre>
+						<pre>{@html log.asSearchResult ?? log.asHtml}</pre>
 					</li>
 				{/each}
 			</ul>
@@ -353,6 +297,10 @@
 </main>
 
 <style>
+	main {
+		/* The defaults (overridden by the config, via the style attribute) */
+		--font-family: var(--vscode-editor-font-family, monospace);
+	}
 	main,
 	samp {
 		font-family: var(--font-family);
@@ -362,16 +310,16 @@
 		position: sticky;
 		top: 0;
 		padding-block: 0.25em;
-		background-color: var(--color-background);
-		border-bottom: 1px solid rgb(64, 64, 64);
+		background-color: var(--color-background-widget);
+		border-bottom: 1px solid var(--color-border);
 	}
 	details .command {
 		margin-inline-start: 0.5em;
-		border: 1px solid rgb(64, 64, 64);
+		border: 1px solid var(--color-border);
 		padding: 0.25em 0.4em;
 	}
 	.arg-flag {
-		color: gray;
+		color: var(--color-text-muted);
 	}
 	.arg-value {
 		padding-left: 1em;
@@ -384,7 +332,7 @@
 		overflow-wrap: break-word;
 	}
 	li.log {
-		border-left: 1px solid rgb(110, 110, 110);
+		border-left: 1px solid var(--color-text-muted);
 		padding-left: 0.5em;
 		margin-block: 0.1em;
 	}
@@ -397,7 +345,7 @@
 		white-space: pre-wrap;
 	}
 	li.log:hover {
-		border-color: white;
+		border-color: var(--color-text);
 	}
 	:global(.hoverable:hover) {
 		cursor: pointer;

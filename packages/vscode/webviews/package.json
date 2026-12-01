@@ -5,16 +5,14 @@
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build",
-		"preview": "vite preview",
-		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
+		"check": "svelte-check --tsconfig ./tsconfig.json",
+		"test": "node --test \"src/**/*.test.ts\""
 	},
 	"imports": {
 		"#lib/*": "./src/lib/*"
 	},
 	"devDependencies": {
 		"@local-vscode/shared": "workspace:*",
-		"@sveltejs/adapter-static": "4.0.1",
-		"@sveltejs/kit": "^3.4.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@types/vscode-webview": "1.57.5",
 		"magic-string": "1.4.5",

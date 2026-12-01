@@ -29,6 +29,7 @@ export interface IgorWebviewExtensionPostLogs {
   kind: 'log';
   logs: IgorWebviewLog[];
 }
+/** The view just loaded and is listening for messages, so it needs everything it should show */
 export interface WebviewReadyMessage {
   kind: 'ready';
 }
@@ -39,8 +40,12 @@ export interface WebviewOpenAssetMessage {
   event?: string;
   line?: number;
 }
-export interface WebviewResetMessage {
-  kind: 'reset';
+/** Everything about the latest run, replacing whatever the view has */
+export interface IgorSnapshotMessage {
+  kind: 'snapshot';
+  run: IgorWebviewExtensionPostRun;
+  logs: IgorWebviewLog[];
+  exitCode: number | null;
 }
 export interface IgorExitedMessage {
   kind: 'exited';
@@ -54,13 +59,19 @@ export interface ToggleLineWrap {
 }
 
 export type IgorWebviewExtensionPosts =
-  | WebviewResetMessage
+  | IgorSnapshotMessage
   | IgorExitedMessage
   | IgorWebviewExtensionPostConfig
-  | WebviewReadyMessage
-  | WebviewOpenAssetMessage
   | IgorWebviewExtensionPostRun
   | IgorWebviewExtensionPostLogs
   | ToggleLineWrap
   | ToggleSearchMessage;
 export type IgorWebviewPosts = WebviewReadyMessage | WebviewOpenAssetMessage;
+
+/** The messages for each view, by the name of its page in the `webviews` project */
+export interface WebviewMessages {
+  igor: {
+    toWebview: IgorWebviewExtensionPosts;
+    toExtension: IgorWebviewPosts;
+  };
+}

@@ -1,3 +1,5 @@
+import { escapeHtml } from './html.ts';
+
 export interface SearchProps {
 	caseSensitive?: boolean;
 	regex?: boolean;
@@ -37,15 +39,15 @@ export function markSearchResults(
 
 /**
  * Given a collection of positions within a source string,
- * get a new string with prefix and postfix strings wrapped
- * around each position.
+ * get HTML with prefix and postfix strings wrapped around
+ * each position. (The source is treated as plain text, so it gets escaped.)
  *
  * @param positions An array of non-overlapping positions within the source string.
  *
  * @example mark('hello', [[0,5]], '<mark>', '</mark>') // => '<mark>hello</mark>'
  * */
 export function mark(source: string, positions: Position[], options?: MarkOptions): string {
-	if (!positions.length) return source;
+	if (!positions.length) return escapeHtml(source);
 	// Make sure positions are in ascending order and non-overlapping.
 	positions = [...positions].sort((a, b) => a[0] - b[0]);
 	assert(
@@ -67,23 +69,13 @@ export function mark(source: string, positions: Position[], options?: MarkOption
 	const postfix = () => `</${tag}>`;
 
 	let string = '';
-	let positionIdx = 0;
-
 	let i = 0;
-	for (; i < source.length && positionIdx < positions.length; i++) {
-		const [start, end] = positions[positionIdx];
-		if (i < start) {
-			string += source[i];
-		} else if (i === start) {
-			string += prefix() + source[i];
-		} else if (i > start && i < end) {
-			string += source[i];
-		} else if (i === end) {
-			string += postfix() + source[i];
-			positionIdx++;
-		}
+	for (const [start, end] of positions) {
+		string += escapeHtml(source.slice(i, start));
+		string += prefix() + escapeHtml(source.slice(start, end)) + postfix();
+		i = end;
 	}
-	string += source.slice(i);
+	string += escapeHtml(source.slice(i));
 	return string;
 }
 
@@ -127,6 +119,11 @@ export function search(
 	} else {
 		let match: RegExpExecArray | null;
 		while ((match = searchPattern.exec(source)) !== null) {
+			if (!match[0].length) {
+				// Nothing to mark, and searching again from here would find it again
+				searchPattern.lastIndex++;
+				continue;
+			}
 			matches.push([match.index, match.index + match[0].length]);
 			searchPattern.lastIndex = match.index + match[0].length;
 		}

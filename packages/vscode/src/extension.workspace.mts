@@ -17,6 +17,7 @@ import { stitchEvents } from './events.mjs';
 import { activateStitchExtension } from './extension.activate.mjs';
 import { StitchProject } from './extension.project.mjs';
 import type { GameMakerTreeProvider } from './tree.mjs';
+import type { StitchIgorView } from './webview.igor.mjs';
 import { sendSettings, startLanguageClient } from './languageClient.mjs';
 import {
   activeTab,
@@ -39,6 +40,8 @@ export class StitchWorkspace {
   projects: StitchProject[] = [];
   /** The asset tree (set on activation) */
   tree?: GameMakerTreeProvider;
+  /** The Runner view (set on activation) */
+  igorView?: StitchIgorView;
 
   /**
    * If `true`, the project has not been run since the last clean (so the

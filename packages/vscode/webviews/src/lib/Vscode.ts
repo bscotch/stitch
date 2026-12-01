@@ -1,38 +1,11 @@
+import type { WebviewMessages } from '@local-vscode/shared';
 import type { WebviewApi } from 'vscode-webview';
 
-interface HttpsUri {
-	scheme: 'https';
-	path: string;
-	/** @example 'www.bscotch.net */
-	authority: string;
-}
-
-interface FileUri {
-	scheme: 'file';
-	/** Absolute path to file */
-	path: string;
-	authority: '';
-}
-
-export function createFileUri(absolutePath: string) {
-	const uri: FileUri = {
-		scheme: 'file',
-		path: absolutePath,
-		authority: ''
-	};
-	return `command:vscode.open?${encodeURIComponent(JSON.stringify(uri))}`;
-}
-
-export function createHttpsUri(host: string, path: string) {
-	const uri: HttpsUri = {
-		scheme: 'https',
-		path,
-		authority: host
-	};
-	return `command:vscode.open?${encodeURIComponent(JSON.stringify(uri))}`;
-}
-
-export class Vscode<State = unknown, PostMessage = unknown, ExtensionPostMessage = unknown> {
+/**
+ * A view's connection to the extension, or a stand-in for
+ * it when the view is open in a regular browser (during development).
+ */
+export class Vscode<View extends keyof WebviewMessages, State = unknown> {
 	private readonly api: WebviewApi<State> | undefined;
 
 	constructor() {
@@ -47,7 +20,7 @@ export class Vscode<State = unknown, PostMessage = unknown, ExtensionPostMessage
 		return !this.api;
 	}
 
-	public onMessage(listener: (message: ExtensionPostMessage) => void) {
+	public onMessage(listener: (message: WebviewMessages[View]['toWebview']) => void) {
 		if (this.api) {
 			window.addEventListener('message', (event) => {
 				listener(event.data);
@@ -58,7 +31,7 @@ export class Vscode<State = unknown, PostMessage = unknown, ExtensionPostMessage
 	/**
 	 * Post a message (i.e. send arbitrary data) to the owner of the webview.
 	 */
-	public postMessage(message: PostMessage) {
+	public postMessage(message: WebviewMessages[View]['toExtension']) {
 		if (this.api) {
 			this.api.postMessage(message);
 		} else {

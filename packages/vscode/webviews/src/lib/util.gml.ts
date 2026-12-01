@@ -1,26 +1,22 @@
-import { createFileUri } from './Vscode.js';
-
 interface ParsedTraceLocation {
-	start: number;
-	end: number;
+	/** Where the location was, as a position in the text *without* locations */
+	position: number;
 	text: string;
 	kind: 'scripts' | 'objects';
 	asset: string;
 	event?: string;
 	line: number;
-	uri: string;
 }
 
-const tracePattern = /\bgml_(?<type>Object|Script)_(?<name>[a-zA-Z0-9_]+) \(line (?<line>\d+)\)/d;
-const tracePatterns = new RegExp(tracePattern, 'dg');
+const tracePattern = /\bgml_(?<type>Object|Script)_(?<name>[a-zA-Z0-9_]+) \(line (?<line>\d+)\)/g;
 
-export function extractTraceLocations(projectRoot: string, message: string) {
-	const locations: ParsedTraceLocation[] = [];
-	const extractedTraces = [...message.matchAll(tracePatterns)];
-	// Iterate backwards, updating the string to excise the extracted part as we go (extracted stuff can be re-inserted later)
-	for (let i = extractedTraces.length - 1; i >= 0; i--) {
-		const trace = extractedTraces[i];
-		let { type, name, line } = trace.groups!;
+/** Find the code locations in a message, and get the message without them */
+export function extractTraceLocations(message: string) {
+	const traces: ParsedTraceLocation[] = [];
+	let messageWithoutLocations = '';
+	let end = 0;
+	for (const match of message.matchAll(tracePattern)) {
+		let { type, name, line } = match.groups!;
 		let event: string | undefined;
 		if (type === 'Object') {
 			const parts = name.match(/^(?<name>.+)_(?<event>[A-Za-z]+_[0-9]+)$/);
@@ -31,34 +27,17 @@ export function extractTraceLocations(projectRoot: string, message: string) {
 			name = parts.groups!.name;
 			event = parts.groups!.event;
 		}
-		const start = trace.index!;
-		const end = start + trace[0].length;
-		const text = trace[0];
-
-		let uri = `${projectRoot}/`;
-		if (type === 'Object') {
-			uri += `objects/${name}/${event}.gml`;
-		} else {
-			uri += `scripts/${name}/${name}.gml`;
-		}
-		uri += `:${line}`;
-		uri = createFileUri(uri);
-
-		locations.push({
-			start,
-			end,
-			text,
-			kind: type as 'scripts' | 'objects',
+		messageWithoutLocations += message.slice(end, match.index);
+		end = match.index + match[0].length;
+		traces.push({
+			position: messageWithoutLocations.length,
+			text: match[0],
+			kind: type === 'Object' ? 'objects' : 'scripts',
 			asset: name,
 			event,
-			line: Number(line) || 0,
-			uri
+			line: Number(line) || 0
 		});
-		message = message.slice(0, start) + message.slice(end);
 	}
-
-	return {
-		traces: locations,
-		messageWithoutLocations: message
-	};
+	messageWithoutLocations += message.slice(end);
+	return { traces, messageWithoutLocations };
 }

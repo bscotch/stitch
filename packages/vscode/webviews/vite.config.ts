@@ -1,13 +1,20 @@
-import adapter from '@sveltejs/adapter-static';
-import { sveltekit } from '@sveltejs/kit/vite';
-import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+import { svelte, vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vite';
 
+/** Each view has a `<view>.html` in this folder, and its source in `src/views/<view>` */
+const views = ['igor'];
+
 export default defineConfig({
-	plugins: [
-		sveltekit({
-			preprocess: vitePreprocess(),
-			adapter: adapter()
-		})
-	]
+	// Relative URLs, since the extension decides where the files are served from
+	base: './',
+	plugins: [svelte({ configFile: false, preprocess: vitePreprocess() })],
+	build: {
+		outDir: 'build',
+		// Webviews only ever run in VSCode's own (recent) Chromium
+		target: 'esnext',
+		modulePreload: { polyfill: false },
+		rolldownOptions: {
+			input: views.map((view) => `${view}.html`)
+		}
+	}
 });
