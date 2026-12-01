@@ -13,6 +13,7 @@ import { StitchLensProvider } from './extension.lens.mjs';
 import { StitchLocationsProvider } from './extension.locations.mjs';
 import { StitchReleasePickerProvider } from './extension.releases.mjs';
 import type { StitchWorkspace } from './extension.workspace.mjs';
+import { GroupsTree } from './groupsTree.mjs';
 import { StitchIncludedFilesTree } from './includedFilesTree.mjs';
 import { GameMakerInspectorProvider } from './inspector.mjs';
 import { createSorter, findProject, registerCommand } from './lib.mjs';
@@ -101,6 +102,7 @@ export async function activateStitchExtension(
     ...(SpriteSourcesTree?.register(workspace) || []),
     StitchLensProvider.register(workspace),
     ...registerGroups(workspace),
+    ...GroupsTree.register(workspace),
     ...StitchIgorView.register(workspace),
     ...StitchSpriteEditorProvider.register(workspace),
     ...StitchLocationsProvider.register(workspace),

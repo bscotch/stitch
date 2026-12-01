@@ -66,6 +66,22 @@ async function main() {
       type: 'tree',
       contextualTitle: 'Stitch:SpriteSources',
     },
+    {
+      id: 'bscotch-stitch-texture-groups',
+      name: 'Texture Groups',
+      icon: './images/stitch-logo-mono.svg',
+      type: 'tree',
+      contextualTitle: 'Stitch:TextureGroups',
+      visibility: 'collapsed',
+    },
+    {
+      id: 'bscotch-stitch-audio-groups',
+      name: 'Audio Groups',
+      icon: './images/stitch-logo-mono.svg',
+      type: 'tree',
+      contextualTitle: 'Stitch:AudioGroups',
+      visibility: 'collapsed',
+    },
   ];
 
   // Update menus

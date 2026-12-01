@@ -251,6 +251,12 @@ To assign a folder without editing the config file, use the "Assign Texture Grou
 
 To update all sprites and sounds at any time, run the command "Stitch: Update Texture & Audio Group Assignments" (also in the project's context menu in the asset tree).
 
+The "Texture Groups" and "Audio Groups" views in the Stitch sidebar show what's in each group:
+
+- First, any sprites or sounds that should be in a different group according to the config. If there are any, use the "Fix Assignments" button to move them into their assigned groups.
+- Then those that aren't in an assigned folder.
+- Then the folders assigned to the group, each with the sprites or sounds that are in the group because of it. You can find the folder in the asset tree, or edit or delete its assignment, from its context menu.
+
 ### 📦 Import assets from other projects
 
 > ⚠️ This feature is experimental!

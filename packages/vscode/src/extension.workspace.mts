@@ -17,6 +17,7 @@ import { stitchEvents } from './events.mjs';
 import { activateStitchExtension } from './extension.activate.mjs';
 import { StitchProject } from './extension.project.mjs';
 import type { StitchReleasePickerProvider } from './extension.releases.mjs';
+import type { GroupsTree } from './groupsTree.mjs';
 import type { GameMakerTreeProvider } from './tree.mjs';
 import type { StitchIgorView } from './webview.igor.mjs';
 import type { StitchSpriteEditorProvider } from './webviews.spriteEditor.mjs';
@@ -42,6 +43,8 @@ export class StitchWorkspace {
   projects: StitchProject[] = [];
   /** The asset tree (set on activation) */
   tree?: GameMakerTreeProvider;
+  /** The texture and audio group views (set on activation) */
+  groupsTrees?: GroupsTree[];
   /** The Runner view (set on activation) */
   igorView?: StitchIgorView;
   /** The sprite editor (set on activation) */
@@ -185,6 +188,7 @@ export class StitchWorkspace {
     gm.on('assetRemoved', structureChanged);
     gm.on('yypChanged', structureChanged);
     gm.on('assetChanged', (asset) => stitchEvents.emit('asset-changed', asset));
+    gm.on('configChanged', () => stitchEvents.emit('config-changed', project));
     gm.on('includedFilesChanged', async () => {
       try {
         await gm.syncIncludedFiles();

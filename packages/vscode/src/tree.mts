@@ -114,25 +114,37 @@ export class GameMakerTreeProvider
   /**
    * Reveal an associated tree item in the sidebar.
    * For folders, the value must be the folder's path string
-   * with `/` separators.
+   * with `/` separators. Returns whether the item is in the tree.
    */
-  reveal(item: string | Asset | undefined) {
+  reveal(item: string | Asset | undefined): boolean {
     item ||= this.workspace.getCurrentAsset();
     if (!item) {
-      return;
+      return false;
     }
     const treeItem =
       typeof item === 'string'
-        ? GameMakerFolder.lookup.get(item)
+        ? this.findFolder(item)
         : TreeAsset.lookup.get(item);
     if (!treeItem) {
-      return;
+      return false;
     }
     void this.view.reveal(treeItem, {
       focus: true,
       expand: true,
       select: true,
     });
+    return true;
+  }
+
+  /** Find a folder by its path, preferably with the same casing */
+  protected findFolder(path: string): GameMakerFolder | undefined {
+    const exact = GameMakerFolder.lookup.get(path);
+    if (exact?.isFolder && !exact.isRoot) return exact;
+    const folders = [...GameMakerFolder.lookup.values()];
+    return folders.find(
+      (f) =>
+        f.isFolder && !f.isRoot && f.path.toLowerCase() === path.toLowerCase(),
+    );
   }
 
   /** Import assets from another project */
@@ -830,7 +842,12 @@ export class GameMakerTreeProvider
   }
 
   getParent(element: Treeable): vscode.ProviderResult<Treeable> {
-    return element.parent;
+    const { parent } = element;
+    // (These aren't shown: see `getChildren`)
+    const isHidden =
+      parent instanceof GameMakerRootFolder ||
+      (parent instanceof GameMakerProjectFolder && this.projects.length === 1);
+    return isHidden ? undefined : parent;
   }
 
   getChildren(element?: Treeable | undefined): Treeable[] | undefined {

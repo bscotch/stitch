@@ -8,6 +8,7 @@ import {
   groupAssignmentsField,
   groupKinds,
   listGroupAssignments,
+  locateGroupAssignment,
   locateJsonProperties,
   normalizeGroupFolder,
   stitchConfigFilename,
@@ -161,7 +162,7 @@ async function reloadValidConfig(project: StitchProject) {
 }
 
 /** Apply all of a project's group assignments because the user asked to */
-async function applyAll(
+export async function applyAll(
   project: StitchProject,
   kinds: readonly GroupKind[] = groupKinds,
 ) {
@@ -241,13 +242,17 @@ async function chooseGroup(
   return (await choice?.action()) as string | null | undefined;
 }
 
-/** Change the group assigned to a folder */
-async function assignFolder(
+/**
+ * Change the group assigned to a folder, then update assets accordingly (or
+ * offer to, if automatic assignment is disabled).
+ */
+async function changeAssignment(
+  project: StitchProject,
   kind: GroupKind,
-  where: GameMakerFolder | undefined,
+  folder: string,
+  /** `null` removes the assignment, and `undefined` cancels */
+  getGroup: () => Promise<string | null | undefined>,
 ) {
-  const project = where?.project;
-  if (!project || !where?.isFolder) return;
   try {
     if (findConfigDocument(project)?.isDirty) {
       throw new Error(
@@ -255,9 +260,9 @@ async function assignFolder(
       );
     }
     await reloadValidConfig(project);
-    const group = await chooseGroup(project, kind, where.path);
+    const group = await getGroup();
     if (group === undefined) return;
-    await project.gm.setGroupAssignment(kind, where.path, group ?? undefined);
+    await project.gm.setGroupAssignment(kind, folder, group ?? undefined);
   } catch (err) {
     logger.error(err);
     void showErrorMessage(err as Error);
@@ -274,6 +279,54 @@ async function assignFolder(
       'Apply Now',
     )
     .then((choice) => (choice ? applyAll(project, [kind]) : undefined));
+}
+
+/** Have the user choose the group assigned to a folder in the asset tree */
+async function assignFolder(
+  kind: GroupKind,
+  where: GameMakerFolder | undefined,
+) {
+  const project = where?.project;
+  if (!project || !where?.isFolder) return;
+  await changeAssignment(project, kind, where.path, () =>
+    chooseGroup(project, kind, where.path),
+  );
+}
+
+/** Remove a folder's group assignment */
+export async function removeAssignment(
+  project: StitchProject,
+  kind: GroupKind,
+  folder: string,
+) {
+  await changeAssignment(project, kind, folder, () => Promise.resolve(null));
+}
+
+/** Open a project's config, with a folder's group assignment selected */
+export async function openAssignment(
+  project: StitchProject,
+  kind: GroupKind,
+  folder: string,
+) {
+  try {
+    const document = await vscode.workspace.openTextDocument(
+      configPath(project),
+    );
+    const text = document.getText();
+    const found = locateGroupAssignment(text, kind, folder);
+    const key = found && text.slice(found.start).match(/^"(?:[^"\\]|\\.)*"/);
+    await vscode.window.showTextDocument(document, {
+      selection: key
+        ? new vscode.Range(
+            document.positionAt(found.start),
+            document.positionAt(found.start + key[0].length),
+          )
+        : undefined,
+    });
+  } catch (err) {
+    logger.error(err);
+    void showErrorMessage(err as Error);
+  }
 }
 
 /** Links to apply the group assignments in a Stitch config */

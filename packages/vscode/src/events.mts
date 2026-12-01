@@ -14,6 +14,7 @@ export namespace StitchEvents {
     OpenProjectStart,
     AssetChanged,
     ProjectChanged,
+    ConfigChanged,
     DatafilesChanged,
     RequestRunInWebview,
     RequestStopInWebview,
@@ -61,6 +62,11 @@ export namespace StitchEvents {
   /** Assets were added or removed, or the project's folders changed */
   export interface ProjectChanged {
     name: 'project-changed';
+    payload: [project: StitchProject];
+  }
+  /** A project's Stitch config changed */
+  export interface ConfigChanged {
+    name: 'config-changed';
     payload: [project: StitchProject];
   }
 }

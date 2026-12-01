@@ -147,6 +147,50 @@ export const commands = {
       group: '1_stitch@8',
     },
   },
+  'stitch.groups.fixTexture': {
+    command: 'stitch.groups.fixTexture',
+    title: 'Fix Assignments',
+    icon: '$(check-all)',
+    enablement: when.hasTextureGroupMismatches,
+    [$showInViewTitle]: {
+      when: when.textureGroupsTreeFocused,
+      group: 'navigation@1',
+    },
+  },
+  'stitch.groups.fixAudio': {
+    command: 'stitch.groups.fixAudio',
+    title: 'Fix Assignments',
+    icon: '$(check-all)',
+    enablement: when.hasAudioGroupMismatches,
+    [$showInViewTitle]: {
+      when: when.audioGroupsTreeFocused,
+      group: 'navigation@1',
+    },
+  },
+  'stitch.groups.reveal': {
+    command: 'stitch.groups.reveal',
+    title: 'Reveal in Resource Tree',
+    [$showInViewItemContextMenu]: {
+      when: when.viewItemIsGroupFolderOrAsset,
+      group: 'navigation@1',
+    },
+  },
+  'stitch.groups.editAssignment': {
+    command: 'stitch.groups.editAssignment',
+    title: 'Edit',
+    [$showInViewItemContextMenu]: {
+      when: when.viewItemIsGroupFolder,
+      group: 'navigation@2',
+    },
+  },
+  'stitch.groups.deleteAssignment': {
+    command: 'stitch.groups.deleteAssignment',
+    title: 'Delete',
+    [$showInViewItemContextMenu]: {
+      when: when.viewItemIsGroupFolder,
+      group: '7_modification@9',
+    },
+  },
   'stitch.assets.renameFolder': {
     command: 'stitch.assets.renameFolder',
     title: 'Rename...',

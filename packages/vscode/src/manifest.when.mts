@@ -3,6 +3,8 @@
 const assetTreeFocused = 'view == bscotch-stitch-resources';
 const spriteSourceTreeFocused = 'view == bscotch-stitch-sprite-sources';
 const includedFileTreeFocused = 'view == bscotch-stitch-files';
+const textureGroupsTreeFocused = 'view == bscotch-stitch-texture-groups';
+const audioGroupsTreeFocused = 'view == bscotch-stitch-audio-groups';
 const hasProjects = 'stitch.projectCount > 0';
 const hasOneProject = 'stitch.projectCount == 1';
 const viewItemIsProject = 'viewItem == project';
@@ -14,6 +16,10 @@ export const when = {
   assetTreeFocused,
   spriteSourceTreeFocused,
   includedFileTreeFocused,
+  textureGroupsTreeFocused,
+  audioGroupsTreeFocused,
+  hasTextureGroupMismatches: 'stitch.groups.textureMismatches',
+  hasAudioGroupMismatches: 'stitch.groups.audioMismatches',
   inspectorFocused: 'view == bscotch-stitch-inspector',
   editorFocused: 'editorFocus',
   hasProjects,
@@ -39,6 +45,8 @@ export const when = {
   viewItemIsCode: 'viewItem == code',
   viewItemIsIncludedFileFolder: 'viewItem == datafiles-folder',
   viewItemIsIncludedFile: 'viewItem == datafiles-file',
+  viewItemIsGroupFolder: 'viewItem == group-folder',
+  viewItemIsGroupFolderOrAsset: 'viewItem =~ /^group-(folder|asset)$/',
   viewItemIsInspectorEvents: 'viewItem == inspector-object-events',
   viewItemIsInspectorParents: 'viewItem == inspector-object-parents',
   viewItemIsInspectorSprite: 'viewItem == inspector-object-sprites',

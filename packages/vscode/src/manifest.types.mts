@@ -30,6 +30,8 @@ export interface ManifestView {
   icon: './images/stitch-logo-mono.svg';
   type: 'tree' | 'webview';
   contextualTitle?: string;
+  /** The initial state */
+  visibility?: 'visible' | 'collapsed' | 'hidden';
 }
 
 export interface ManifestViewContainer {

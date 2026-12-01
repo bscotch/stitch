@@ -138,6 +138,30 @@
         "title": "Assign Audio Group..."
       },
       {
+        "command": "stitch.groups.fixTexture",
+        "title": "Fix Assignments",
+        "icon": "$(check-all)",
+        "enablement": "stitch.groups.textureMismatches"
+      },
+      {
+        "command": "stitch.groups.fixAudio",
+        "title": "Fix Assignments",
+        "icon": "$(check-all)",
+        "enablement": "stitch.groups.audioMismatches"
+      },
+      {
+        "command": "stitch.groups.reveal",
+        "title": "Reveal in Resource Tree"
+      },
+      {
+        "command": "stitch.groups.editAssignment",
+        "title": "Edit"
+      },
+      {
+        "command": "stitch.groups.deleteAssignment",
+        "title": "Delete"
+      },
+      {
         "command": "stitch.assets.renameFolder",
         "title": "Rename..."
       },
@@ -805,6 +829,16 @@
     "menus": {
       "view/title": [
         {
+          "command": "stitch.groups.fixTexture",
+          "when": "view == bscotch-stitch-texture-groups",
+          "group": "navigation@1"
+        },
+        {
+          "command": "stitch.groups.fixAudio",
+          "when": "view == bscotch-stitch-audio-groups",
+          "group": "navigation@1"
+        },
+        {
           "command": "stitch.assets.newFolder",
           "when": "view == bscotch-stitch-resources && stitch.projectCount == 1",
           "group": "navigation@1"
@@ -915,6 +949,21 @@
           "command": "stitch.groups.assignAudio",
           "when": "viewItem == folder",
           "group": "1_stitch@8"
+        },
+        {
+          "command": "stitch.groups.reveal",
+          "when": "viewItem =~ /^group-(folder|asset)$/",
+          "group": "navigation@1"
+        },
+        {
+          "command": "stitch.groups.editAssignment",
+          "when": "viewItem == group-folder",
+          "group": "navigation@2"
+        },
+        {
+          "command": "stitch.groups.deleteAssignment",
+          "when": "viewItem == group-folder",
+          "group": "7_modification@9"
         },
         {
           "command": "stitch.assets.renameFolder",
@@ -1228,6 +1277,22 @@
           "icon": "./images/stitch-logo-mono.svg",
           "type": "tree",
           "contextualTitle": "Stitch:SpriteSources"
+        },
+        {
+          "id": "bscotch-stitch-texture-groups",
+          "name": "Texture Groups",
+          "icon": "./images/stitch-logo-mono.svg",
+          "type": "tree",
+          "contextualTitle": "Stitch:TextureGroups",
+          "visibility": "collapsed"
+        },
+        {
+          "id": "bscotch-stitch-audio-groups",
+          "name": "Audio Groups",
+          "icon": "./images/stitch-logo-mono.svg",
+          "type": "tree",
+          "contextualTitle": "Stitch:AudioGroups",
+          "visibility": "collapsed"
         }
       ]
     },
@@ -1241,6 +1306,14 @@
       ]
     },
     "viewsWelcome": [
+      {
+        "view": "bscotch-stitch-texture-groups",
+        "contents": "The Texture Groups view shows which sprites are in each of your project's texture groups, and which folders are assigned to them by the Stitch config."
+      },
+      {
+        "view": "bscotch-stitch-audio-groups",
+        "contents": "The Audio Groups view shows which sounds are in each of your project's audio groups, and which folders are assigned to them by the Stitch config."
+      },
       {
         "view": "bscotch-stitch-sprite-sources",
         "contents": "A \"sprite source\" is a folder of images, or a folder of folders-of-images, representing sprites (folders) and their frames (images). Stitch can batch-import and update sprites from sprites sources."
