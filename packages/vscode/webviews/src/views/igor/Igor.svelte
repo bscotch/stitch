@@ -12,12 +12,14 @@
 		IgorWebviewLog
 	} from '@local-vscode/shared';
 	import { tick } from 'svelte';
+	import { applyBatch, normalizeSavedLogs } from './logs.ts';
 
 	/** Kept by VSCode, so that the latest run can still be seen after reloading the window */
 	interface State {
 		running?: IgorWebviewExtensionPostRun;
 		exitCode?: number | null;
 		logs?: IgorWebviewLog[];
+		discarded?: number;
 	}
 	const vscode = new Vscode<'igor', State>();
 
@@ -28,7 +30,10 @@
 
 	let running = $state<IgorWebviewExtensionPostRun | undefined>(undefined);
 	let exitCode = $state(null as number | null);
-	let logs = $state<Log[]>([]);
+	// Raw, since there can be a lot of these (so they have to be replaced, not changed)
+	let logs = $state.raw<Log[]>([]);
+	/** The number of older messages that we no longer have */
+	let discarded = $state(0);
 	let config = $state(undefined as IgorWebviewConfig | undefined);
 	let wrapLines = $state(false);
 	let mainStyle = $derived.by(() => {
@@ -62,27 +67,38 @@
 		if (message.kind === 'run') {
 			running = message;
 			logs = [];
+			discarded = 0;
 			exitCode = null;
 			config = message.config;
-			saveState();
+			saveStateNow();
 		} else if (message.kind === 'snapshot') {
-			running = message.run;
-			exitCode = message.exitCode;
-			config = message.run.config;
-			logs = message.logs.map(styleLog);
-			debouncedScrollToBottom();
-			saveState();
+			try {
+				running = message.run;
+				exitCode = message.exitCode;
+				config = message.run.config;
+				discarded = message.discarded;
+				logs = message.logs.map(styleLog);
+				debouncedScrollToBottom();
+				saveState();
+			} finally {
+				void acknowledge(message.batch);
+			}
 		} else if (message.kind === 'config') {
 			config = message.config;
 			logs = logs.map(styleLog);
 		} else if (message.kind === 'log') {
-			logs.push(...message.logs.map(styleLog));
-			// Auto-scroll to the bottom
-			debouncedScrollToBottom();
-			saveState();
+			try {
+				logs = applyBatch(logs, message.logs, message.firstId, styleLog);
+				discarded = message.discarded;
+				// Auto-scroll to the bottom
+				debouncedScrollToBottom();
+				saveState();
+			} finally {
+				void acknowledge(message.batch);
+			}
 		} else if (message.kind === 'exited') {
 			exitCode = message.code;
-			saveState();
+			saveStateNow();
 		} else if (message.kind === 'toggle-search') {
 			toggleSearch();
 		} else if (message.kind === 'toggle-line-wrap') {
@@ -92,21 +108,39 @@
 	// Now that we're listening, ask for whatever we've missed
 	vscode.postMessage({ kind: 'ready' });
 
+	/**
+	 * Ask for the next batch of logs, once this one is actually visible. If we got them
+	 * any faster then they'd pile up, and we'd have to get through them all before a new run.
+	 */
+	async function acknowledge(batch: number) {
+		try {
+			await tick();
+		} finally {
+			// The timeout is for after the painting that follows this frame
+			requestAnimationFrame(() => {
+				setTimeout(() => vscode.postMessage({ kind: 'logs-rendered', batch }));
+			});
+		}
+	}
+
 	// Debounced, since it's saving *all* of the logs
 	let saveTimeout: number | undefined;
 	function saveState() {
-		saveTimeout ??= window.setTimeout(() => {
-			saveTimeout = undefined;
-			vscode.setState({
-				running,
-				exitCode,
-				logs: logs.map(({ kind, message }) => ({ kind, message }))
-			});
-		}, 500);
+		saveTimeout ??= window.setTimeout(saveStateNow, 2000);
+	}
+	function saveStateNow() {
+		clearTimeout(saveTimeout);
+		saveTimeout = undefined;
+		vscode.setState({
+			running: $state.snapshot(running),
+			exitCode,
+			logs: logs.map(({ id, kind, message, count }) => ({ id, kind, message, count })),
+			discarded
+		});
 	}
 
-	function styleLog({ kind, message }: IgorWebviewLog): Log {
-		return { kind, message, asHtml: renderLog(message, config?.lines) };
+	function styleLog({ id, kind, message, count }: IgorWebviewLog): Log {
+		return { id, kind, message, count, asHtml: renderLog(message, config?.lines) };
 	}
 
 	async function loadSamples() {
@@ -177,7 +211,8 @@
 		const init = vscode.getState() || {};
 		running = init.running;
 		config = init.running?.config;
-		logs = (init.logs || []).map(styleLog);
+		logs = normalizeSavedLogs(init.logs || []).map(styleLog);
+		discarded = init.discarded ?? 0;
 		exitCode = init.exitCode ?? null;
 	} else if (import.meta.env.DEV) {
 		loadSamples();
@@ -238,6 +273,13 @@
 		{#if logs.length === 0}
 			<p><i>No logs yet...</i></p>
 		{:else}
+			{#if discarded}
+				<p class="discarded">
+					<em>
+						{discarded.toLocaleString()} earlier {discarded === 1 ? 'message was' : 'messages were'} discarded
+					</em>
+				</p>
+			{/if}
 			<!-- svelte-ignore a11y_click_events_have_key_events -->
 			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 			<ul
@@ -255,10 +297,15 @@
 					}
 				}}
 			>
-				{#each logs as log, i (i)}
+				{#each logs as log (log.id)}
 					<li class={`log ${log.kind}`}>
 						<!-- svelte-ignore a11y_consider_explicit_label -->
-						<a href={`#log-${i}`}></a>
+						<a href={`#log-${log.id}`}></a>
+						{#if log.count > 1}
+							<span class="count" title={`Logged ${log.count.toLocaleString()} times in a row`}>
+								{log.count.toLocaleString()}
+							</span>
+						{/if}
 						<!-- Escaped by `renderLog` and `markSearchResults`, which add our own styling/link/mark tags -->
 						<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 						<pre>{@html log.asSearchResult ?? log.asHtml}</pre>
@@ -340,6 +387,20 @@
 		font-family: inherit;
 		margin: 0;
 		padding: 0;
+	}
+	li.log > .count {
+		float: left;
+		margin-inline-end: 0.5em;
+		padding-inline: 0.5em;
+		border-radius: 1em;
+		font-size: 0.85em;
+		color: var(--vscode-badge-foreground);
+		background-color: var(--vscode-badge-background);
+		/* Not part of the message, so don't copy it with the message */
+		user-select: none;
+	}
+	.discarded {
+		color: var(--color-text-muted);
 	}
 	ul.logs.wrap pre {
 		white-space: pre-wrap;

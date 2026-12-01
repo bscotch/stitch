@@ -2,7 +2,6 @@ import type {
   IgorWebviewConfig,
   IgorWebviewExtensionPostRun,
   IgorWebviewExtensionPosts,
-  IgorWebviewLog,
   IgorWebviewPosts,
 } from '@local-vscode/shared';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
@@ -12,15 +11,19 @@ import { stitchConfig } from './config.mjs';
 import { StitchEvents, stitchEvents } from './events.mjs';
 import type { StitchWorkspace } from './extension.workspace.mjs';
 import { registerCommand } from './lib.mjs';
+import { LineSplitter, LogBuffer } from './runnerLogs.mjs';
 import { assetMainFile } from './tree.items.mjs';
 import { WebviewHost } from './webviews.host.mjs';
 
 /** The latest run, for showing in the view whenever it (re)loads */
 interface IgorSession {
   run: IgorWebviewExtensionPostRun;
-  logs: IgorWebviewLog[];
+  logs: LogBuffer;
   exitCode: number | null;
 }
+
+/** Minimum time (in ms) to collect new logs before sending them to the view */
+const flushDelay = 50;
 
 export class StitchIgorView implements vscode.WebviewViewProvider {
   readonly viewType = 'bscotch-stitch-igor';
@@ -29,6 +32,11 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
   protected host?: WebviewHost<'igor'>;
   protected lastRequest?: StitchEvents.RequestRunInWebview['payload'][0];
   protected runner?: ChildProcessWithoutNullStreams;
+  /** Identifies each batch of logs, across all runs */
+  protected lastBatch = 0;
+  /** The batch that the view has yet to show */
+  protected pendingBatch?: number;
+  protected flushTimeout?: NodeJS.Timeout;
 
   constructor(readonly workspace: StitchWorkspace) {}
 
@@ -53,7 +61,13 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
 
   protected async onMessage(message: IgorWebviewPosts) {
     if (message.kind === 'ready') {
-      if (this.session) this.post({ kind: 'snapshot', ...this.session });
+      this.postSnapshot();
+    } else if (message.kind === 'logs-rendered') {
+      // (Could be about a batch from the prior run)
+      if (message.batch !== this.pendingBatch) return;
+      this.pendingBatch = undefined;
+      // Catch up immediately (if there's more)
+      if (!this.flushTimeout) this.flushLogs();
     } else if (message.kind === 'open') {
       // Go to the asset in the editor
       const asset = this.workspace
@@ -80,6 +94,52 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
   protected post(message: IgorWebviewExtensionPosts) {
     // When hidden, the view will get everything once it's shown again
     if (this.container?.visible) void this.host?.post(message);
+  }
+
+  /** Send everything to a view that just loaded, which can't have anything yet */
+  protected postSnapshot() {
+    this.pendingBatch = undefined;
+    if (!this.session || !this.container?.visible) return;
+    const { run, logs, exitCode } = this.session;
+    logs.markAllSent();
+    this.pendingBatch = ++this.lastBatch;
+    this.post({
+      kind: 'snapshot',
+      batch: this.pendingBatch,
+      run,
+      exitCode,
+      logs: [...logs.logs],
+      firstId: logs.firstId,
+      discarded: logs.discarded,
+    });
+  }
+
+  protected scheduleFlush() {
+    this.flushTimeout ??= setTimeout(() => {
+      this.flushTimeout = undefined;
+      this.flushLogs();
+    }, flushDelay);
+  }
+
+  /**
+   * Send the next batch of logs, unless the view is still busy with the prior one.
+   * Messages can't be taken back, so if we sent logs faster than the view could
+   * show them then it wouldn't be able to show a new run until it's done with the old one.
+   */
+  protected flushLogs() {
+    if (!this.session || !this.container?.visible) return;
+    if (this.pendingBatch !== undefined) return;
+    const { logs } = this.session;
+    const batch = logs.takeBatch();
+    if (!batch) return;
+    this.pendingBatch = ++this.lastBatch;
+    this.post({
+      kind: 'log',
+      batch: this.pendingBatch,
+      logs: batch,
+      firstId: logs.firstId,
+      discarded: logs.discarded,
+    });
   }
 
   protected async getConfig(): Promise<IgorWebviewConfig> {
@@ -128,8 +188,16 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
       projectDir: event.project.dir.absolute,
       config: await this.getConfig(),
     };
-    const session: IgorSession = { run: runMessage, logs: [], exitCode: null };
+    const session: IgorSession = {
+      run: runMessage,
+      logs: new LogBuffer(stitchConfig.runnerViewMaxLogs),
+      exitCode: null,
+    };
+    // Forget about any of the last run's logs that the view has yet to show
     this.session = session;
+    this.pendingBatch = undefined;
+    clearTimeout(this.flushTimeout);
+    this.flushTimeout = undefined;
 
     // Tell the view we're about to run!
     this.post(runMessage);
@@ -146,14 +214,16 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
 
     // A killed runner can still have output after the next one has started
     const isCurrent = () => this.session === session;
-    const addLogs = (data: Buffer, stream: 'stdout' | 'stderr') => {
-      if (!isCurrent()) return;
-      const logs = logsFromStdio(data, stream);
-      session.logs.push(...logs);
-      this.post({ kind: 'log', logs });
-    };
-    runner.stdout.on('data', (data) => addLogs(data, 'stdout'));
-    runner.stderr.on('data', (data) => addLogs(data, 'stderr'));
+    for (const kind of ['stdout', 'stderr'] as const) {
+      const splitter = new LineSplitter();
+      const addLogs = (messages: string[]) => {
+        if (!isCurrent() || !messages.length) return;
+        for (const message of messages) session.logs.add(kind, message);
+        this.scheduleFlush();
+      };
+      runner[kind].on('data', (data) => addLogs(splitter.push(data)));
+      runner[kind].on('end', () => addLogs(splitter.end()));
+    }
     runner.on('exit', (code) => {
       if (this.runner === runner) this.runner = undefined;
       if (!isCurrent()) return;
@@ -185,15 +255,4 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
       }),
     ];
   }
-}
-
-function logsFromStdio(
-  data: Buffer,
-  kind: IgorWebviewLog['kind'],
-): IgorWebviewLog[] {
-  return data
-    .toString()
-    .split(/\r?\n/)
-    .filter((message) => !!message)
-    .map((message) => ({ kind, message }));
 }

@@ -144,6 +144,10 @@ class StitchConfig {
   get runnerViewFontSize(): number {
     return this.config.get<number>('runView.fontSize') ?? 0;
   }
+  get runnerViewMaxLogs(): number {
+    const maxLogs = this.config.get<number>('runView.maxLogs') ?? 10_000;
+    return Math.max(100, Math.floor(maxLogs) || 0);
+  }
   get runCompilerDefault(): 'vm' | 'yyc' {
     return (
       this.config.get<string>('run.defaultCompiler') || 'vm'

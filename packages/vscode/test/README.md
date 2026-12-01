@@ -1,4 +1,6 @@
-# Stitch for VSCode: end-to-end tests
+# Stitch for VSCode: tests
+
+The tests in `unit` are for code that doesn't need VS Code, and use Node's test runner (`pnpm test:unit`). The rest of this is about the end-to-end tests.
 
 These tests run inside a real VS Code (an Extension Development Host), and use the extension the way a user would: through VS Code's commands and language features, and the asset tree.
 
@@ -6,7 +8,7 @@ These tests run inside a real VS Code (an Extension Development Host), and use t
 pnpm test
 ```
 
-This builds the extension and the tests, then runs them on a temporary copy of [`../parser/samples/project`](../../parser/samples/project). The webviews must have been built at least once first (`pnpm build`).
+This runs the unit tests, builds the extension and the end-to-end tests, then runs those on a temporary copy of [`../parser/samples/project`](../../parser/samples/project). The webviews must have been built at least once first (`pnpm build`).
 
 - **VS Code:** the first run downloads the latest stable VS Code into `.vscode-test/`. To use an installed copy instead, set `STITCH_TEST_VSCODE` to its executable (e.g. `C:\Users\you\AppData\Local\Programs\Microsoft VS Code\Code.exe`).
 - **The test workspace:** the sample project is in a subfolder of the workspace (as in #294), with a prefab `.yyp` next to it (as in #291), so every run checks that the right project is found. Set `STITCH_TEST_KEEP=1` to keep the workspace afterwards.

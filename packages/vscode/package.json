@@ -35,8 +35,9 @@
     "build:webviews": "cd webviews && pnpm build",
     "bump": "cd ../.. && pnpm bump",
     "package": "vsce package --no-dependencies --githubBranch develop",
-    "test": "pnpm build:extension && pnpm test:e2e",
+    "test": "pnpm test:unit && pnpm build:extension && pnpm test:e2e",
     "test:e2e": "node scripts/build-tests.mjs && node test/runTests.mts",
+    "test:unit": "node --test \"test/unit/**/*.test.mts\"",
     "vscode:prepublish": "pnpm build",
     "vscode:publish": "vsce publish --no-dependencies --githubBranch develop",
     "watch": "pnpm run --parallel \"/^watch:/\"",
@@ -667,6 +668,13 @@
           "type": "number",
           "default": 0,
           "description": "The font size to use in the runner view. If 0, the default size will be used."
+        },
+        "stitch.runView.maxLogs": {
+          "title": "Runner View Max Logs",
+          "type": "integer",
+          "default": 10000,
+          "minimum": 100,
+          "description": "The maximum number of logs to keep in the runner view, after which the oldest ones are discarded. (Repeats of the same log, one after the other, only count as one.) Takes effect on the next run."
         },
         "stitch.editing.reprocessOnTypeDelay": {
           "title": "Reprocess on type delay",

@@ -9,6 +9,8 @@ describe('runner view', () => {
   const received: string[] = [];
   /** Messages posted to the view */
   const posted: any[] = [];
+  /** The batches posted to the view and acknowledged by it, in order */
+  const batches: { kind: 'posted' | 'rendered'; batch: number }[] = [];
 
   before(async () => {
     view = (await getWorkspace()).igorView!;
@@ -16,10 +18,14 @@ describe('runner view', () => {
     const { onMessage, post } = spied;
     spied.onMessage = (message: any) => {
       received.push(message.kind);
+      if (message.kind === 'logs-rendered') {
+        batches.push({ kind: 'rendered', batch: message.batch });
+      }
       return onMessage.call(view, message);
     };
     spied.post = (message: any) => {
       posted.push(message);
+      if (message.batch) batches.push({ kind: 'posted', batch: message.batch });
       return post.call(view, message);
     };
   });
@@ -53,7 +59,7 @@ describe('runner view', () => {
     await run(`console.log('first <b>run</b>'); console.error('oops')`);
     await waitFor(() => readyCount() > before, { label: 'the view to load' });
     await waitFor(() => view.session?.exitCode === 0, { label: 'exit' });
-    const { logs } = view.session!;
+    const { logs } = view.session!.logs;
     // (The process can exit before all of its output has been received)
     await waitFor(() => logs.some((l) => l.message === 'first <b>run</b>'));
     await waitFor(() => logs.some((l) => l.kind === 'stderr'));
@@ -69,15 +75,102 @@ describe('runner view', () => {
     const snapshot = await waitFor(() =>
       posted.find((m) => m.kind === 'snapshot'),
     );
-    assert.equal(snapshot.logs.length, view.session!.logs.length);
+    assert.equal(snapshot.logs.length, view.session!.logs.logs.length);
     assert.equal(snapshot.exitCode, 0);
   });
 
   it('ignores the rest of a replaced run', async () => {
     await run(`setInterval(() => console.log('old'), 10)`);
-    await waitFor(() => view.session!.logs.length, { label: 'logs' });
+    await waitFor(() => view.session!.logs.logs.length, { label: 'logs' });
     await run(`setTimeout(() => console.log('new'), 500)`);
     await waitFor(() => view.session!.exitCode === 0, { label: 'exit' });
-    assert.ok(view.session!.logs.every((l) => l.message === 'new'));
+    assert.ok(view.session!.logs.logs.every((l) => l.message === 'new'));
+  });
+
+  /** Whether the view has shown everything that was posted to it */
+  const caughtUp = () => batches.at(-1)?.kind === 'rendered';
+
+  it('counts repeated logs', async () => {
+    await run(`
+      for (let i = 0; i < 500; i++) console.log('again');
+      setTimeout(() => {
+        for (let i = 0; i < 500; i++) console.log('again');
+        console.log('done');
+      }, 500);
+    `);
+    const { logs } = view.session!;
+    await waitFor(() => logs.logs.at(-1)?.message === 'done');
+    assert.deepEqual(
+      logs.logs.map((l) => [l.message, l.count]),
+      [
+        ['again', 1000],
+        ['done', 1],
+      ],
+    );
+    const isDone = (m: any) =>
+      m.kind === 'log' && m.logs.at(-1).message === 'done';
+    const last = await waitFor(() => posted.find(isDone));
+    assert.equal(last.logs[0].count, 1000);
+  });
+
+  it('keeps up with lots of logs', async () => {
+    batches.length = 0;
+    posted.length = 0;
+    await run(`for (let i = 0; i < 50000; i++) console.log('log ' + i)`);
+    const { logs } = view.session!;
+    await waitFor(() => logs.logs.at(-1)?.message === 'log 49999');
+    const start = Date.now();
+    await waitFor(
+      () => caughtUp() && posted.at(-1)?.logs?.at(-1).message === 'log 49999',
+      { label: 'the view to catch up', timeout: 30_000 },
+    );
+    console.log(`      (caught up in ${Date.now() - start}ms)`);
+    assert.ok(logs.logs.length <= 10_000);
+    assert.equal(logs.discarded + logs.logs.length, 50_000);
+    assert.equal(posted.at(-1).discarded, logs.discarded);
+    // Each batch had to be rendered before the next one was posted
+    for (const [i, { kind, batch }] of batches.entries()) {
+      assert.equal(kind, i % 2 ? 'rendered' : 'posted');
+      if (i % 2) assert.equal(batch, batches[i - 1].batch);
+    }
+  });
+
+  const flood = `
+    let i = 0;
+    setInterval(() => {
+      for (let j = 0; j < 2000; j++) console.log('flood ' + i++);
+    }, 5);
+  `;
+
+  it('shows a new run immediately during a flood of logs', async () => {
+    posted.length = 0;
+    await run(flood);
+    await waitFor(() => view.session!.logs.discarded, { label: 'a backlog' });
+    await run(`console.log('new'); setTimeout(() => {}, 1000);`);
+    const start = Date.now();
+    await waitFor(() => view.session!.logs.logs.length, { label: 'a log' });
+    // Once the view has acknowledged it, it's visible
+    await waitFor(
+      () => posted.at(-1)?.logs?.at(-1).message === 'new' && caughtUp(),
+    );
+    console.log(`      (visible in ${Date.now() - start}ms)`);
+    const runIndex = posted.findLastIndex((m) => m.kind === 'run');
+    const after = posted.slice(runIndex).flatMap((m) => m.logs ?? []);
+    assert.deepEqual(
+      after.map((l) => l.message),
+      ['new'],
+    );
+  });
+
+  it('continues after being hidden during a flood of logs', async () => {
+    await run(flood);
+    await waitFor(() => view.session!.logs.discarded, { label: 'a backlog' });
+    await hide();
+    const before = readyCount();
+    await view.reveal();
+    await waitFor(() => readyCount() > before, { label: 'the view to reload' });
+    posted.length = 0;
+    await waitFor(() => posted.filter((m) => m.kind === 'log').length > 5);
+    view.kill();
   });
 });

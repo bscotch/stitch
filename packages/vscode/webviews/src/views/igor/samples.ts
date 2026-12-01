@@ -224,7 +224,10 @@ Unsetting previous scheduler resolution of 1
 Igor complete.
 `;
 
-export const logs: IgorWebviewLog[] = logSample.split(/\r?\n/g).map((line) => ({
+export const logs: IgorWebviewLog[] = logSample.split(/\r?\n/g).map((line, i) => ({
+	id: i,
 	kind: 'stdout',
-	message: line
+	message: line,
+	// A few repeats, of various lengths
+	count: i % 10 === 3 ? 2 ** (i % 13) : 1
 }));

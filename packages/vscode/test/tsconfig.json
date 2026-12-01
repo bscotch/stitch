@@ -4,6 +4,7 @@
   "compilerOptions": {
     "rootDir": "..",
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "emitDeclarationOnly": false,
     "types": ["node", "mocha"],
     "typeRoots": ["../node_modules/@types", "../../../node_modules/@types"]

@@ -1,8 +1,19 @@
 import type { GameConsoleStyle } from '@bscotch/stitch-config';
 
 export interface IgorWebviewLog {
+  /** Consecutive within a run */
+  id: number;
   kind: 'stdout' | 'stderr';
   message: string;
+  /** How many times in a row this was logged */
+  count: number;
+}
+/** Which of a run's logs are still kept (the older ones get discarded) */
+export interface IgorLogRetention {
+  /** The ID of the oldest log that's still kept */
+  firstId: number;
+  /** The number of messages that were discarded */
+  discarded: number;
 }
 
 export interface IgorWebviewConfig extends GameConsoleStyle {
@@ -25,8 +36,11 @@ export interface IgorWebviewExtensionPostConfig {
   kind: 'config';
   config: IgorWebviewConfig;
 }
-export interface IgorWebviewExtensionPostLogs {
+export interface IgorWebviewExtensionPostLogs extends IgorLogRetention {
   kind: 'log';
+  /** To be acknowledged with a `logs-rendered` message */
+  batch: number;
+  /** The first can be an updated version of the last one from the prior batch */
   logs: IgorWebviewLog[];
 }
 /** The view just loaded and is listening for messages, so it needs everything it should show */
@@ -40,9 +54,16 @@ export interface WebviewOpenAssetMessage {
   event?: string;
   line?: number;
 }
+/** The view has shown a batch of logs, so it's ready for the next one */
+export interface IgorLogsRenderedMessage {
+  kind: 'logs-rendered';
+  batch: number;
+}
 /** Everything about the latest run, replacing whatever the view has */
-export interface IgorSnapshotMessage {
+export interface IgorSnapshotMessage extends IgorLogRetention {
   kind: 'snapshot';
+  /** To be acknowledged with a `logs-rendered` message */
+  batch: number;
   run: IgorWebviewExtensionPostRun;
   logs: IgorWebviewLog[];
   exitCode: number | null;
@@ -66,7 +87,8 @@ export type IgorWebviewExtensionPosts =
   | IgorWebviewExtensionPostLogs
   | ToggleLineWrap
   | ToggleSearchMessage;
-export type IgorWebviewPosts = WebviewReadyMessage | WebviewOpenAssetMessage;
+export type IgorWebviewPosts =
+  WebviewReadyMessage | WebviewOpenAssetMessage | IgorLogsRenderedMessage;
 
 export interface ReleaseInfo {
   version: string;
