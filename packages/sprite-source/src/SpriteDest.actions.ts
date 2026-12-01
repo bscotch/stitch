@@ -1,5 +1,6 @@
 import { pathy, type Pathy } from '@bscotch/pathy';
 import {
+  resizeSprite,
   Yy,
   type YySprite,
   yySpriteSchema,
@@ -148,9 +149,8 @@ export async function applySpriteAction({
       // Ensure the source pngs are sorted by basename
       sourcePngs.sort((a, b) => a.basename.localeCompare(b.basename, 'en-US'));
 
-      // Ensure the width & height are still correct
-      yy.width = width;
-      yy.height = height;
+      // Ensure the width & height (and collision mask) are still correct
+      resizeSprite(yy, { width, height });
 
       // Copy over the pngs
       const ioWaits: Promise<any>[] = [];

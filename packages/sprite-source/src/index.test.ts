@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { pathy, type Pathy } from '@bscotch/pathy';
-import { Yy } from '@bscotch/yy';
+import { Yy, type YySprite } from '@bscotch/yy';
+import { applySpriteAction } from './SpriteDest.actions.ts';
 import { SpriteDest } from './SpriteDest.ts';
 import { SpriteSource } from './SpriteSource.ts';
 import type { SpriteSourceConfig } from './SpriteSource.schemas.ts';
@@ -213,6 +214,70 @@ describe('Sprite Sources', function () {
       .map((s) => `sp_${(s.expect?.renamed || s.path).split('/').pop()!}`)
       .sort();
     assert.deepEqual(spriteNames, expectedSpriteNames);
+  });
+
+  it('updates masks when imported images change size', async function () {
+    await initializeSandbox();
+    const dir = sandboxProject.join('sprites/sp_resized');
+    const yyPath = dir.join('sp_resized.yy');
+    const yyp = await Yy.read(sandboxProjectYyp.absolute, 'project');
+    const apply = async (kind: 'create' | 'update') => {
+      await applySpriteAction({
+        projectYypPath: sandboxProjectYyp.absolute,
+        action: {
+          kind,
+          name: 'sp_resized',
+          source: sampleSprite.path.absolute,
+          sourceRoot: samples.absolute,
+          dest: dir.absolute,
+          spine: false,
+        },
+        yyp,
+      });
+      return await Yy.read(yyPath.absolute, 'sprites');
+    };
+    const maskOf = (yy: YySprite) => [
+      yy.bbox_left,
+      yy.bbox_top,
+      yy.bbox_right,
+      yy.bbox_bottom,
+    ];
+    const { width, height } = sampleSprite.size;
+    const full = [0, 0, width - 1, height - 1];
+    let yy = await apply('create');
+    assert.deepEqual(maskOf(yy), full);
+
+    const change = async (changes: Partial<YySprite>) => {
+      Object.assign(yy, changes);
+      await Yy.write(yyPath.absolute, yy, 'sprites', yyp);
+      yy = await apply('update');
+      assert.deepEqual([yy.width, yy.height], [width, height]);
+      return maskOf(yy);
+    };
+    // Smaller, with a full mask (as created by older versions)
+    const size = { width: 10, height: 10 };
+    assert.deepEqual(
+      await change({ ...size, bbox_right: 10, bbox_bottom: 10 }),
+      full,
+    );
+    // Larger, with a custom mask
+    assert.deepEqual(
+      await change({
+        width: width + 10,
+        height: height + 10,
+        bbox_left: 2,
+        bbox_right: width + 5,
+        bbox_bottom: 5,
+      }),
+      [2, 0, width - 1, 5],
+    );
+    // The same size
+    assert.deepEqual(await change({ bbox_right: width, bbox_bottom: height }), [
+      2,
+      0,
+      width,
+      height,
+    ]);
   });
 
   it('can update a sprite source', async function () {
