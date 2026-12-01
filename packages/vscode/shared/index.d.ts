@@ -94,6 +94,67 @@ export interface OpenChannelsSettingMessage {
   kind: 'open-channels-setting';
 }
 
+export interface SpriteInfo {
+  name: string;
+  width: number;
+  height: number;
+  xorigin: number;
+  yorigin: number;
+  /** Each different, and different again when a frame's image changes */
+  frameUrls: string[];
+  zoom: number;
+}
+export interface SpriteMessage {
+  kind: 'sprite';
+  sprite: SpriteInfo;
+  /** The `edit` of the latest edit that has been saved (or at least handled) */
+  savedEdit?: number;
+}
+export interface SpriteEditMessage {
+  kind: 'edit';
+  /** Identifies this edit */
+  edit: number;
+  /** The edited sprite's name */
+  name: string;
+  xorigin: number;
+  yorigin: number;
+  zoom: number;
+}
+
+export interface SpineInfo {
+  name: string;
+  width: number;
+  height: number;
+  xorigin: number;
+  yorigin: number;
+  /** Name of the atlas file */
+  atlas: string;
+  /** Name of the JSON file */
+  json: string;
+  /** The content of each file (including images), by name */
+  dataUris: Record<string, string>;
+  summary: {
+    slotNames: string[];
+    animations: {
+      name: string;
+      duration: number;
+      events: {
+        /** Spine leaves this out when it's 0 */
+        time?: number;
+        name: string;
+      }[];
+    }[];
+  };
+}
+export interface SpineMessage {
+  kind: 'spine';
+  sprite: SpineInfo;
+}
+export interface SpineErrorMessage {
+  kind: 'error';
+  message: string;
+}
+
 /** The messages for each view, by the name of its page in the `webviews` project */
 export interface WebviewMessages {
   igor: {
@@ -104,5 +165,13 @@ export interface WebviewMessages {
     toWebview: ReleasesMessage;
     toExtension:
       WebviewReadyMessage | SetVersionMessage | OpenChannelsSettingMessage;
+  };
+  'sprite-editor': {
+    toWebview: SpriteMessage;
+    toExtension: WebviewReadyMessage | SpriteEditMessage;
+  };
+  'spine-viewer': {
+    toWebview: SpineMessage | SpineErrorMessage;
+    toExtension: WebviewReadyMessage;
   };
 }

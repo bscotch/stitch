@@ -12,6 +12,10 @@ export interface WebviewHostOptions<View extends keyof WebviewMessages> {
   ) => void | Promise<void>;
   /** Folders with files that the view can load, in addition to its own */
   resourceRoots?: vscode.Uri[];
+  /** URLs of scripts on the web that the view can load */
+  remoteScripts?: string[];
+  /** URLs of stylesheets on the web that the view can load */
+  remoteStyles?: string[];
 }
 
 /**
@@ -36,7 +40,7 @@ export class WebviewHost<View extends keyof WebviewMessages>
     };
     // Before loading the page, so that its messages can't be missed
     this.listener = webview.onDidReceiveMessage(options.onMessage);
-    webview.html = compileHtml(webview, root, options.view);
+    webview.html = compileHtml(webview, root, options);
   }
 
   post(message: WebviewMessages[View]['toWebview']) {
@@ -49,7 +53,18 @@ export class WebviewHost<View extends keyof WebviewMessages>
   }
 }
 
-function compileHtml(webview: vscode.Webview, root: vscode.Uri, view: string) {
+function compileHtml(
+  webview: vscode.Webview,
+  root: vscode.Uri,
+  {
+    view,
+    remoteScripts = [],
+    remoteStyles = [],
+  }: Pick<
+    WebviewHostOptions<keyof WebviewMessages>,
+    'view' | 'remoteScripts' | 'remoteStyles'
+  >,
+) {
   // Not bundled into the extension, so that it always matches the other built files
   const html = fs.readFileSync(
     vscode.Uri.joinPath(root, `${view}.html`).fsPath,
@@ -60,8 +75,10 @@ function compileHtml(webview: vscode.Webview, root: vscode.Uri, view: string) {
     `default-src 'none'`,
     `base-uri ${webview.cspSource}`,
     // Scripts imported by a script with the nonce are also allowed
-    `script-src 'nonce-${nonce}'`,
-    `style-src ${webview.cspSource} 'unsafe-inline'`,
+    ['script-src', `'nonce-${nonce}'`, ...remoteScripts].join(' '),
+    ['style-src', webview.cspSource, `'unsafe-inline'`, ...remoteStyles].join(
+      ' ',
+    ),
     `img-src ${webview.cspSource} data: blob:`,
     `font-src ${webview.cspSource}`,
   ].join('; ');

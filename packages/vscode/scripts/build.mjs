@@ -29,7 +29,6 @@ await esbuild.build({
   external: ['vscode'],
   loader: {
     '.xml': 'text',
-    '.html': 'text',
     '.node': 'file',
   },
   inject: ['./scripts/injection.js'],

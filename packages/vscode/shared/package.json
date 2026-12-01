@@ -2,5 +2,14 @@
   "name": "@local-vscode/shared",
   "private": true,
   "type": "module",
-  "version": "0.0.1"
+  "version": "0.0.1",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts"
+    },
+    "./spinePlayer": {
+      "types": "./spinePlayer.d.ts",
+      "default": "./spinePlayer.js"
+    }
+  }
 }

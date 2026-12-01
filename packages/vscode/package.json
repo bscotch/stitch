@@ -40,7 +40,7 @@
     "vscode:prepublish": "pnpm build",
     "vscode:publish": "vsce publish --pre-release --no-dependencies --githubBranch develop",
     "watch": "pnpm run --parallel \"/^watch:/\"",
-    "watch:extension": "nodemon --delay 1 -e js,cjs,mjs,ts,mts,cts,yaml,html,css,svelte --watch src --watch webviews-legacy --watch syntaxes --watch ../gml-language-server/dist --watch node_modules/@bscotch/gml-parser/dist --watch ../gamemaker-project/dist --watch ../sprite-source/dist --watch ../launcher/dist --ignore src/icons.types.mts --exec \"pnpm build:extension\"",
+    "watch:extension": "nodemon --delay 1 -e js,cjs,mjs,ts,mts,cts,yaml,html,css,svelte --watch src --watch shared --watch syntaxes --watch ../gml-language-server/dist --watch node_modules/@bscotch/gml-parser/dist --watch ../gamemaker-project/dist --watch ../sprite-source/dist --watch ../launcher/dist --ignore src/icons.types.mts --exec \"pnpm build:extension\"",
     "watch:grammar": "nodemon --delay 1 --watch syntaxes/gml.tmLanguage.yaml --exec \"pnpm build:grammar\"",
     "watch:webviews": "nodemon --delay 1 -e js,cjs,mjs,ts,mts,cts,yaml,html,css,svelte --watch webviews/src --watch \"webviews/*.html\" --watch webviews/vite.config.ts --exec \"pnpm build:webviews\""
   },
@@ -1280,7 +1280,6 @@
     "@bscotch/stitch-launcher": "workspace:*",
     "@bscotch/utility": "^7.2.0",
     "@bscotch/yy": "workspace:*",
-    "@esotericsoftware/spine-player": "4.2.120",
     "@local-vscode/shared": "workspace:*",
     "@local-vscode/webviews": "workspace:*",
     "@types/mocha": "10.0.10",

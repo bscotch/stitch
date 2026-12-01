@@ -19,6 +19,7 @@ import { StitchProject } from './extension.project.mjs';
 import type { StitchReleasePickerProvider } from './extension.releases.mjs';
 import type { GameMakerTreeProvider } from './tree.mjs';
 import type { StitchIgorView } from './webview.igor.mjs';
+import type { StitchSpriteEditorProvider } from './webviews.spriteEditor.mjs';
 import { sendSettings, startLanguageClient } from './languageClient.mjs';
 import {
   activeTab,
@@ -43,6 +44,8 @@ export class StitchWorkspace {
   tree?: GameMakerTreeProvider;
   /** The Runner view (set on activation) */
   igorView?: StitchIgorView;
+  /** The sprite editor (set on activation) */
+  spriteEditor?: StitchSpriteEditorProvider;
   /** The GameMaker version picker (set on activation) */
   releasePicker?: StitchReleasePickerProvider;
 

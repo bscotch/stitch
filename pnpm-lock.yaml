@@ -348,9 +348,6 @@ importers:
       '@bscotch/yy':
         specifier: workspace:*
         version: link:../yy
-      '@esotericsoftware/spine-player':
-        specifier: 4.2.120
-        version: 4.2.120
       '@local-vscode/shared':
         specifier: workspace:*
         version: link:shared
@@ -401,6 +398,9 @@ importers:
 
   packages/vscode/webviews:
     devDependencies:
+      '@esotericsoftware/spine-player':
+        specifier: 4.0.31
+        version: 4.0.31
       '@local-vscode/shared':
         specifier: workspace:*
         version: link:../shared
@@ -737,14 +737,14 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  '@esotericsoftware/spine-core@4.2.120':
-    resolution: {integrity: sha512-X62MPnfiZTWok4Wk5Q5DqaAUBUFypKpb94IVd1W/j4eLHhg0HH3tve4HvIlkgxDpls2NokHaAtzjxX12rJknOA==}
+  '@esotericsoftware/spine-core@4.0.31':
+    resolution: {integrity: sha512-SiP87Xudw8qfg6t1Gv4NVoqP+Tw0eaCj1ApS+GXLdCvb/i5FNQevqEt4RgEvD8j1vJy+WVriPLMJYQSdaSehgA==}
 
-  '@esotericsoftware/spine-player@4.2.120':
-    resolution: {integrity: sha512-N3LVJp0DkyK/h4AntTDedwDqLxrWYK9gedi0qWcrstgu/h7RYfdrXviza8qKt11v5dlyWpZACWbXLGicWbqfFA==}
+  '@esotericsoftware/spine-player@4.0.31':
+    resolution: {integrity: sha512-QdaEyn16cLvpTKbasxWHxt3dnqc/Y2AhYt03GG4LOkjV8rsIuvW8qPLFcvsSmj87mSmChMepvad3qgnJIl/uaQ==}
 
-  '@esotericsoftware/spine-webgl@4.2.120':
-    resolution: {integrity: sha512-xhITm18dZ6DclPaI1jEiTVOoXYQASsubbDEs3Ik1AjmVSXdNFtvdvzLVwhPQ8eHu1OXsxtWfuW+wpGHib8V4hw==}
+  '@esotericsoftware/spine-webgl@4.0.31':
+    resolution: {integrity: sha512-G6j31+caQJck/4UN8TVaTKnU0RPysI7ECMkCxcXBGsTmv98m0O5Wx18YgeIf//Bg8KAO+mZ/DmwzeScwGG9HPA==}
 
   '@fortawesome/fontawesome-common-types@7.3.1':
     resolution: {integrity: sha512-k0C0sdHmZtAo6dRDtd1Z/qcpyHbL0CKsjV8seMY/21xGhY5Wsv0XRmiI/xEEH4y2c9b1+jvgNs/3EqhV27yUEA==}
@@ -3158,15 +3158,15 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@esotericsoftware/spine-core@4.2.120': {}
+  '@esotericsoftware/spine-core@4.0.31': {}
 
-  '@esotericsoftware/spine-player@4.2.120':
+  '@esotericsoftware/spine-player@4.0.31':
     dependencies:
-      '@esotericsoftware/spine-webgl': 4.2.120
+      '@esotericsoftware/spine-webgl': 4.0.31
 
-  '@esotericsoftware/spine-webgl@4.2.120':
+  '@esotericsoftware/spine-webgl@4.0.31':
     dependencies:
-      '@esotericsoftware/spine-core': 4.2.120
+      '@esotericsoftware/spine-core': 4.0.31
 
   '@fortawesome/fontawesome-common-types@7.3.1': {}
 

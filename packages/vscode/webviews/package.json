@@ -12,6 +12,7 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"devDependencies": {
+		"@esotericsoftware/spine-player": "4.0.31",
 		"@local-vscode/shared": "workspace:*",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@types/vscode-webview": "1.57.5",

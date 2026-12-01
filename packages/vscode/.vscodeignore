@@ -9,6 +9,5 @@ dist/manifest.*
 !syntaxes/
 !themes/
 !webviews/build/**/*
-!webviews-legacy/*.js
 !schemas/
 !languages/
