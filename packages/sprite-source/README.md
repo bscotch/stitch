@@ -82,3 +82,18 @@ await dest.import({
   ],
 });
 ```
+
+You can also find the folders that a project's sprites are imported from (without importing or otherwise changing anything), and delete what would be imported from them:
+
+```ts
+import { SpriteDest, deleteSpriteSourceFiles } from '@bscotch/sprite-source';
+
+const { matches } = await SpriteDest.findSources('my/project.yyp', [
+  'sp_my_sprite',
+]);
+for (const match of matches) {
+  // Permanent! Only deletes the sprite's images and Spine files, along with
+  // the folder if that leaves it empty.
+  await deleteSpriteSourceFiles(match);
+}
+```

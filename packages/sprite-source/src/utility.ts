@@ -5,8 +5,7 @@ import { readdirSafe, readdirSafeWithFileTypes } from './safeFs.ts';
 
 export type AnyFunc = (...args: any) => any;
 export type Checked<T extends AnyFunc> =
-  | [error: Error, result: null]
-  | [error: null, result: ReturnType<T>];
+  [error: Error, result: null] | [error: null, result: ReturnType<T>];
 
 export type AsyncableChecked<T extends AnyFunc> =
   ReturnType<T> extends Promise<any> ? Promise<Checked<T>> : Checked<T>;
@@ -59,6 +58,22 @@ export function rethrow(cause: any, message: string) {
   const error = new Error(message);
   error.cause = cause;
   throw error;
+}
+
+/**
+ * Get the name that a sprite has in a project, given the path to the folder
+ * it's imported from.
+ */
+export function spriteNameFromSource(sourcePath: string, prefix = '') {
+  const folderName = sourcePath.split('/').pop()!;
+  return `${prefix}${folderName.replace(/[^a-z0-9_]/gi, '_')}`;
+}
+
+export function matchesAnyPattern(
+  text: string,
+  patterns: string[] | null | undefined,
+) {
+  return !!patterns?.some((pattern) => new RegExp(pattern).test(text));
 }
 
 export async function getDirs(

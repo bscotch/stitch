@@ -19,6 +19,10 @@ import {
   type SpriteDestConfig,
   type SpriteDestSource,
 } from './SpriteDest.schemas.ts';
+import {
+  findSpriteSources,
+  type SpriteSourceSearch,
+} from './SpriteDest.sources.ts';
 import { SpriteSource } from './SpriteSource.ts';
 import {
   retryOptions,
@@ -26,7 +30,13 @@ import {
   spriteDestConfigFilename,
 } from './constants.ts';
 import type { Reporter } from './types.ts';
-import { SpriteSourceError, assert, rethrow } from './utility.ts';
+import {
+  SpriteSourceError,
+  assert,
+  matchesAnyPattern,
+  rethrow,
+  spriteNameFromSource,
+} from './utility.ts';
 
 export interface SpriteDestImportOptions {
   allowedNamePatterns?: (string | RegExp)[];
@@ -56,14 +66,8 @@ export class SpriteDest extends SpriteCache {
     };
     const destSpritesInfo = destSpritesCache.info;
     // Get the most up-to-date source and dest info
-    const ignorePatterns = (sourceConfig.ignore || []).map(
-      (x) => new RegExp(x),
-    );
     const cleanSpriteName = (sourcePath: string) =>
-      `${sourceConfig.prefix || ''}${sourcePath
-        .split('/')
-        .pop()!
-        .replace(/[^a-z0-9_]/gi, '_')}`;
+      spriteNameFromSource(sourcePath, sourceConfig.prefix);
 
     // The source pathy is either absolute or relative to the project root
     const sourceRoot = pathy(sourceConfig.source, this.yypPath.up());
@@ -131,7 +135,7 @@ export class SpriteDest extends SpriteCache {
       sourceSpritesInfo,
     )) {
       // Skip it if it matches the ignore patterns
-      if (ignorePatterns.some((x) => x.test(sourcePath))) {
+      if (matchesAnyPattern(sourcePath, sourceConfig.ignore)) {
         continue;
       }
 
@@ -431,6 +435,24 @@ export class SpriteDest extends SpriteCache {
       });
     }
     return config;
+  }
+
+  /**
+   * Find the folders that sprites are imported from. Unlike importing, this
+   * doesn't change anything on disk (e.g. staged images are left alone).
+   * @param spriteNames The names of the sprites in the project
+   */
+  static async findSources(
+    projectYypPath: string | Pathy,
+    spriteNames: Iterable<string>,
+  ): Promise<SpriteSourceSearch> {
+    const yypPath = pathy(projectYypPath);
+    const dest = new SpriteDest(yypPath.up().join('sprites'), yypPath);
+    const config = await dest.configFile.read({
+      fallback: { sources: [] },
+      ...retryOptions,
+    });
+    return await findSpriteSources(yypPath.up(), config, spriteNames);
   }
 
   static async from(projectYypPath: string | Pathy) {

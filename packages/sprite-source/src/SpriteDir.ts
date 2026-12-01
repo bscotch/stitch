@@ -10,10 +10,10 @@ import { SpriteSourceError, assert } from './utility.ts';
 
 export class SpriteDir {
   protected _frames: SpriteFrame[] = [];
+  protected _pngs: Pathy[] = [];
   protected _isSpine = false;
   protected _spinePaths:
-    | undefined
-    | { atlas: Pathy; json: Pathy; pngs: Pathy[] };
+    undefined | { atlas: Pathy; json: Pathy; pngs: Pathy[] };
 
   readonly path: Pathy;
   readonly logs: Log[];
@@ -36,6 +36,17 @@ export class SpriteDir {
   get spinePaths() {
     assert(this.isSpine, 'Not a spine sprite');
     return { ...this._spinePaths! };
+  }
+
+  /**
+   * All of the files in this folder that make it a sprite: every PNG
+   * (including any that a Spine atlas doesn't use, since those would be a
+   * regular sprite if it weren't for the atlas), and the Spine files.
+   */
+  get sourceFiles(): Pathy[] {
+    return this.isSpine
+      ? [...this._pngs, this.spinePaths.atlas, this.spinePaths.json]
+      : [...this._pngs];
   }
 
   async updateCache(cache: SpritesInfo) {
@@ -234,6 +245,7 @@ export class SpriteDir {
     }
 
     const sprite = new SpriteDir(path, logs, issues);
+    sprite._pngs = pngs;
     const hasAtlas = !!files.find((f) => f.hasExtension('atlas'));
     if (hasAtlas) {
       sprite._isSpine = true;

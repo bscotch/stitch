@@ -6,6 +6,12 @@ export {
   type SpriteDestConfig,
   type SpriteDestSource,
 } from './SpriteDest.schemas.ts';
+export {
+  deleteSpriteSourceFiles,
+  type SkippedSpriteSource,
+  type SpriteSourceMatch,
+  type SpriteSourceSearch,
+} from './SpriteDest.sources.ts';
 export { SpriteDir } from './SpriteDir.ts';
 export { SpriteSource } from './SpriteSource.ts';
 export {

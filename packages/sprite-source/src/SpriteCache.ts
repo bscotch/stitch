@@ -9,7 +9,7 @@ import { SpriteDir } from './SpriteDir.ts';
 import { computeStringChecksum } from './checksum.ts';
 import { retryOptions, spriteCacheFilename } from './constants.ts';
 import type { Log } from './types.ts';
-import { SpriteSourceError, getDirs } from './utility.ts';
+import { SpriteSourceError, getDirs, matchesAnyPattern } from './utility.ts';
 
 export class SpriteCache {
   readonly issues: Error[] = [];
@@ -99,7 +99,6 @@ export class SpriteCache {
    * Update the sprite-info cache.
    */
   protected async updateSpriteInfo(ignore?: string[] | null) {
-    const ignorePatterns = ignore?.map((pattern) => new RegExp(pattern));
     // Load the current cache and sprite dirs
     const [cache, allSpriteDirs] = await Promise.all([
       this.loadCache(),
@@ -111,10 +110,7 @@ export class SpriteCache {
     const spriteDirs = !ignore?.length
       ? allSpriteDirs
       : allSpriteDirs.filter(
-          (dir) =>
-            !ignorePatterns?.some((pattern) =>
-              dir.path.relative.match(pattern),
-            ),
+          (dir) => !matchesAnyPattern(dir.path.relative, ignore),
         );
 
     // For each sprite, update the cache with its size, frames (checksums, changedAt, etc)
