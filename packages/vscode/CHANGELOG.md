@@ -1,5 +1,20 @@
 # Stitch Changelog
 
+## 2.3.0 (2026-12-01)
+
+### Features
+
+- Texture and Audio Group assignments are now viewable from new tree panels, which comes with a bunch of commands and useful features for managing group assignments via the Stich config.
+- The sprite editor and Spine viewer now use the colors of the VSCode theme, and changes to the sprite no longer reload the editor or bring it to the front. The sprite editor now remembers each sprite's zoom, and quickly switching sprites after changing an origin no longer changes the wrong sprite's origin. The Spine viewer only downloads the Spine player when it's needed, and shows everything else when offline.
+- The GameMaker Version Picker now uses the colors of the VSCode theme, and stays up to date when the release channels setting is changed.
+- Stitch for VSCode now has commands for updating all texture and audio group assignments, and for assigning a texture or audio group to a folder (in the asset tree's context menus). There are also "Apply Assignments" buttons above the assignments in the Stitch config file.
+- Stitch for VSCode now keeps sprites and sounds in the texture and audio groups assigned to their folders in the Stitch config: when a project is loaded, and as sprites and sounds are added, moved, or changed. This can be disabled with the `stitch.groups.autoAssign` setting, in which case only newly created assets are put in their assigned groups.
+
+### Fixes
+
+- Stitch for VSCode is now flipped back to "release" (rather than "pre-release") so future versions will be generally available.
+- `F2` now triggers the rename prompt for the selected resource or folder in the asset tree.
+
 ## 2.2.1 (2026-11-30)
 
 ### Fixes

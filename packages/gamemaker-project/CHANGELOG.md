@@ -1,5 +1,17 @@
 # @bscotch/gamemaker-project Changelog
 
+## 1.2.0 (2026-12-01)
+
+### Features
+
+- Added a method for listing a project's Audio & Sprite Groups and what assets are assigned to them.
+- Added functions to gamemaker-project for finding sprites and sounds that aren't in the texture or audio group assigned by the Stitch config, for moving them into those groups, and for changing the config's assignments.
+- New sprites and sounds (including duplicated and imported ones) are put in the texture or audio group assigned to their folder by the Stitch config.
+
+### Fixes
+
+- When a folder is renamed or moved, the texture and audio group assignments for it in the Stitch config now follow it.
+
 ## 1.1.0 (2026-11-24)
 
 ### Features

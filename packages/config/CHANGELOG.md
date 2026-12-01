@@ -1,5 +1,16 @@
 # @bscotch/stitch-config Changelog
 
+## 0.8.0 (2026-12-01)
+
+### Features
+
+- Added a function to find a where in the Stitch config a group assignment sites (by index position) so that an editor can send a user to that part of the file.
+- Added functions to stitch-config for finding the texture or audio group assigned to a folder, and for changing assignments without affecting the rest of the config file.
+
+### Fixes
+
+- The stitch-config `sync-groups` command no longer crashes when a project has no sprites or sounds, or when given a relative path. It also reports files it couldn't update, ignores case and extra slashes in folder paths, and no longer adds groups whose names differ from existing ones only by case.
+
 ## 0.7.2 (2026-11-25)
 
 ### Fixes
