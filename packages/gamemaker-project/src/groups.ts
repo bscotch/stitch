@@ -18,6 +18,26 @@ export interface GroupMismatch {
   expected: string;
 }
 
+/** A texture or audio group, and the assets in it */
+export interface GroupSummary {
+  /** (Not set for the assets that have no group) */
+  name: string | undefined;
+  /**
+   * Whether the project has this group. If not, it's only referred to by the
+   * config or by assets.
+   */
+  exists: boolean;
+  /** Assets in this group that the config assigns to another */
+  misassigned: GroupMismatch[];
+  /** Assets in this group that the config doesn't assign to any group */
+  unassigned: Asset[];
+  /**
+   * The config's assignments to this group, each with the assets that it
+   * applies to and that are in this group. Sorted by folder.
+   */
+  assignments: { folder: string; assets: Asset[] }[];
+}
+
 export interface ApplyGroupAssignmentsOptions {
   /** Default: all kinds */
   kinds?: readonly GroupKind[];

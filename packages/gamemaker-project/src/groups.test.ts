@@ -149,6 +149,86 @@ for (const kind of groupKinds) {
       assert.ok(groupNames(project).includes('GroupEmpty'));
     });
 
+    it('lists groups and what is in them', async function () {
+      const project = await openEmpty();
+      const a = await create(project, 'A/sp_a');
+      const b = await create(project, 'A/B/sp_b');
+      const b2 = await create(project, 'A/B/Sub/sp_B2');
+      const b1 = await create(project, 'A/B/sp_b1');
+      const none = await create(project, 'None/sp_none');
+      const lost = await create(project, 'None/sp_lost');
+      await setConfig(project, {
+        A: 'groupa',
+        'a/b': defaultGroup.toUpperCase(),
+        Empty: 'Missing',
+        'Other/': 'MISSING',
+        'empty/': 'Ignored',
+      });
+      const setGroupId = async (asset: Asset, id: unknown) =>
+        await project.updateYy(asset as Asset<any>, (yy: any) => {
+          yy[idField] = id;
+        });
+      await setGroupId(lost, { name: 'Lost', path: `${kind}groups/Lost` });
+      await project.setGroupAssignment(kind, 'A', 'GroupA');
+      const list = () =>
+        project
+          .listGroups(kind)
+          // (The sample has others)
+          .map((g) => ({
+            name: g.name,
+            exists: g.exists,
+            misassigned: g.misassigned.map((m) => [m.asset.name, m.expected]),
+            unassigned: g.unassigned
+              .map((u) => u.name)
+              .filter((n) => [none.name, lost.name].includes(n)),
+            assignments: g.assignments.map((f) => [
+              f.folder,
+              ...f.assets.map((i) => i.name),
+            ]),
+          }));
+      const expected = [
+        {
+          name: defaultGroup,
+          exists: true,
+          misassigned: [[a.name, 'GroupA']],
+          unassigned: [none.name],
+          assignments: [['a/b', b.name, b1.name, b2.name]],
+        },
+        {
+          name: 'GroupA',
+          exists: true,
+          misassigned: [] as string[][],
+          unassigned: [],
+          assignments: [['A']],
+        },
+        {
+          name: 'Lost',
+          exists: false,
+          misassigned: [],
+          unassigned: [lost.name],
+          assignments: [],
+        },
+        {
+          name: 'Missing',
+          exists: false,
+          misassigned: [],
+          unassigned: [],
+          assignments: [['Empty'], ['Other']],
+        },
+      ];
+      assert.deepEqual(list(), expected);
+      await project.applyGroupAssignments();
+      expected[0].misassigned = [];
+      expected[1].assignments[0].push(a.name);
+      assert.deepEqual(list(), expected);
+      await fs.rm(configFile(project));
+      await project.reconcile([configFile(project)]);
+      assert.deepEqual(
+        list().map((g) => g.name),
+        [defaultGroup, 'GroupA', 'Lost'],
+      );
+    });
+
     it('does not rewrite the yyp when all groups exist', async function () {
       const project = await openEmpty();
       const a = await create(project, 'A/sp_a');

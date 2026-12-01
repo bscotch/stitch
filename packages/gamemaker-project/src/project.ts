@@ -46,6 +46,7 @@ import {
   type ApplyGroupAssignmentsResult,
   type GroupedYy,
   type GroupMismatch,
+  type GroupSummary,
 } from './groups.ts';
 import {
   getEvent,
@@ -276,25 +277,106 @@ export class GameMakerProject extends ProjectState {
     options?: Pick<ApplyGroupAssignmentsOptions, 'kinds' | 'assets'>,
   ): GroupMismatch[] {
     const mismatches: GroupMismatch[] = [];
-    const kinds = options?.kinds ?? groupKinds;
-    const names = {
-      texture: listGroupNames(this._yyp, 'texture'),
-      audio: listGroupNames(this._yyp, 'audio'),
-    };
-    for (const asset of options?.assets ?? this.assets) {
-      const kind = groupKindOf(asset.kind);
-      if (!kind || !kinds.includes(kind)) continue;
-      const yy = asset.yy as GroupedYy;
-      const assignment = findAssignmentForYy(kind, yy, this.config);
-      if (!assignment) continue;
-      const current = yy[`${kind}GroupId`]?.name;
-      const expected =
-        findGroupName(names[kind], assignment.group) ?? assignment.group;
-      if (current === expected) continue;
-      const { folder } = assignment;
-      mismatches.push({ asset, kind, folder, current, expected });
+    const assets = options?.assets && [...options.assets];
+    for (const kind of options?.kinds ?? groupKinds) {
+      for (const member of this.listGroupMembers(kind, assets)) {
+        const { asset, folder, current, expected } = member;
+        if (folder === undefined || expected === undefined) continue;
+        if (current === expected) continue;
+        mismatches.push({ asset, kind, folder, current, expected });
+      }
     }
     return mismatches;
+  }
+
+  /**
+   * List the project's texture or audio groups, along with any that are only
+   * referred to by the Stitch config or by assets, and what's in them.
+   * Sorted by name.
+   */
+  listGroups(kind: GroupKind): GroupSummary[] {
+    const names = listGroupNames(this._yyp, kind);
+    const groups = new Map<string | undefined, GroupSummary>();
+    const getGroup = (name: string | undefined) => {
+      const existing = name ? findGroupName(names, name) : undefined;
+      const exists = existing !== undefined;
+      name = existing ?? (name || undefined);
+      // (Like existing groups, missing ones can be referred to by any casing)
+      const id = exists ? name : name?.toLowerCase();
+      let group = groups.get(id);
+      if (!group) {
+        group = {
+          name,
+          exists,
+          misassigned: [],
+          unassigned: [],
+          assignments: [],
+        };
+        groups.set(id, group);
+      }
+      return group;
+    };
+    for (const name of names) getGroup(name);
+
+    const assignments = new Map<string, Asset[]>();
+    for (const { folder, group } of listGroupAssignments(kind, this.config)) {
+      // (If there are duplicates, only the first is used)
+      if (assignments.has(key(folder))) continue;
+      const assets: Asset[] = [];
+      assignments.set(key(folder), assets);
+      getGroup(group).assignments.push({ folder, assets });
+    }
+    for (const member of this.listGroupMembers(kind)) {
+      const { asset, folder, current, expected } = member;
+      const group = getGroup(current);
+      if (folder === undefined || expected === undefined) {
+        group.unassigned.push(asset);
+      } else if (current === expected) {
+        assignments.get(key(folder))!.push(asset);
+      } else {
+        group.misassigned.push({ asset, kind, folder, current, expected });
+      }
+    }
+
+    const byName = (a: string, b: string) => key(a).localeCompare(key(b));
+    const byAssetName = (a: Asset, b: Asset) => byName(a.name, b.name);
+    for (const group of groups.values()) {
+      group.misassigned.sort((a, b) => byAssetName(a.asset, b.asset));
+      group.unassigned.sort(byAssetName);
+      group.assignments.sort((a, b) => byName(a.folder, b.folder));
+      for (const { assets } of group.assignments) assets.sort(byAssetName);
+    }
+    return [...groups.values()].sort((a, b) =>
+      byName(a.name ?? '', b.name ?? ''),
+    );
+  }
+
+  /**
+   * The assets that can be in a kind of group, with the group that each is in
+   * and (if there's an assignment for it) the one that it should be in.
+   */
+  protected *listGroupMembers(kind: GroupKind, assets?: Iterable<Asset>) {
+    const names = listGroupNames(this._yyp, kind);
+    /** (By folder, since there can be many assets in each) */
+    const found = new Map<string, ReturnType<typeof findAssignmentForYy>>();
+    for (const asset of assets ?? this.assets) {
+      if (groupKindOf(asset.kind) !== kind) continue;
+      const yy = asset.yy as GroupedYy;
+      const parent = yy.parent?.path ?? '';
+      if (!found.has(parent)) {
+        found.set(parent, findAssignmentForYy(kind, yy, this.config));
+      }
+      const assignment = found.get(parent);
+      yield {
+        asset,
+        /** The folder of the assignment */
+        folder: assignment?.folder,
+        current: yy[`${kind}GroupId`]?.name,
+        expected:
+          assignment &&
+          (findGroupName(names, assignment.group) ?? assignment.group),
+      };
+    }
   }
 
   /**

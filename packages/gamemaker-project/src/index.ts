@@ -13,6 +13,7 @@ export {
   type ApplyGroupAssignmentsOptions,
   type ApplyGroupAssignmentsResult,
   type GroupMismatch,
+  type GroupSummary,
 } from './groups.ts';
 export * from './import.ts';
 export * from './objectEvents.ts';
