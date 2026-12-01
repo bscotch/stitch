@@ -162,8 +162,17 @@ class StitchConfig {
   get externalChangeDelay(): number {
     return this.config.get<number>('editing.externalChangeDelay') ?? 100;
   }
-  get initialMinSpriteEditorWidth(): number {
-    return this.config.get<number>('sprites.editor.minInitialWidth') || 128;
+  /** 0 for no minimum */
+  get minInitialSpriteWidth(): number {
+    return this.config.get<number>('sprites.editor.minInitialWidth') ?? 128;
+  }
+  /** 0 for no maximum */
+  get maxInitialSpriteWidth(): number {
+    return this.config.get<number>('sprites.editor.maxInitialWidth') ?? 512;
+  }
+  get spriteZoomScope(): 'sprite' | 'shared' {
+    const scope = this.config.get<string>('sprites.editor.zoomScope');
+    return scope === 'shared' ? 'shared' : 'sprite';
   }
   get spriteAutoImportDelay(): number {
     return (

@@ -188,6 +188,26 @@ export async function applyAll(
   }
 }
 
+/** Have the user name a new group */
+export async function promptForNewGroup(
+  kind: GroupKind,
+  existingNames: string[],
+): Promise<string | undefined> {
+  const name = await vscode.window.showInputBox({
+    prompt: `Provide a name for the new ${kind} group`,
+    validateInput: (value) => {
+      value = value.trim();
+      if (!value) return 'A name is required.';
+      if (/[^\w -]/.test(value)) {
+        return 'Group names can only contain letters, numbers, underscores, spaces and dashes.';
+      }
+      const existing = findGroupName(existingNames, value);
+      return existing && `The group "${existing}" already exists.`;
+    },
+  });
+  return name?.trim() || undefined;
+}
+
 /**
  * Have the user choose the group assigned to a folder.
  * Returns `null` if the assignment should be removed.
@@ -213,21 +233,7 @@ async function chooseGroup(
   }));
   items.push({
     label: '$(add) New group...',
-    action: async () =>
-      (
-        await vscode.window.showInputBox({
-          prompt: `Provide a name for the new ${kind} group`,
-          validateInput: (value) => {
-            value = value.trim();
-            if (!value) return 'A name is required.';
-            if (/[^\w -]/.test(value)) {
-              return 'Group names can only contain letters, numbers, underscores, spaces and dashes.';
-            }
-            const existing = findGroupName(names, value);
-            return existing && `The group "${existing}" already exists.`;
-          },
-        })
-      )?.trim() || undefined,
+    action: () => promptForNewGroup(kind, names),
   });
   if (current) {
     items.push({
@@ -279,6 +285,17 @@ async function changeAssignment(
       'Apply Now',
     )
     .then((choice) => (choice ? applyAll(project, [kind]) : undefined));
+}
+
+/** Put an asset in its assigned group because the user asked to */
+export async function applyToAsset(project: StitchProject, asset: Asset) {
+  try {
+    await reloadValidConfig(project);
+    await applyGroupAssignments(project, { assets: [asset] });
+  } catch (err) {
+    logger.error(err);
+    void showErrorMessage(err as Error);
+  }
 }
 
 /** Have the user choose the group assigned to a folder in the asset tree */

@@ -410,6 +410,9 @@ importers:
       '@types/vscode-webview':
         specifier: 1.57.5
         version: 1.57.5
+      '@vscode/codicons':
+        specifier: 0.0.45
+        version: 0.0.45
       magic-string:
         specifier: 1.4.5
         version: 1.4.5
@@ -1279,6 +1282,9 @@ packages:
   '@typespec/ts-http-runtime@0.3.11':
     resolution: {integrity: sha512-KZlacW7zFdcIOAcpNiV5U9fy0Tfgw7xdEc4rVyuUtQS+UR1Sn32PXuAz+AJ70Y0yzTWh62/pEEpFmWUJl6YySw==}
     engines: {node: '>=22.0.0'}
+
+  '@vscode/codicons@0.0.45':
+    resolution: {integrity: sha512-1KAZ7XCMagp5Gdrlr4bbbcAqgcIL623iO1wW6rfcSVGAVUQvR0WP7bQx1SbJ11gmV3fdQTSEFIJQ/5C+HuVasw==}
 
   '@vscode/test-electron@3.1.0':
     resolution: {integrity: sha512-CRqv5u+YYoseuNVJ6Tyo4k0sF0mx4qnKMihRB0PjsUF8Dc0WKtCXo6CNL6nWWm5esfFQsQA/pejMj4ZbpJVLTw==}
@@ -3628,6 +3634,8 @@ snapshots:
       tslib: 2.9.1
     transitivePeerDependencies:
       - supports-color
+
+  '@vscode/codicons@0.0.45': {}
 
   '@vscode/test-electron@3.1.0':
     dependencies:

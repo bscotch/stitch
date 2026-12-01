@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { originFromPoint, originPresets } from './origin.ts';
+import { customOrigin, findOriginPreset, originFromPoint, originPresets } from './origin.ts';
 
 describe('sprite origins', () => {
 	const sprite = { width: 50, height: 20 };
@@ -21,8 +21,13 @@ describe('sprite origins', () => {
 	it('have presets', () => {
 		const presets = originPresets(sprite);
 		assert.equal(presets.length, 9);
-		assert.deepEqual(presets[0], { name: 'TopLeft', xorigin: 0, yorigin: 0 });
-		assert.deepEqual(presets[4], { name: 'MiddleCenter', xorigin: 25, yorigin: 10 });
-		assert.deepEqual(presets[8], { name: 'BottomRight', xorigin: 49, yorigin: 19 });
+		assert.deepEqual(presets[0], { name: 'Top Left', origin: 0, xorigin: 0, yorigin: 0 });
+		assert.deepEqual(presets[4], { name: 'Middle Center', origin: 4, xorigin: 25, yorigin: 10 });
+		assert.deepEqual(presets[8], { name: 'Bottom Right', origin: 8, xorigin: 50, yorigin: 20 });
+
+		const center = { origin: 4, xorigin: 25, yorigin: 10 };
+		assert.equal(findOriginPreset(center, presets)?.name, 'Middle Center');
+		assert.equal(findOriginPreset({ ...center, origin: customOrigin }, presets), undefined);
+		assert.equal(findOriginPreset({ ...center, xorigin: 24 }, presets), undefined);
 	});
 });

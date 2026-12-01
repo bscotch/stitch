@@ -28,14 +28,36 @@ export function originFromPoint(
 	};
 }
 
-export function originPresets({ width, height }: Size): (Origin & { name: string })[] {
-	const xs = { Left: 0, Center: Math.floor(width / 2), Right: width - 1 };
-	const ys = { Top: 0, Middle: Math.floor(height / 2), Bottom: height - 1 };
-	return Object.entries(ys).flatMap(([vertical, yorigin]) =>
-		Object.entries(xs).map(([horizontal, xorigin]) => ({
-			name: vertical + horizontal,
+/** The value of a sprite's `origin` when it's not one of the presets */
+export const customOrigin = 9;
+
+export interface OriginPreset extends Origin {
+	name: string;
+	/** The value of a sprite's `origin` */
+	origin: number;
+}
+
+/** The same presets (and positions) as GameMaker's */
+export function originPresets({ width, height }: Size): OriginPreset[] {
+	const xs = { Left: 0, Center: Math.floor(width / 2), Right: width };
+	const ys = { Top: 0, Middle: Math.floor(height / 2), Bottom: height };
+	return Object.entries(ys).flatMap(([vertical, yorigin], row) =>
+		Object.entries(xs).map(([horizontal, xorigin], column) => ({
+			name: `${vertical} ${horizontal}`,
+			origin: row * 3 + column,
 			xorigin,
 			yorigin
 		}))
+	);
+}
+
+/** The preset that a sprite is using, if its origin is still there */
+export function findOriginPreset(
+	sprite: Origin & { origin: number },
+	presets: OriginPreset[]
+): OriginPreset | undefined {
+	return presets.find(
+		(p) =>
+			p.origin === sprite.origin && p.xorigin === sprite.xorigin && p.yorigin === sprite.yorigin
 	);
 }

@@ -505,9 +505,31 @@
         },
         "stitch.sprites.editor.minInitialWidth": {
           "title": "Minimum initial sprite preview width",
-          "description": "When opening a sprite in the Stitch editor, the image zoom will be set to ensure that the sprite is at least this many pixels wide.",
+          "markdownDescription": "When opening a sprite in the Stitch editor, the image zoom will be set to ensure that the sprite is at least this many pixels wide (until you change the zoom). (Like everything else in VSCode, these pixels are affected by the scaling of your screen and by VSCode's zoom level.) Set to `0` for no minimum, so that small sprites are shown at their actual size.",
           "type": "number",
+          "minimum": 0,
           "default": 128
+        },
+        "stitch.sprites.editor.maxInitialWidth": {
+          "title": "Maximum initial sprite preview width",
+          "markdownDescription": "When opening a sprite in the Stitch editor, the image zoom will be set to ensure that the sprite is at most this many pixels wide (until you change the zoom). (Like everything else in VSCode, these pixels are affected by the scaling of your screen and by VSCode's zoom level.) Set to `0` for no maximum, though sprites still start out no wider than the editor. If this conflicts with `#stitch.sprites.editor.minInitialWidth#`, the minimum is used.",
+          "type": "number",
+          "minimum": 0,
+          "default": 512
+        },
+        "stitch.sprites.editor.zoomScope": {
+          "title": "Sprite editor zoom scope",
+          "markdownDescription": "What changing the zoom in the Stitch sprite editor applies to. The editor's \"Reset Zoom\" button goes back to the initial zoom, which is based on `#stitch.sprites.editor.minInitialWidth#` and `#stitch.sprites.editor.maxInitialWidth#`.",
+          "type": "string",
+          "enum": [
+            "sprite",
+            "shared"
+          ],
+          "enumDescriptions": [
+            "Each sprite has its own zoom.",
+            "All sprites have the same zoom, whatever their size. The minimum and maximum initial widths only apply until you change the zoom."
+          ],
+          "default": "sprite"
         },
         "stitch.sprites.sources.watchOnStartup": {
           "title": "Watch sprite sources on startup",

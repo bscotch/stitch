@@ -124,21 +124,67 @@ export interface OpenChannelsSettingMessage {
   kind: 'open-channels-setting';
 }
 
+/** Inclusive, in pixels */
+export interface SpriteBounds {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+/** The properties of a sprite that can be edited, named as in its yy file */
+export interface SpriteProperties {
+  /** A `SpriteOrigin` (edits of the position should include this) */
+  origin: number;
+  xorigin: number;
+  yorigin: number;
+  playbackSpeed: number;
+  /** A `SpritePlaybackSpeedType` */
+  playbackSpeedType: number;
+  HTile: boolean;
+  VTile: boolean;
+  /** Whether it has a separate texture page */
+  For3D: boolean;
+  preMultiplyAlpha: boolean;
+  edgeFiltering: boolean;
+  /** The name of its texture group */
+  textureGroup: string;
+  /** A `SpriteBoundingBoxMode` */
+  bboxMode: number;
+  /** A `SpriteCollisionKind` */
+  collisionKind: number;
+  /** The collision mask's bounds */
+  bbox: SpriteBounds;
+}
 export interface SpriteInfo {
   name: string;
   width: number;
   height: number;
-  xorigin: number;
-  yorigin: number;
   /** Each different, and different again when a frame's image changes */
   frameUrls: string[];
-  zoom: number;
+  properties: SpriteProperties;
+  /** The names of the project's texture groups */
+  textureGroups: string[];
+  /** The texture group assigned by the Stitch config, if any */
+  assignment?: {
+    /** The assigned folder */
+    folder: string;
+    group: string;
+  };
+  /** The zoom chosen by the user, if any (in screen pixels per sprite pixel) */
+  zoom: number | null;
+  /**
+   * The limits of how wide it's shown when the user hasn't chosen a zoom, in
+   * CSS pixels. 0 for no limit.
+   */
+  initialWidths: { min: number; max: number };
 }
 export interface SpriteMessage {
   kind: 'sprite';
   sprite: SpriteInfo;
   /** The `edit` of the latest edit that has been saved (or at least handled) */
   savedEdit?: number;
+  /** The `edit` of the latest zoom that has been saved */
+  savedZoom?: number;
 }
 export interface SpriteEditMessage {
   kind: 'edit';
@@ -146,10 +192,36 @@ export interface SpriteEditMessage {
   edit: number;
   /** The edited sprite's name */
   name: string;
-  xorigin: number;
-  yorigin: number;
-  zoom: number;
+  changes: Partial<SpriteProperties>;
 }
+export interface SpriteZoomMessage {
+  kind: 'zoom';
+  /** Identifies this change */
+  edit: number;
+  /** The shown sprite's name */
+  name: string;
+  /** Null to go back to the initial zoom */
+  zoom: number | null;
+}
+/** Things to do for the shown sprite */
+export interface SpriteActionMessage {
+  kind:
+    | 'reveal'
+    /** Open the Stitch config's assignment of the sprite's texture group */
+    | 'open-assignment'
+    /** Put the sprite in the texture group assigned by the Stitch config */
+    | 'fix-group'
+    /** Have the user name a new texture group to put the sprite in */
+    | 'new-group'
+    | 'open-ide';
+  /** The shown sprite's name */
+  name: string;
+}
+export type SpriteEditorPosts =
+  | WebviewReadyMessage
+  | SpriteEditMessage
+  | SpriteZoomMessage
+  | SpriteActionMessage;
 
 export interface SpineInfo {
   name: string;
@@ -198,7 +270,7 @@ export interface WebviewMessages {
   };
   'sprite-editor': {
     toWebview: SpriteMessage;
-    toExtension: WebviewReadyMessage | SpriteEditMessage;
+    toExtension: SpriteEditorPosts;
   };
   'spine-viewer': {
     toWebview: SpineMessage | SpineErrorMessage;

@@ -1,195 +1,237 @@
 <script lang="ts">
+	import Section from '#lib/controls/Section.svelte';
 	import { Vscode } from '#lib/Vscode.ts';
-	import type { SpriteInfo, SpriteMessage } from '@local-vscode/shared';
-	import { clampOrigin, originFromPoint, originPresets, type Origin } from './origin.ts';
+	import type {
+		SpriteActionMessage,
+		SpriteBounds,
+		SpriteInfo,
+		SpriteMessage,
+		SpriteProperties
+	} from '@local-vscode/shared';
+	import { devicePixelRatio } from 'svelte/reactivity/window';
+	import CollisionSection from './CollisionSection.svelte';
+	import Frames from './Frames.svelte';
+	import { clampBounds, fullBounds, maskModes, maskTypes, sameBounds } from './mask.ts';
+	import { customOrigin } from './origin.ts';
+	import OriginSection from './OriginSection.svelte';
+	import TextureSection from './TextureSection.svelte';
+	import Toolbar from './Toolbar.svelte';
+	import { effectiveZoom, wheelZoom } from './zoom.ts';
 
-	const vscode = new Vscode<'sprite-editor'>();
+	interface OpenSections {
+		origin: boolean;
+		texture: boolean;
+		collision: boolean;
+	}
 
-	let sprite = $state<SpriteInfo>();
-	let presets = $derived(sprite ? originPresets(sprite) : []);
+	const vscode = new Vscode<'sprite-editor', { open: OpenSections }>();
 
-	/** The latest change made here, until the extension has saved it */
+	let sprite = $state.raw<SpriteInfo>();
+
+	/** Changes made here, until the extension has saved them */
+	let unsaved = $state.raw<Partial<SpriteProperties>>({});
 	let unsavedEdit: number | undefined;
+	/** A change of the zoom made here, until the extension has saved it */
+	let unsavedZoom = $state.raw<{ edit: number; zoom: number | null }>();
 	let nextEdit = Date.now();
+	/** The mask while it's being dragged */
+	let draggedBounds = $state.raw<SpriteBounds>();
+
+	let open = $state<OpenSections>(
+		vscode.getState()?.open ?? { origin: true, texture: true, collision: false }
+	);
+
+	let properties = $derived(sprite && { ...sprite.properties, ...unsaved });
+
+	/** The width of the space for frames */
+	let availableWidth = $state(0);
+	/** Affected by the scaling of the screen, and by VSCode's zoom level */
+	let pixelRatio = $derived(devicePixelRatio.current ?? 1);
+	let chosenZoom = $derived(unsavedZoom ? unsavedZoom.zoom : (sprite?.zoom ?? null));
+	let zoom = $derived(
+		sprite
+			? effectiveZoom({
+					zoom: chosenZoom,
+					spriteWidth: sprite.width,
+					initialWidths: sprite.initialWidths,
+					availableWidth,
+					pixelRatio
+				})
+			: 1
+	);
+
+	let bounds = $derived.by(() => {
+		if (!sprite || !properties) return undefined;
+		if (properties.bboxMode === maskModes.fullImage) return fullBounds(sprite);
+		return draggedBounds ?? clampBounds(properties.bbox, sprite);
+	});
+	/** (While the mask is shown, clicking on frames is for changing that) */
+	let moveOrigin = $derived(
+		open.origin ? (open.collision ? ('drag' as const) : ('anywhere' as const)) : undefined
+	);
+	/** The mask that's shown, if any */
+	let mask = $derived.by(() => {
+		if (!properties || !bounds || !open.collision) return undefined;
+		const { bboxMode, collisionKind } = properties;
+		if (bboxMode === maskModes.automatic) return undefined;
+		const shape = maskTypes.find((t) => t.kind === collisionKind)?.shape;
+		return shape && { bounds, shape, isEditable: bboxMode === maskModes.manual };
+	});
 
 	vscode.onMessage(setSprite);
 	vscode.postMessage({ kind: 'ready' });
 
-	function setSprite({ sprite: updated, savedEdit }: SpriteMessage) {
-		if (unsavedEdit !== undefined && sprite?.name === updated.name && savedEdit !== unsavedEdit) {
-			// The sprite's files changed, but we've made changes since then
-			const { xorigin, yorigin, zoom } = sprite;
-			sprite = { ...updated, xorigin, yorigin, zoom };
-			return;
+	function setSprite({ sprite: updated, savedEdit, savedZoom }: SpriteMessage) {
+		const isOther = sprite?.name !== updated.name;
+		// (If they're not for the latest change, that one is yet to be saved)
+		if (isOther || savedEdit === unsavedEdit) {
+			unsaved = {};
+			unsavedEdit = undefined;
 		}
-		unsavedEdit = undefined;
+		if (isOther || savedZoom === unsavedZoom?.edit) unsavedZoom = undefined;
+		// (If the frames changed, the one with the mask being dragged may be gone)
+		if (isOther || sprite?.frameUrls.join() !== updated.frameUrls.join()) {
+			draggedBounds = undefined;
+		}
 		sprite = updated;
 	}
 
-	function edit(changes: Partial<Origin & { zoom: number }>) {
+	function edit(changes: Partial<SpriteProperties>) {
 		if (!sprite) return;
-		Object.assign(sprite, changes);
+		unsaved = { ...unsaved, ...changes };
 		unsavedEdit = nextEdit++;
-		const { name, xorigin, yorigin, zoom } = sprite;
-		vscode.postMessage({ kind: 'edit', edit: unsavedEdit, name, xorigin, yorigin, zoom });
+		vscode.postMessage({ kind: 'edit', edit: unsavedEdit, name: sprite.name, changes });
 	}
 
-	function setOriginFromPointer(event: PointerEvent & { currentTarget: HTMLElement }) {
-		if (!sprite || !(event.buttons & 1)) return;
-		// Keep following the pointer while it's dragged outside of the image
-		event.currentTarget.setPointerCapture(event.pointerId);
-		const origin = originFromPoint(
-			{ x: event.clientX, y: event.clientY },
-			event.currentTarget.getBoundingClientRect(),
-			sprite
-		);
-		if (origin.xorigin === sprite.xorigin && origin.yorigin === sprite.yorigin) return;
-		edit(origin);
-	}
-
-	function setOriginFromInput(input: HTMLInputElement, name: keyof Origin, size: number) {
+	function setZoom(zoom: number | null) {
 		if (!sprite) return;
-		if (Number.isFinite(input.valueAsNumber)) {
-			edit({ [name]: clampOrigin(input.valueAsNumber, size) });
-		}
-		// The input may not have the value that was actually used
-		input.value = `${sprite[name]}`;
+		unsavedZoom = { edit: nextEdit++, zoom };
+		vscode.postMessage({ kind: 'zoom', name: sprite.name, ...unsavedZoom });
 	}
 
-	function setZoom(input: HTMLInputElement) {
-		if (!sprite) return;
-		if (Number.isFinite(input.valueAsNumber)) {
-			edit({ zoom: Math.max(input.valueAsNumber, 0.1) });
-		}
-		input.value = sprite.zoom.toFixed(1);
+	function act(kind: SpriteActionMessage['kind']) {
+		if (sprite) vscode.postMessage({ kind, name: sprite.name });
 	}
 
-	function setOriginFromPreset(select: HTMLSelectElement) {
-		const preset = presets.find((p) => p.name === select.value);
-		if (preset) edit({ xorigin: preset.xorigin, yorigin: preset.yorigin });
-		select.value = '';
+	function saveDraggedBounds() {
+		const dragged = draggedBounds;
+		draggedBounds = undefined;
+		if (!dragged || !sprite || !properties) return;
+		// (Don't fix masks that are past the frame by just clicking on them)
+		if (!sameBounds(dragged, clampBounds(properties.bbox, sprite))) edit({ bbox: dragged });
+	}
+
+	function onwheel(event: WheelEvent) {
+		if (!event.ctrlKey && !event.metaKey) return;
+		event.preventDefault();
+		setZoom(wheelZoom(zoom, event.deltaY));
+	}
+
+	function setOpen(section: keyof OpenSections, isOpen: boolean) {
+		if (open[section] === isOpen) return;
+		open[section] = isOpen;
+		vscode.setState({ open: $state.snapshot(open) });
 	}
 
 	if (import.meta.env.DEV && vscode.developmentMode) {
-		void import('./samples.ts').then(({ sample }) => setSprite(sample));
+		void import('./samples.ts').then(({ addSamplePicker }) => addSamplePicker(setSprite));
 	}
 </script>
 
-{#if sprite}
-	{@const { width, height, xorigin, yorigin } = sprite}
-	<main style:--sprite-width={width} style:--zoom={sprite.zoom}>
-		<h1>{sprite.name}</h1>
-		<p>Dimensions: <span class="dims"><b>{width}</b> x <b>{height}</b></span></p>
-		<section>
-			<h2>Origin</h2>
-			<div class="fields">
-				<select aria-label="Origin presets" onchange={(e) => setOriginFromPreset(e.currentTarget)}>
-					<option value="">Set to...</option>
-					{#each presets as preset (preset.name)}
-						<option>{preset.name}</option>
-					{/each}
-				</select>
-				<label>
-					xorigin
-					<input
-						name="xorigin"
-						type="number"
-						step="1"
-						min="0"
-						max={width - 1}
-						value={xorigin}
-						onchange={(e) => setOriginFromInput(e.currentTarget, 'xorigin', width)}
+{#if sprite && properties && bounds}
+	<main>
+		<Toolbar
+			{sprite}
+			{properties}
+			{zoom}
+			canResetZoom={chosenZoom !== null}
+			onedit={edit}
+			onzoom={setZoom}
+			onreveal={() => act('reveal')}
+		/>
+		<div class="panes">
+			<aside>
+				<Section title="Origin" bind:open={() => open.origin, (v) => setOpen('origin', v)}>
+					<OriginSection {sprite} {properties} onedit={edit} />
+				</Section>
+				<Section
+					title="Texture Settings"
+					bind:open={() => open.texture, (v) => setOpen('texture', v)}
+				>
+					<TextureSection {sprite} {properties} onedit={edit} onaction={act} />
+				</Section>
+				<Section
+					title="Collision Mask"
+					bind:open={() => open.collision, (v) => setOpen('collision', v)}
+				>
+					<CollisionSection {sprite} {properties} {bounds} onedit={edit} onaction={act} />
+				</Section>
+			</aside>
+			<!-- (There are also buttons for zooming) -->
+			<div class="frames" {onwheel}>
+				<div bind:clientWidth={availableWidth}>
+					<Frames
+						{sprite}
+						{properties}
+						scale={zoom / pixelRatio}
+						{mask}
+						{moveOrigin}
+						onorigin={(position) => edit({ ...position, origin: customOrigin })}
+						onmask={(dragged) => (draggedBounds = dragged)}
+						onmaskrelease={saveDraggedBounds}
 					/>
-				</label>
-				<label>
-					yorigin
-					<input
-						name="yorigin"
-						type="number"
-						step="1"
-						min="0"
-						max={height - 1}
-						value={yorigin}
-						onchange={(e) => setOriginFromInput(e.currentTarget, 'yorigin', height)}
-					/>
-				</label>
-				<label>
-					zoom
-					<input
-						name="zoom"
-						type="number"
-						step="0.1"
-						min="0.1"
-						value={sprite.zoom.toFixed(1)}
-						onchange={(e) => setZoom(e.currentTarget)}
-					/>
-				</label>
+				</div>
 			</div>
-		</section>
-		<ol class="reset frames">
-			{#each sprite.frameUrls as url (url)}
-				<!-- The origin can also be set with the inputs, for keyboards etc. -->
-				<li class="frame" onpointerdown={setOriginFromPointer} onpointermove={setOriginFromPointer}>
-					<img src={url} alt="" draggable="false" style:aspect-ratio="{width} / {height}" />
-					<!-- As percentages, so that this is right however large the image ends up being -->
-					<div
-						class="crosshair"
-						style:left="{(xorigin / width) * 100}%"
-						style:top="{(yorigin / height) * 100}%"
-					></div>
-				</li>
-			{/each}
-		</ol>
+		</div>
 	</main>
 {/if}
 
 <style>
+	/* (Overrides the padding that VSCode adds) */
+	:global(html body) {
+		margin: 0;
+		padding: 0;
+	}
 	main {
-		padding-block-end: 1em;
-	}
-	.dims {
-		font-family: var(--vscode-editor-font-family, monospace);
-	}
-	.fields {
+		--color-editor-border: var(--vscode-panel-border, var(--color-border));
 		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.75em;
-		margin-block: 0.5em 1.5em;
+		flex-direction: column;
+		height: 100vh;
+		container-type: inline-size;
+	}
+	.panes {
+		flex: 1;
+		display: flex;
+		min-height: 0;
+	}
+	aside {
+		flex: none;
+		width: 260px;
+		overflow-y: auto;
+		background-color: var(--vscode-sideBar-background);
+		border-inline-end: 1px solid var(--color-editor-border);
 	}
 	.frames {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 1em;
+		flex: 1;
+		min-width: 0;
+		padding: 16px;
+		overflow: auto;
+		/* So that a scrollbar doesn't change the available width, and so the zoom */
+		scrollbar-gutter: stable;
 	}
-	.frames .frame {
-		position: relative;
-		/* So that the crosshair can be sized based on the displayed size of the image */
-		container-type: inline-size;
-		width: calc(1px * var(--sprite-width) * var(--zoom));
-		max-width: 100%;
-		cursor: pointer;
-		user-select: none;
-		touch-action: none;
-		/* Not a border, since that would offset the image from its box */
-		outline: 1px solid var(--vscode-descriptionForeground);
-	}
-	img {
-		display: block;
-		width: 100%;
-	}
-	.crosshair {
-		/* The displayed size of one sprite pixel */
-		--pixel: calc(100cqw / var(--sprite-width));
-		/* Keep the crosshair visible when zoomed out */
-		--stroke: max(1px, var(--pixel));
-		--size: calc(3 * var(--stroke));
-		--offset: calc((var(--pixel) - var(--size)) / 2);
-		position: absolute;
-		width: var(--size);
-		height: var(--size);
-		transform: translate(var(--offset), var(--offset));
-		border: var(--stroke) solid red;
-		pointer-events: none;
+	@container (max-width: 600px) {
+		.panes {
+			flex-direction: column;
+			overflow-y: auto;
+		}
+		aside {
+			width: auto;
+			overflow: visible;
+			border-inline-end: none;
+			border-block-end: 1px solid var(--color-editor-border);
+		}
+		.frames {
+			flex: none;
+		}
 	}
 </style>
