@@ -17,6 +17,7 @@ import type { StitchWorkspace } from './extension.workspace.mjs';
 import { ObjectSpriteItem } from './inspector.mjs';
 import { registerCommand, sortAlphaInsensitive } from './lib.mjs';
 import { logger, showErrorMessage } from './log.mjs';
+import { withImportLock } from './spriteSources.delete.mjs';
 import { StitchTreeItemBase } from './tree.base.mjs';
 
 type Item =
@@ -388,7 +389,7 @@ export class SpriteSourcesTree implements vscode.TreeDataProvider<Item> {
       registerCommand('stitch.spriteSource.import', async () => {
         if (tree.importing) return;
         tree.importing = true;
-        await tree.importSprites().finally(() => {
+        await withImportLock(() => tree.importSprites()).finally(() => {
           tree.importing = false;
         });
       }),

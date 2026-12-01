@@ -6,10 +6,18 @@ import {
   type DeletionPlan,
 } from '@bscotch/gamemaker-project';
 import { codeDependenciesRequest } from '@bscotch/gml-language-server/protocol';
+import type {
+  SpriteSourceMatch,
+  SpriteSourceSearch,
+} from '@bscotch/sprite-source';
 import vscode from 'vscode';
 import type { StitchProject } from './extension.project.mjs';
 import { showProgress } from './lib.mjs';
 import { logger } from './log.mjs';
+import {
+  findSpriteSources,
+  promptToDeleteSources,
+} from './spriteSources.delete.mjs';
 import { GameMakerFolder } from './tree.folder.mjs';
 import {
   TreeAsset,
@@ -98,10 +106,31 @@ async function deleteItems(
     which = choice;
   }
 
+  const searches = new Map<ProjectDeletion, SpriteSourceSearch>();
+  for (const deletion of deletions) {
+    const sprites = deletion.plan[which].assets.filter((a) =>
+      a.isKind('sprites'),
+    );
+    if (!sprites.length) continue;
+    searches.set(
+      deletion,
+      await findSpriteSources(
+        deletion.project,
+        sprites.map((a) => a.name),
+      ),
+    );
+  }
+  const withSources = await promptToDeleteSources(
+    [...searches.values()],
+    'deleted',
+  );
+  if (withSources === undefined) return;
+
   if (deletions.length) {
     await showProgress(async () => {
       for (const deletion of deletions) {
-        await applyDeletion(tree, deletion, which);
+        const sources = withSources ? searches.get(deletion)?.matches : [];
+        await applyDeletion(tree, deletion, which, sources);
       }
     }, 'Deleting...');
   }
@@ -307,6 +336,7 @@ async function applyDeletion(
   tree: GameMakerTreeProvider,
   { project, targets, plan }: ProjectDeletion,
   which: 'all' | 'unreferenced',
+  sources: SpriteSourceMatch[] = [],
 ) {
   const { gm } = project;
   for (const { asset, event } of targets.events) {
@@ -326,7 +356,7 @@ async function applyDeletion(
   const { assets, folders } = plan[which];
   if (assets.length || folders.length) {
     await tree.attempt(() =>
-      tree.workspace.deleteAssets(project, assets, folders),
+      tree.workspace.deleteAssets(project, assets, folders, sources),
     );
   }
 }

@@ -6,6 +6,7 @@ import {
   type SymbolInfo,
   type SymbolInfoParams,
 } from '@bscotch/gml-language-server/protocol';
+import type { SpriteSourceMatch } from '@bscotch/sprite-source';
 import { Yy, yypSchema } from '@bscotch/yy';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -18,6 +19,7 @@ import { activateStitchExtension } from './extension.activate.mjs';
 import { StitchProject } from './extension.project.mjs';
 import type { StitchReleasePickerProvider } from './extension.releases.mjs';
 import type { GroupsTree } from './groupsTree.mjs';
+import { changeAndDeleteSources } from './spriteSources.delete.mjs';
 import type { GameMakerTreeProvider } from './tree.mjs';
 import type { StitchIgorView } from './webview.igor.mjs';
 import type { StitchSpriteEditorProvider } from './webviews.spriteEditor.mjs';
@@ -212,10 +214,25 @@ export class StitchWorkspace {
   /**
    * Rename an asset: update the code that refers to it, then rename its
    * files and the references to it in other assets' yy files.
+   * @param sources Sprite sources to delete once it's renamed
    */
-  async renameAsset(asset: Asset, newName: string): Promise<Asset> {
+  async renameAsset(
+    asset: Asset,
+    newName: string,
+    sources: SpriteSourceMatch[] = [],
+  ): Promise<Asset> {
     const project = this.getProjectOfAsset(asset);
     assertLoudly(project, `Could not find the project for ${asset.name}`);
+    return await changeAndDeleteSources(project, sources, () =>
+      this.renameProjectAsset(project, asset, newName),
+    );
+  }
+
+  protected async renameProjectAsset(
+    project: StitchProject,
+    asset: Asset,
+    newName: string,
+  ): Promise<Asset> {
     const oldDir = path.normalize(asset.dir);
     // Code edits first, while the language server still knows the old name
     if (project.client) {
@@ -277,15 +294,19 @@ export class StitchWorkspace {
   /**
    * Delete assets, and folders that contain only those assets. Anything that
    * still refers to the assets is reported to the user.
+   * @param sources Sprite sources to delete once the assets are deleted
    */
   async deleteAssets(
     project: StitchProject,
     assets: Asset[],
     folders: string[] = [],
+    sources: SpriteSourceMatch[] = [],
   ) {
-    const { danglingReferences } = await project.gm.deleteAssets(assets, {
-      folders,
-    });
+    const { danglingReferences } = await changeAndDeleteSources(
+      project,
+      sources,
+      () => project.gm.deleteAssets(assets, { folders }),
+    );
     if (danglingReferences.length) {
       const deleted =
         assets.length === 1 ? assets[0].name : `${assets.length} assets`;

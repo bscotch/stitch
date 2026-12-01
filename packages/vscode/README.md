@@ -35,6 +35,8 @@ Since Stitch knows about all of your project's symbols, it can also rename them 
 
 Rename assets from the asset tree (`F2` there, too). Stitch updates the code that refers to the asset, and every reference to it in your project's other assets: parent objects, object sprites, room instances, collision events, and so on.
 
+If the asset is a sprite that's imported from a Sprite Source, you can also delete its source (see [Deleting](#%EF%B8%8F-deleting)), so that it isn't later re-imported with its old name.
+
 > ⚠️ Note that it's possible to write GML code where references to the same symbol are not discoverable by static analysis tools like Stitch, so you may need to do some manual cleanup after renaming.
 
 ### 🗑️ Deleting
@@ -43,7 +45,9 @@ Delete assets, folders (and everything in them), and other things in the asset t
 
 If any of the assets are used by assets that you aren't deleting, whether in code or otherwise, Stitch lists them first. You can then delete everything anyway, or keep the assets that are in use (and the folders containing them). References in other assets are cleaned up where possible, but code that uses a deleted asset isn't changed.
 
-> ⚠️ Deleted files do not go to the trash, so use version control! As with renaming, some uses of an asset in GML code (such as `asset_get_index("name")`) can't be found by Stitch.
+When you delete (or rename) sprites that are imported from your Sprite Sources, Stitch lists the source folders and asks whether to delete those too, since otherwise the sprites would be re-imported. Only what Stitch imports is deleted: the images (and Spine files) directly in those folders, and the folders themselves if there's nothing else in them. Staging folders, collaborators' sources, and whatever your exports were made from are left alone. Sources go to the trash; if that's not possible, Stitch asks before deleting them permanently.
+
+> ⚠️ Other deleted files do not go to the trash, so use version control! As with renaming, some uses of an asset in GML code (such as `asset_get_index("name")`) can't be found by Stitch.
 
 ### 🪶 Feather and Type Support
 

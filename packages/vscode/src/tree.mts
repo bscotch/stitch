@@ -11,7 +11,11 @@ import {
 import { analyzeProject, listCodeDependencies } from '@bscotch/gml-parser';
 import { globalNamesRequest } from '@bscotch/gml-language-server/protocol';
 import { pathy } from '@bscotch/pathy';
-import { applySpriteAction, SpriteDir } from '@bscotch/sprite-source';
+import {
+  applySpriteAction,
+  SpriteDir,
+  type SpriteSourceMatch,
+} from '@bscotch/sprite-source';
 import { isValidSpriteName } from '@bscotch/stitch-config';
 import fs from 'node:fs/promises';
 import vscode from 'vscode';
@@ -24,6 +28,10 @@ import { getAssetIcon, getBaseIcon } from './icons.mjs';
 import type { ObjectParentFolder, ObjectSpriteFolder } from './inspector.mjs';
 import { pathyFromUri, registerCommand, showProgress } from './lib.mjs';
 import { logger, showErrorMessage } from './log.mjs';
+import {
+  findSpriteSources,
+  promptToDeleteSources,
+} from './spriteSources.delete.mjs';
 import { handleDelete } from './tree.delete.mjs';
 import { handleDrag, handleDrop } from './tree.dragDrop.mjs';
 import {
@@ -752,9 +760,19 @@ export class GameMakerTreeProvider
       },
     });
     if (!newName) return;
+    const { asset } = where;
+    let sources: SpriteSourceMatch[] = [];
+    // (Imports ignore case, so the sources would still be for this sprite)
+    const caseOnly = newName.toLowerCase() === asset.name.toLowerCase();
+    if (asset.isKind('sprites') && where.project && !caseOnly) {
+      const search = await findSpriteSources(where.project, [asset.name]);
+      const withSources = await promptToDeleteSources([search], 'renamed');
+      if (withSources === undefined) return;
+      if (withSources) sources = search.matches;
+    }
     const renamed = await showProgress(
       () =>
-        this.attempt(() => this.workspace.renameAsset(where.asset, newName)),
+        this.attempt(() => this.workspace.renameAsset(asset, newName, sources)),
       `Renaming ${where.asset.name} to ${newName}...`,
     );
     if (!renamed) return;
