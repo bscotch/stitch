@@ -22,6 +22,18 @@ You can import the schemas from the main entrypoint:
 import { stitchConfigSchema } from '@bscotch/stitch-config';
 ```
 
+The main entrypoint also has functions for working with texture and audio group assignments:
+
+```ts
+import {
+  findGroupAssignment, // Find the assignment that applies to a folder
+  listGroupAssignments,
+  // Change the text of a config file, keeping the rest of it (and its formatting) as it is
+  setGroupAssignmentInSource,
+  renameGroupFolderInSource,
+} from '@bscotch/stitch-config';
+```
+
 And a few GameMaker project-management functions from the 'projects' entrypoint:
 
 ```ts

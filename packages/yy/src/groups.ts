@@ -3,7 +3,7 @@ import { Yy } from './Yy.ts';
 
 /**
  * Ensure the provided audio or texture groups exist in the YYP file.
- * If they already exist, no operation will be performed.
+ * If they already exist (ignoring case), no operation will be performed.
  */
 export async function ensureGroups(
   yypPath: string,
@@ -21,7 +21,9 @@ export async function ensureGroups(
   const currentGroups = kind === 'audio' ? yyp.AudioGroups : yyp.TextureGroups;
 
   for (const newName of names) {
-    const existing = currentGroups.find((group) => group.name === newName);
+    const existing = currentGroups.find(
+      (group) => group.name.toLowerCase() === newName.toLowerCase(),
+    );
     if (existing) continue;
     result = 'created';
     // @ts-expect-error Will get fixed up on save!

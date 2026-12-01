@@ -22,7 +22,13 @@ if (command === 'init') {
     );
     process.exit(1);
   }
-  await applyGroupAssignments(yypFile);
+  try {
+    const { changed } = await applyGroupAssignments(yypFile);
+    console.log(`Updated the groups of ${changed.length} asset(s).`);
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : err);
+    process.exit(1);
+  }
 } else {
   console.error(`Unknown command: ${command}`);
   console.error(`Available commands: init, sync-groups`);

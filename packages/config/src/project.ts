@@ -4,11 +4,16 @@ import {
   listYyFiles,
   parsePath,
   Yy,
-  type YySound,
-  type YySprite,
 } from '@bscotch/yy';
 import { ok } from 'node:assert';
 import fsp from 'node:fs/promises';
+import { resolve as resolvePath } from 'node:path';
+import {
+  findGroupAssignment,
+  findGroupName,
+  groupKinds,
+  listGroupAssignments,
+} from './groups.ts';
 import {
   type StitchConfig,
   stitchConfigFilename,
@@ -17,76 +22,71 @@ import {
 
 /**
  * Ensure that any texture/audio group assignments set in the config
- * (if found) are being applied to the appropriate assets.
+ * (if found) are being applied to the appropriate assets. Returns the paths
+ * of the yy files that were changed.
+ *
+ * @throws if any files could not be updated (after updating the rest)
  */
-export async function applyGroupAssignments(yypPath: string) {
+export async function applyGroupAssignments(
+  yypPath: string,
+): Promise<{ changed: string[] }> {
+  yypPath = resolvePath(yypPath);
   const config = await loadProjectConfig(yypPath);
-  for (const kind of ['audio', 'texture'] as const) {
-    // Make sure the group exists in the YYP file
-    const groupNames = Object.values(config[`${kind}GroupAssignments`] || {});
-    if (!groupNames.length) continue;
-    await ensureGroups(yypPath, kind, groupNames);
+  const changed: string[] = [];
+  const errors: Error[] = [];
+  for (const kind of groupKinds) {
+    const assignments = listGroupAssignments(kind, config);
+    if (!assignments.length) continue;
 
-    // For each folder in the assignment config, find all matching
-    // resources and update their group. They apply by specificy, so
-    // can sort them by *longest* folder and apply the first match.
-    const assignments: [folder: string, group: string][] = Object.entries(
-      config[`${kind}GroupAssignments`] || {},
+    const yyKind = kind === 'audio' ? 'sounds' : 'sprites';
+    const yys = await listYyFilesIfExists(
+      joinPaths(parsePath(yypPath).parent, yyKind),
     );
-    // Sort by folder length
-    assignments.sort((a, b) => b[0].length - a[0].length);
-    const resourceParentFolder = joinPaths(
-      parsePath(yypPath).parent,
-      kind === 'audio' ? 'sounds' : 'sprites',
+
+    // Make sure the groups exist in the YYP file
+    await ensureGroups(
+      yypPath,
+      kind,
+      assignments.map((a) => a.group),
     );
-    const yys = await listYyFiles(resourceParentFolder);
-    // Try to allow for some parallelization since we have to read a LOT
-    // of files.
-    const waits: Promise<any>[] = [];
-    for (const yyFile of yys) {
-      waits.push(
-        Yy.read(yyFile.path, kind === 'audio' ? 'sounds' : 'sprites').then(
-          async (yy) => {
-            // Start from the *end* of the assignments and apply the first
-            // that matches (if any)
-            for (const [targetFolder, targetGroup] of assignments) {
-              const inFolder = yy.parent.path.replace(
-                /^folders[/\\](.*)\.yy$/,
-                '$1',
-              );
-              const isMatch =
-                inFolder === targetFolder ||
-                inFolder.startsWith(`${targetFolder}/`);
-              if (!isMatch) continue;
-              // Update the assigned group if it's different
-              if (kind === 'audio') {
-                const yySound = yy as YySound;
-                if (yySound.audioGroupId.name !== targetGroup) {
-                  yySound.audioGroupId = {
-                    name: targetGroup,
-                    path: `audiogroups/${targetGroup}`,
-                  };
-                  await Yy.write(yyFile.path, yySound, 'sounds');
-                }
-              } else {
-                const yySprite = yy as YySprite;
-                if (yySprite.textureGroupId.name !== targetGroup) {
-                  yySprite.textureGroupId = {
-                    name: targetGroup,
-                    path: `texturegroups/${targetGroup}`,
-                  };
-                  await Yy.write(yyFile.path, yySprite, 'sprites');
-                }
-              }
-              // No need to keep going if we got a match!
-              break;
-            }
-          },
-        ),
-      );
+    const yyp = await Yy.read(yypPath, 'project');
+    const groupNames = (
+      kind === 'audio' ? yyp.AudioGroups : yyp.TextureGroups
+    ).map((g) => g.name);
+
+    const results = await Promise.allSettled(
+      yys.map(async ({ path }) => {
+        const yy = await Yy.read(path, yyKind);
+        const folder = yy.parent.path.match(/^folders[/\\](.*)\.yy$/)?.[1];
+        const assignment =
+          folder && findGroupAssignment(kind, folder, config)?.group;
+        if (!assignment) return;
+        const name = findGroupName(groupNames, assignment) ?? assignment;
+        const field = kind === 'audio' ? 'audioGroupId' : 'textureGroupId';
+        const data = yy as unknown as Record<typeof field, { name: string }>;
+        if (data[field].name === name) return;
+        data[field] = { name, path: `${kind}groups/${name}` } as any;
+        await Yy.write(path, yy as any, yyKind);
+        changed.push(path);
+      }),
+    );
+    for (const result of results) {
+      if (result.status === 'rejected') errors.push(result.reason as Error);
     }
-    await Promise.allSettled(waits);
   }
+  if (errors.length) {
+    throw new AggregateError(
+      errors,
+      `Could not update the groups of ${errors.length} asset(s):\n${errors
+        .map((e) => e.message)
+        .join('\n')}`,
+    );
+  }
+  return { changed };
+}
+
+async function listYyFilesIfExists(dir: string) {
+  return (await fileExists(dir)) ? await listYyFiles(dir) : [];
 }
 
 export async function ensureProjectConfig(yypPath: string): Promise<void> {
@@ -137,7 +137,10 @@ export async function saveProjectConfig(yypPath: string, config: StitchConfig) {
 export async function findProjectConfigPath(yypPath: string) {
   ok(yypPath.endsWith('.yyp'), 'Target file must be a .yyp');
   ok(await fileExists(yypPath), 'yyp file not found');
-  const configFile = joinPaths(parsePath(yypPath).parent, stitchConfigFilename);
+  const configFile = joinPaths(
+    parsePath(resolvePath(yypPath)).parent,
+    stitchConfigFilename,
+  );
   return parsePath(configFile);
 }
 
