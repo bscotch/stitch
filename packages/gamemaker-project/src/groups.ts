@@ -7,8 +7,8 @@ import type { Yyp } from '@bscotch/yy';
 import type { Asset, AssetKind } from './asset.ts';
 import { folderPathToPosix } from './util.ts';
 
-export interface GroupMismatch {
-  asset: Asset;
+/** How the group that an asset is in compares to the config's assignment */
+export interface GroupAssignmentStatus {
   kind: GroupKind;
   /** The folder of the config's assignment that applies to the asset */
   folder: string;
@@ -16,6 +16,10 @@ export interface GroupMismatch {
   current: string | undefined;
   /** The name of the group the asset should be in, per the config */
   expected: string;
+}
+
+export interface GroupMismatch extends GroupAssignmentStatus {
+  asset: Asset;
 }
 
 /** A texture or audio group, and the assets in it */

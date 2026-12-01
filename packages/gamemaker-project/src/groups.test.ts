@@ -149,6 +149,38 @@ for (const kind of groupKinds) {
       assert.ok(groupNames(project).includes('GroupEmpty'));
     });
 
+    it('has the assignments of individual assets', async function () {
+      const project = await openEmpty();
+      const a = await create(project, 'A/sp_a');
+      const b = await create(project, 'B/sp_b');
+      await setConfig(project, { A: 'GroupA' });
+      const status = {
+        kind,
+        folder: 'A',
+        current: defaultGroup,
+        expected: 'GroupA',
+      };
+      assert.deepEqual(project.getGroupAssignment(a), status);
+      assert.equal(project.getGroupAssignment(b), undefined);
+      await project.applyGroupAssignments({ assets: [a] });
+      status.current = 'GroupA';
+      assert.deepEqual(project.getGroupAssignment(a), status);
+    });
+
+    it('puts assets in groups, creating them if needed', async function () {
+      const project = await openEmpty();
+      const a = await create(project, 'A/sp_a');
+      const b = await create(project, 'B/sp_b');
+      await project.setGroup(a, 'NewGroup');
+      await assertGroup(a, 'NewGroup');
+      assert.ok(groupNames(project).includes('NewGroup'));
+      const before = groupNames(project);
+      await project.setGroup(b, 'NEWGROUP');
+      await assertGroup(b, 'NewGroup');
+      assert.deepEqual(groupNames(project), before);
+      await assertMatchesDisk(project, assert);
+    });
+
     it('lists groups and what is in them', async function () {
       const project = await openEmpty();
       const a = await create(project, 'A/sp_a');

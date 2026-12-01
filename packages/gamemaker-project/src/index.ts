@@ -12,6 +12,7 @@ export {
   listGroupNames,
   type ApplyGroupAssignmentsOptions,
   type ApplyGroupAssignmentsResult,
+  type GroupAssignmentStatus,
   type GroupMismatch,
   type GroupSummary,
 } from './groups.ts';

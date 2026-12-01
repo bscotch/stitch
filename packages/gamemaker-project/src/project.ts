@@ -11,6 +11,7 @@ import {
   type GroupKind,
 } from '@bscotch/stitch-config';
 import {
+  resizeSprite,
   SoundChannel,
   SpriteOrigin,
   SpriteType,
@@ -44,6 +45,7 @@ import {
   setGroup,
   type ApplyGroupAssignmentsOptions,
   type ApplyGroupAssignmentsResult,
+  type GroupAssignmentStatus,
   type GroupedYy,
   type GroupMismatch,
   type GroupSummary,
@@ -290,6 +292,21 @@ export class GameMakerProject extends ProjectState {
   }
 
   /**
+   * The group that the Stitch config assigns to an asset, and the one that
+   * it's actually in. Undefined if the config doesn't assign it any.
+   */
+  getGroupAssignment(asset: Asset): GroupAssignmentStatus | undefined {
+    const kind = groupKindOf(asset.kind);
+    if (!kind) return undefined;
+    for (const member of this.listGroupMembers(kind, [asset])) {
+      const { folder, current, expected } = member;
+      if (folder === undefined || expected === undefined) continue;
+      return { kind, folder, current, expected };
+    }
+    return undefined;
+  }
+
+  /**
    * List the project's texture or audio groups, along with any that are only
    * referred to by the Stitch config or by assets, and what's in them.
    * Sorted by name.
@@ -443,6 +460,22 @@ export class GameMakerProject extends ProjectState {
       await this.editConfig(tx, (text) =>
         setGroupAssignmentInSource(text, kind, posix, name),
       );
+    });
+  }
+
+  /**
+   * Put a sprite or sound in a texture or audio group, which is created if
+   * needed. (Doesn't check whether the Stitch config assigns it to another.)
+   */
+  async setGroup(asset: Asset, group: string): Promise<void> {
+    const kind = groupKindOf(asset.kind);
+    assert(kind, `"${asset.name}" can't be in a texture or audio group`);
+    assert(group, 'The group must have a name');
+    await this.transaction(async (tx) => {
+      const name = await this.ensureGroup(tx, kind, group);
+      const yy = await tx.yy(asset);
+      setGroup(kind, yy as GroupedYy, name);
+      tx.stageYy(asset.yyPath, asset.kind, yy);
     });
   }
 
@@ -1048,7 +1081,8 @@ export class GameMakerProject extends ProjectState {
       );
       const start = yy.frames.length;
       yy.frames.push(...images.map(() => ({}) as YySprite['frames'][number]));
-      yy = yySpriteSchema.parse({ ...yy, ...expected });
+      resizeSprite(yy, expected);
+      yy = yySpriteSchema.parse(yy);
       for (const [i, image] of images.entries()) {
         const frameId = yy.frames[start + i].name;
         await tx.copyFile(image, path.join(target.dir, `${frameId}.png`));
