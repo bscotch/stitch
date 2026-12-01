@@ -75,8 +75,9 @@ export interface IgorExitedMessage {
 export interface ToggleSearchMessage {
   kind: 'toggle-search';
 }
-export interface ToggleLineWrap {
-  kind: 'toggle-line-wrap';
+export interface IgorLineWrapMessage {
+  kind: 'line-wrap';
+  wrap: boolean;
 }
 
 export type IgorWebviewExtensionPosts =
@@ -85,7 +86,7 @@ export type IgorWebviewExtensionPosts =
   | IgorWebviewExtensionPostConfig
   | IgorWebviewExtensionPostRun
   | IgorWebviewExtensionPostLogs
-  | ToggleLineWrap
+  | IgorLineWrapMessage
   | ToggleSearchMessage;
 export type IgorWebviewPosts =
   WebviewReadyMessage | WebviewOpenAssetMessage | IgorLogsRenderedMessage;

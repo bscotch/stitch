@@ -53,6 +53,7 @@
 	let footer = $state(undefined as HTMLElement | undefined);
 
 	let showSearch = $state(false);
+	let searchHeight = $state(0);
 	let search: SearchProps = $state({});
 	let searchResults = $state([] as HTMLElement[]);
 
@@ -101,8 +102,10 @@
 			saveStateNow();
 		} else if (message.kind === 'toggle-search') {
 			toggleSearch();
-		} else if (message.kind === 'toggle-line-wrap') {
-			wrapLines = !wrapLines;
+		} else if (message.kind === 'line-wrap') {
+			wrapLines = message.wrap;
+			// (Changes the height of the logs)
+			debouncedScrollToBottom();
 		}
 	});
 	// Now that we're listening, ask for whatever we've missed
@@ -224,7 +227,7 @@
 		<p><i>Nothing is running!</i></p>
 	{:else}
 		{#if showSearch}
-			<aside class="search">
+			<aside class="search" bind:offsetHeight={searchHeight}>
 				<Search
 					{...search}
 					results={searchResults}
@@ -232,6 +235,8 @@
 					onclose={closeSearch}
 				/>
 			</aside>
+			<!-- Makes room for the search bar, which doesn't take up any space itself -->
+			<div style:height={`${searchHeight}px`}></div>
 		{/if}
 		<div>
 			<ul class="reset">
@@ -354,9 +359,10 @@
 		font-size: var(--font-size);
 	}
 	aside.search {
-		position: sticky;
-		top: 0;
-		padding-block: 0.25em;
+		/* Not sticky, since then it'd be lost when scrolling sideways through long logs */
+		position: fixed;
+		inset: 0 0 auto;
+		padding: 0.25em 0.5em;
 		background-color: var(--color-background-widget);
 		border-bottom: 1px solid var(--color-border);
 	}

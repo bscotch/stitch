@@ -25,6 +25,9 @@ interface IgorSession {
 /** Minimum time (in ms) to collect new logs before sending them to the view */
 const flushDelay = 50;
 
+/** Where the line wrap preference is kept (for all workspaces) */
+const lineWrapKey = 'runnerViewLineWrap';
+
 export class StitchIgorView implements vscode.WebviewViewProvider {
   readonly viewType = 'bscotch-stitch-igor';
   session?: IgorSession;
@@ -61,6 +64,7 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
 
   protected async onMessage(message: IgorWebviewPosts) {
     if (message.kind === 'ready') {
+      this.postLineWrap();
       this.postSnapshot();
     } else if (message.kind === 'logs-rendered') {
       // (Could be about a batch from the prior run)
@@ -94,6 +98,19 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
   protected post(message: IgorWebviewExtensionPosts) {
     // When hidden, the view will get everything once it's shown again
     if (this.container?.visible) void this.host?.post(message);
+  }
+
+  protected get lineWrap(): boolean {
+    return this.workspace.ctx.globalState.get<boolean>(lineWrapKey) ?? false;
+  }
+
+  protected postLineWrap() {
+    this.post({ kind: 'line-wrap', wrap: this.lineWrap });
+  }
+
+  async toggleLineWrap() {
+    await this.workspace.ctx.globalState.update(lineWrapKey, !this.lineWrap);
+    this.postLineWrap();
   }
 
   /** Send everything to a view that just loaded, which can't have anything yet */
@@ -248,7 +265,7 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
         igorView.post({ kind: 'toggle-search' });
       }),
       registerCommand('stitch.runner.toggleLineWrap', () => {
-        igorView.post({ kind: 'toggle-line-wrap' });
+        return igorView.toggleLineWrap();
       }),
       registerCommand('stitch.runner.refresh', () => {
         void igorView.refreshConfig();

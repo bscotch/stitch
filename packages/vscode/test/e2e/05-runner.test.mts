@@ -79,6 +79,22 @@ describe('runner view', () => {
     assert.equal(snapshot.exitCode, 0);
   });
 
+  it('remembers the line wrap preference', async () => {
+    const lastWrap = () => posted.findLast((m) => m.kind === 'line-wrap')?.wrap;
+    const initial = lastWrap();
+    assert.equal(typeof initial, 'boolean');
+    await vscode.commands.executeCommand('stitch.runner.toggleLineWrap');
+    assert.equal(lastWrap(), !initial);
+    await hide();
+    posted.length = 0;
+    await view.reveal();
+    await waitFor(() => lastWrap() !== undefined, { label: 'the preference' });
+    assert.equal(lastWrap(), !initial);
+    // Put it back
+    await vscode.commands.executeCommand('stitch.runner.toggleLineWrap');
+    assert.equal(lastWrap(), initial);
+  });
+
   it('ignores the rest of a replaced run', async () => {
     await run(`setInterval(() => console.log('old'), 10)`);
     await waitFor(() => view.session!.logs.logs.length, { label: 'logs' });
