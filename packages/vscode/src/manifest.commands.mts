@@ -199,14 +199,6 @@ export const commands = {
       group: '7_modification@1',
     },
   },
-  'stitch.assets.deleteFolder': {
-    command: 'stitch.assets.deleteFolder',
-    title: 'Delete',
-    [$showInViewItemContextMenu]: {
-      when: when.viewItemIsFolder,
-      group: '7_modification@9',
-    },
-  },
   'stitch.assets.editSprite': {
     command: 'stitch.assets.editSprite',
     title: 'Edit...',
@@ -224,7 +216,7 @@ export const commands = {
     title: 'Delete',
     icon: '$(close)',
     [$showInViewItemContextMenu]: {
-      when: when.viewItemIsAsset,
+      when: `${when.viewItemIsAsset} || (${when.assetTreeFocused} && ${when.viewItemIsDeletable})`,
       group: '7_modification@9',
     },
   },
@@ -319,28 +311,12 @@ export const commands = {
       group: 'navigation@1',
     },
   },
-  'stitch.assets.deleteRoomInstance': {
-    command: 'stitch.assets.deleteRoomInstance',
-    title: 'Delete',
-    [$showInViewItemContextMenu]: {
-      when: when.viewItemIsRoomInstance,
-      group: 'navigation@1',
-    },
-  },
   'stitch.assets.replaceSpriteFrames': {
     command: 'stitch.assets.replaceSpriteFrames',
     title: 'Replace Frames...',
     [$showInViewItemContextMenu]: {
       when: `${when.viewItemIsSprite} && ${when.onWindows}`,
       group: '7_modification@1',
-    },
-  },
-  'stitch.assets.deleteSpriteFrame': {
-    command: 'stitch.assets.deleteSpriteFrame',
-    title: 'Delete',
-    [$showInViewItemContextMenu]: {
-      when: `${when.viewItemIsSpriteFrame} && ${when.assetTreeFocused}`,
-      group: '7_modification@9',
     },
   },
   'stitch.assets.setParent': {
@@ -371,7 +347,7 @@ export const commands = {
     command: 'stitch.assets.deleteCode',
     title: 'Delete',
     [$showInViewItemContextMenu]: {
-      when: `${when.viewItemIsCode} || ${when.viewItemIsInspectorEvents}`,
+      when: `${when.inspectorFocused} && (${when.viewItemIsCode} || ${when.viewItemIsInspectorEvents})`,
       group: '7_modification@9',
     },
   },

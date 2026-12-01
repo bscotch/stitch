@@ -57,7 +57,7 @@ import {
   type ObjectEvent,
 } from './objectEvents.ts';
 import { ProjectState, type GameMakerProjectOptions } from './project.state.ts';
-import { referencesPath, replaceRefs } from './refs.ts';
+import { listReferencedPaths, referencesPath, replaceRefs } from './refs.ts';
 import { fshDefault, vshDefault } from './shaderDefaults.ts';
 import type { ParentRef, ProjectTransaction } from './transaction.ts';
 import {
@@ -78,7 +78,7 @@ import {
 
 export interface DeleteAssetResult {
   /**
-   * Assets that still reference the deleted asset in a way that couldn't be
+   * Assets that still reference a deleted asset in a way that couldn't be
    * cleaned up automatically (e.g. a tileset using a deleted sprite).
    */
   danglingReferences: string[];
@@ -171,18 +171,7 @@ export class GameMakerProject extends ProjectState {
 
   /** Delete a folder and its subfolders. They must not contain any assets. */
   async deleteFolder(folder: string | string[]): Promise<void> {
-    const posix = splitPath(folder).join('/');
-    assert(posix, 'Cannot delete the root folder');
-    await this.transaction(async (tx) => {
-      assert(
-        !this.listAssetsInFolder(posix, { recursive: true }).length,
-        `Cannot delete folder "${posix}": it contains assets`,
-      );
-      const yyp = await tx.yyp();
-      yyp.Folders = yyp.Folders.filter(
-        (f) => !isSameOrSubfolder(f.folderPath, posix),
-      );
-    });
+    await this.deleteAssets([], { folders: [splitPath(folder).join('/')] });
   }
 
   /**
@@ -832,18 +821,50 @@ export class GameMakerProject extends ProjectState {
    * remaining references are reported.
    */
   async deleteAsset(ref: AssetRef): Promise<DeleteAssetResult> {
-    const asset = this.requireAsset(ref);
-    const id = { ...asset.id };
+    return await this.deleteAssets([ref]);
+  }
+
+  /**
+   * Delete assets and their files, as with {@link deleteAsset}, all at once.
+   * References between the deleted assets don't matter.
+   * @param options.folders Folders to also delete, along with their
+   * subfolders. They must not contain any assets other than those being
+   * deleted. (See `planDeletion` for listing what's in them.)
+   */
+  async deleteAssets(
+    refs: Iterable<AssetRef>,
+    options?: { folders?: string[] },
+  ): Promise<DeleteAssetResult> {
+    const folders = (options?.folders ?? []).map(folderPathToPosix);
+    assert(folders.every(Boolean), 'Cannot delete the root folder');
     return await this.transaction(async (tx) => {
-      const referrers = this.listAssets().filter(
-        (a) => a !== asset && referencesPath(a.yy, id.path),
-      );
+      const assets = new Set([...refs].map((ref) => this.requireAsset(ref)));
+      for (const folder of folders) {
+        assert(
+          this.listAssetsInFolder(folder, { recursive: true }).every((a) =>
+            assets.has(a),
+          ),
+          `Cannot delete folder "${folder}": it contains assets`,
+        );
+      }
+      const names = new Set([...assets].map((a) => key(a.name)));
+      const paths = new Set([...assets].map((a) => key(a.id.path)));
+      const isDeleted = (id: { path: string } | null | undefined) =>
+        paths.has(key(id?.path ?? ''));
+      const referencesDeleted = (yy: unknown) =>
+        [...listReferencedPaths(yy)].some((p) => paths.has(p));
+
       const yyp = await tx.yyp();
-      yyp.resources = yyp.resources.filter(
-        (r) => key(r.id.name) !== key(asset.name),
-      );
+      yyp.resources = yyp.resources.filter((r) => !names.has(key(r.id.name)));
       yyp.RoomOrderNodes = yyp.RoomOrderNodes.filter(
-        (n) => key(n.roomId.path) !== key(id.path),
+        (n) => !isDeleted(n.roomId),
+      );
+      yyp.Folders = yyp.Folders.filter(
+        (f) =>
+          !folders.some((folder) => isSameOrSubfolder(f.folderPath, folder)),
+      );
+      const referrers = this.listAssets().filter(
+        (a) => assets.size && !assets.has(a) && referencesDeleted(a.yy),
       );
       const danglingReferences: string[] = [];
       for (const other of referrers) {
@@ -851,25 +872,30 @@ export class GameMakerProject extends ProjectState {
         // Unset top-level references (parentObjectId, spriteId, parentRoom, ...)
         for (const [field, value] of Object.entries(yy)) {
           if (value && typeof value === 'object' && !Array.isArray(value)) {
-            if (key(value.path ?? '') === key(id.path)) yy[field] = null;
+            if (isDeleted(value)) yy[field] = null;
           }
         }
         if (other.isKind('objects')) {
           const object = yy as YyObject;
-          const before = object.eventList.length;
-          object.eventList = object.eventList.filter(
-            (e) => key(e.collisionObjectId?.path ?? '') !== key(id.path),
+          const removed = object.eventList.filter((e) =>
+            isDeleted(e.collisionObjectId),
           );
-          const file =
-            object.eventList.length < before &&
-            (await findCaseInsensitive(other.dir, `Collision_${id.name}.gml`));
-          if (file) tx.deleteOnCommit(file);
+          object.eventList = object.eventList.filter(
+            (e) => !removed.includes(e),
+          );
+          for (const event of removed) {
+            const file = await findCaseInsensitive(
+              other.dir,
+              `Collision_${event.collisionObjectId!.name}.gml`,
+            );
+            if (file) tx.deleteOnCommit(file);
+          }
         } else if (other.isKind('rooms')) {
           const room = yy as YyRoom;
           const removed = new Set<string>();
           for (const layer of instanceLayers(room)) {
             layer.instances = layer.instances.filter((i) => {
-              if (key(i.objectId.path) !== key(id.path)) return true;
+              if (!isDeleted(i.objectId)) return true;
               removed.add(i.name);
               return false;
             });
@@ -882,9 +908,9 @@ export class GameMakerProject extends ProjectState {
           }
         }
         tx.stageYy(other.yyPath, other.kind, yy as any);
-        if (referencesPath(yy, id.path)) danglingReferences.push(other.name);
+        if (referencesDeleted(yy)) danglingReferences.push(other.name);
       }
-      tx.deleteOnCommit(asset.dir);
+      for (const asset of assets) tx.deleteOnCommit(asset.dir);
       return { danglingReferences };
     });
   }

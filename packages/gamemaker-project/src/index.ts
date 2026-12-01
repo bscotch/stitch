@@ -6,6 +6,7 @@ export {
   type ObjectEventFile,
   type RoomInstanceInfo,
 } from './asset.ts';
+export * from './deletion.ts';
 export * from './discovery.ts';
 export {
   groupKindOf,

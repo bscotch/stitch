@@ -21,7 +21,7 @@ import { Timer, info, logger, showErrorMessage, warn } from './log.mjs';
 import { chooseWorkspaceProject } from './projectDiscovery.mjs';
 import { SpriteSourcesTree } from './spriteSources.mjs';
 import { GameMakerFolder } from './tree.folder.mjs';
-import { TreeAsset, TreeCode } from './tree.items.mjs';
+import { TreeCode } from './tree.items.mjs';
 import { GameMakerTreeProvider } from './tree.mjs';
 import { StitchIgorView } from './webview.igor.mjs';
 import { StitchSpriteEditorProvider } from './webviews.spriteEditor.mjs';
@@ -111,23 +111,6 @@ export async function activateStitchExtension(
       'yy',
       new StitchYyFormatProvider(),
     ),
-    registerCommand('stitch.assets.delete', async (what: unknown) => {
-      const asset =
-        what instanceof TreeAsset
-          ? what.asset
-          : what && typeof what === 'object' && 'asset' in what
-            ? (what.asset as TreeAsset['asset'])
-            : undefined;
-      if (!asset) {
-        logger.warn('stitch.assets.delete called on unknown type', what);
-        return;
-      }
-      try {
-        await workspace.deleteAsset(asset);
-      } catch (err) {
-        void showErrorMessage(err as Error);
-      }
-    }),
     registerCommand('stitch.assets.deleteCode', async (what: unknown) => {
       if (!(what instanceof TreeCode)) {
         logger.warn('stitch.assets.deleteCode called on unknown type', what);

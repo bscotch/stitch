@@ -1,3 +1,4 @@
+import type { AssetDependency } from '@bscotch/gamemaker-project';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -23,6 +24,7 @@ import {
 import {
   activeDocumentNotification,
   assetRenameEditsRequest,
+  codeDependenciesRequest,
   globalNamesRequest,
   statusNotification,
   symbolInfoRequest,
@@ -439,6 +441,24 @@ describe('GmlLanguageServer', function () {
     assert.ok(names.includes('global_function'));
     assert.ok(names.includes('o_parent'));
     assert.ok(!names.includes('show_debug_message'));
+  });
+
+  it('lists the dependencies found in code, including unsaved code', async function () {
+    const requiredByRecovery = async () => {
+      const dependencies: AssetDependency[] =
+        await client.connection.sendRequest(codeDependenciesRequest);
+      return dependencies
+        .filter((d) => d.requiredBy.name === 'Recovery')
+        .map((d) => d.requirement.name);
+    };
+    const file = 'scripts/Recovery/Recovery.gml';
+    assert.ok(!(await requiredByRecovery()).includes('o_parent'));
+    await client.open(file, 'var x = o_parent;');
+    assert.ok((await requiredByRecovery()).includes('o_parent'));
+    await client.connection.sendNotification('textDocument/didClose', {
+      textDocument: { uri: client.uri(file) },
+    });
+    assert.ok(!(await requiredByRecovery()).includes('o_parent'));
   });
 
   it('provides code edits for renaming an asset', async function () {

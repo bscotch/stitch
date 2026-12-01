@@ -42,6 +42,9 @@ export const when = {
   viewItemIsRoomInstance: 'viewItem == room-instance',
   viewItemIsSprite: 'viewItem == asset-sprites',
   viewItemIsSpriteFrame: 'viewItem == sprite-frame',
+  /** Deletable things in the asset tree, besides assets */
+  viewItemIsDeletable:
+    'viewItem =~ /^(folder|code|room-instance|sprite-frame|tree-filter-(enabled|disabled))$/',
   viewItemIsCode: 'viewItem == code',
   viewItemIsIncludedFileFolder: 'viewItem == datafiles-folder',
   viewItemIsIncludedFile: 'viewItem == datafiles-file',

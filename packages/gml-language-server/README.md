@@ -58,6 +58,7 @@ Settings can be changed later with `workspace/didChangeConfiguration`, sending t
 | `stitch/symbolInfo` | client → server | Describe the symbol at a position (its kind, whether it's built-in, its asset kind and type). Clients use this for commands like "copy type" or "edit sprite". |
 | `stitch/activeDocument` | client → server | Which document is in the active editor (`uri: null` for none). Only its local variables are included in workspace symbols. |
 | `stitch/globalNames` | client → server | The names of the project's global symbols (not built-ins). |
+| `stitch/codeDependencies` | client → server | The dependencies between the project's assets found in its code (including unsaved changes), or `null` if the project isn't loaded. |
 | `stitch/assetRenameEdits` | client → server | The code edits that rename every reference to an asset, as a `WorkspaceEdit`. The client renames the asset's files itself. |
 
 ## Design

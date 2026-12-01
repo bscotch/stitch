@@ -2,6 +2,8 @@
  * Changing the project (these tests change the sample project, so they run
  * last).
  */
+import { planDeletion, type AssetDependency } from '@bscotch/gamemaker-project';
+import { codeDependenciesRequest } from '@bscotch/gml-language-server/protocol';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vscode from 'vscode';
@@ -149,6 +151,266 @@ describe('Asset tree and project changes', function () {
     const project = await getProject();
     await workspace.deleteAsset(project.gm.requireAsset('scr_e2e'));
     await waitFor(() => !treeAsset(workspace, 'scr_e2e'));
+  });
+
+  describe('batch deletion (#124)', function () {
+    const showWarningMessage = vscode.window.showWarningMessage;
+    let prompts: { message: string; detail: string; buttons: string[] }[];
+    /** The button to choose */
+    let response: string | undefined;
+
+    beforeEach(function () {
+      prompts = [];
+      response = undefined;
+      vscode.window.showWarningMessage = (async (
+        message: string,
+        options: vscode.MessageOptions,
+        ...buttons: string[]
+      ) => {
+        prompts.push({ message, detail: options?.detail ?? '', buttons });
+        return response;
+      }) as typeof showWarningMessage;
+    });
+    afterEach(function () {
+      vscode.window.showWarningMessage = showWarningMessage;
+    });
+
+    const run = (...args: unknown[]) =>
+      vscode.commands.executeCommand('stitch.assets.delete', ...args);
+
+    /** Find an item of the tree, once it's there */
+    async function item(name: string, kind = 'asset') {
+      const workspace = await getWorkspace();
+      return await waitFor(
+        () =>
+          treeItems(workspace).find(
+            (i) =>
+              i.kind === kind &&
+              (i.kind === 'asset'
+                ? i.asset.name === name
+                : i.kind === 'folder' && i.path === name),
+          ),
+        { label: name },
+      );
+    }
+
+    /** Create assets, and a script outside of `Del` that uses `scr_used` */
+    async function setUp() {
+      const { gm, client } = await getProject();
+      await gm.createScript('Del/A/scr_used', 'function e2e_used() {}\n');
+      await gm.createScript('Del/B/scr_unused', 'function e2e_unused() {}\n');
+      await gm.createScript(
+        'scr_user',
+        'function e2e_user() { e2e_used(); }\n',
+      );
+      await gm.createFolder('Del/Empty');
+      // (The language server follows changes after a moment)
+      await waitFor(
+        async () =>
+          (
+            await client!.sendRequest<AssetDependency[]>(
+              codeDependenciesRequest,
+            )
+          ).some((d) => d.requirement.name === 'scr_used'),
+        { label: 'the dependency' },
+      );
+      await item('scr_user');
+      return gm;
+    }
+
+    async function tearDown() {
+      const { gm } = await getProject();
+      const { all } = planDeletion(gm, {
+        folders: ['Del'],
+        assets: gm.listAssets('scripts').filter((a) => a.name === 'scr_user'),
+      });
+      await gm.deleteAssets(all.assets, all);
+      const workspace = await getWorkspace();
+      await waitFor(() => !treeAsset(workspace, 'scr_user'));
+      await waitFor(
+        () =>
+          !treeItems(workspace).some(
+            (i) => i.kind === 'folder' && i.path === 'Del',
+          ),
+      );
+    }
+
+    it('deletes one unreferenced thing without asking', async function () {
+      const gm = await setUp();
+      await run(await item('scr_unused'));
+      assert.ok(!gm.getAsset('scr_unused'));
+      await run(await item('Del/Empty', 'folder'));
+      assert.ok(!gm.folders.includes('Del/Empty'));
+      assert.equal(prompts.length, 0);
+      await tearDown();
+    });
+
+    it('asks before deleting things used by code', async function () {
+      const gm = await setUp();
+      const used = await item('scr_used');
+      await run(used);
+      assert.equal(prompts.length, 1);
+      assert.match(prompts[0].detail, /scr_used ← scr_user/);
+      // (There would be nothing left to delete)
+      assert.deepEqual(prompts[0].buttons, ['Delete Anyway']);
+      assert.ok(gm.getAsset('scr_used'), 'Cancelled');
+
+      response = 'Delete Anyway';
+      await run(used);
+      assert.ok(!gm.getAsset('scr_used'));
+      assert.ok(gm.getAsset('scr_user'));
+      await tearDown();
+    });
+
+    it('can keep what is referenced', async function () {
+      const gm = await setUp();
+      const folder = await item('Del', 'folder');
+      await run(folder);
+      assert.equal(prompts[0].message, 'Delete 1 folder and 2 assets?');
+      assert.deepEqual(prompts[0].buttons, [
+        'Delete Anyway',
+        'Only Delete Non-Referenced Assets',
+      ]);
+      response = 'Only Delete Non-Referenced Assets';
+      await run(folder);
+      assert.ok(gm.getAsset('scr_used'));
+      assert.ok(!gm.getAsset('scr_unused'));
+      assert.deepEqual(gm.folders.filter((f) => f.startsWith('Del')).sort(), [
+        'Del',
+        'Del/A',
+      ]);
+      await tearDown();
+    });
+
+    it('deletes the selection if it includes the clicked item', async function () {
+      const gm = await setUp();
+      const [used, unused, user] = [
+        await item('scr_used'),
+        await item('scr_unused'),
+        await item('scr_user'),
+      ];
+      // (Not in the selection)
+      await run(unused, [used, user]);
+      assert.equal(prompts.length, 0);
+      assert.ok(!gm.getAsset('scr_unused'));
+      assert.ok(gm.getAsset('scr_used') && gm.getAsset('scr_user'));
+
+      // (They don't count as references to each other)
+      response = 'Delete';
+      await run(used, [used, user, await item('Del/Empty', 'folder')]);
+      assert.equal(prompts[0].message, 'Delete 1 folder and 2 assets?');
+      assert.deepEqual(prompts[0].buttons, ['Delete']);
+      assert.ok(!gm.getAsset('scr_used') && !gm.getAsset('scr_user'));
+      assert.ok(!gm.folders.includes('Del/Empty'));
+      await tearDown();
+    });
+
+    it('always asks when run by keybinding', async function () {
+      const workspace = await getWorkspace();
+      const gm = await setUp();
+      const { view } = workspace.tree!;
+      await vscode.commands.executeCommand('bscotch-stitch-resources.focus');
+      await waitFor(
+        async () => {
+          const unused = treeAsset(workspace, 'scr_unused');
+          if (!unused) return false;
+          await view.reveal(unused, { select: true, focus: true });
+          await new Promise((r) => setTimeout(r, 250));
+          return view.selection.length === 1 && view.selection[0] === unused;
+        },
+        { label: 'the selection' },
+      );
+      await run();
+      assert.equal(prompts[0].message, 'Delete 1 asset?');
+      assert.ok(gm.getAsset('scr_unused'), 'Cancelled');
+      response = 'Delete';
+      await run();
+      assert.ok(!gm.getAsset('scr_unused'));
+      await tearDown();
+    });
+
+    it('deletes things in assets', async function () {
+      const workspace = await getWorkspace();
+      const { gm } = await getProject();
+      const object = await gm.createObject('Del/o_del');
+      await gm.createObjectEvent(object, 'Step');
+      await gm.createObjectEvent(object, 'Draw');
+      const script = await gm.createScript('Del/scr_del');
+      const treeObject = await item('o_del');
+      const events = workspace
+        .tree!.getChildren(treeObject)!
+        .filter((e) => /Step|Draw/.test(`${e.label}`));
+      assert.equal(events.length, 2);
+      response = 'Delete';
+      await run(events[0], [...events, await item('scr_del')]);
+      assert.equal(prompts[0].message, 'Delete 1 asset and 2 events?');
+      assert.ok(!gm.getAsset(script.name));
+      assert.deepEqual(
+        object.listEvents().map((e) => e.event.name),
+        ['Create_0'],
+      );
+
+      // Sprite frames and room instances
+      const image = gm.listAssets('sprites').find((i) => i.framePaths.length)!
+        .framePaths[0];
+      const sprite = await gm.createSprite('Del/sp_del', image);
+      await gm.addSpriteFrames(sprite, [image, image]);
+      const room = await gm.createRoom('Del/rm_del');
+      const kept = await gm.addRoomInstance(room, object);
+      await gm.addRoomInstance(room, object);
+      const children = async (name: string) =>
+        workspace.tree!.getChildren(await item(name))!;
+      const frames = await children('sp_del');
+      const instances = await children('rm_del');
+      assert.equal(frames.length, 3);
+      assert.equal(instances.length, 2);
+      await run(frames[0], [frames[0], frames[2], instances[1]]);
+      assert.equal(
+        prompts[1].message,
+        'Delete 2 sprite frames and 1 room instance?',
+      );
+      assert.equal(sprite.framePaths.length, 1);
+      assert.deepEqual(
+        room.roomInstances.map((i) => i.instanceId),
+        [kept],
+      );
+      // (Covered by the sprite)
+      const [frame] = await children('sp_del');
+      await run(frame, [frame, await item('sp_del')]);
+      assert.equal(prompts.length, 2);
+      assert.ok(!gm.getAsset('sp_del'));
+      await tearDown();
+    });
+
+    it('says when the filter hides what would be deleted', async function () {
+      const workspace = await getWorkspace();
+      await setUp();
+      const tree = workspace.tree!;
+      const { filterGroup } = tree.tree.folders[0];
+      const filter = filterGroup.addFilter('scr_unused');
+      tree.rebuild();
+      await run(await item('Del', 'folder'));
+      assert.equal(prompts[0].message, 'Delete 1 folder and 2 assets?');
+      assert.match(prompts[0].detail, /1 asset hidden by the filter/);
+      // Filters can be deleted, too
+      await run(filter);
+      assert.equal(filterGroup.filters.length, 0);
+      assert.equal(prompts.length, 1);
+      await tearDown();
+    });
+
+    it('does not delete projects or the filter group', async function () {
+      const workspace = await getWorkspace();
+      const { gm } = await getProject();
+      const before = gm.assetCount;
+      const project = workspace.tree!.tree.folders[0];
+      response = 'Delete';
+      await run(project, [project, project.filterGroup]);
+      await run(project.filterGroup);
+      await run(workspace.tree!.tree);
+      assert.equal(prompts.length, 0);
+      assert.equal(gm.assetCount, before);
+    });
   });
 
   it('follows changes made outside VS Code (e.g. by git)', async function () {

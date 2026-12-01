@@ -24,6 +24,7 @@ import { getAssetIcon, getBaseIcon } from './icons.mjs';
 import type { ObjectParentFolder, ObjectSpriteFolder } from './inspector.mjs';
 import { pathyFromUri, registerCommand, showProgress } from './lib.mjs';
 import { logger, showErrorMessage } from './log.mjs';
+import { handleDelete } from './tree.delete.mjs';
 import { handleDrag, handleDrop } from './tree.dragDrop.mjs';
 import {
   GameMakerFolder,
@@ -277,7 +278,7 @@ export class GameMakerTreeProvider
   }
 
   /** Run a change, showing any error instead of throwing */
-  protected async attempt<T>(change: () => Promise<T>): Promise<T | undefined> {
+  async attempt<T>(change: () => Promise<T>): Promise<T | undefined> {
     try {
       return await change();
     } catch (err) {
@@ -285,12 +286,6 @@ export class GameMakerTreeProvider
       void showErrorMessage(err as Error);
       return undefined;
     }
-  }
-
-  async deleteRoomInstance(item: TreeRoomInstance) {
-    await this.attempt(() =>
-      item.project!.gm.removeRoomInstance(item.parent.asset, item.instanceId),
-    );
   }
 
   async addRoomInstance(roomItem: TreeAsset<'rooms'>) {
@@ -786,24 +781,6 @@ export class GameMakerTreeProvider
     this.reveal(newFolderName);
   }
 
-  async deleteFolder(where: GameMakerFolder) {
-    try {
-      await where.project!.gm.deleteFolder(where.path);
-    } catch {
-      void showErrorMessage(
-        `Folders can only be deleted if they contain no assets.`,
-      );
-      return;
-    }
-    this.rebuild();
-  }
-
-  async deleteSpriteFrame(item: TreeSpriteFrame) {
-    await this.attempt(() =>
-      item.project!.gm.deleteSpriteFrames(item.parent.asset, [item.frameId]),
-    );
-  }
-
   async duplicateAsset(item: TreeAsset) {
     const dest = await this.prepareForNewAsset(item.parent);
     if (!dest) return;
@@ -1035,16 +1012,13 @@ export class GameMakerTreeProvider
         this.promptToRenameFolder.bind(this),
       ),
       registerCommand(
-        'stitch.assets.deleteFolder',
-        this.deleteFolder.bind(this),
-      ),
-      registerCommand(
-        'stitch.assets.deleteSpriteFrame',
-        this.deleteSpriteFrame.bind(this),
-      ),
-      registerCommand(
         'stitch.diagnostics.suppress',
         this.suppressDiagnostics.bind(this),
+      ),
+      registerCommand(
+        'stitch.assets.delete',
+        (item?: unknown, selected?: unknown) =>
+          handleDelete(this, item, selected),
       ),
       registerCommand('stitch.assets.rename', this.promptToRename.bind(this)),
       registerCommand(
@@ -1080,10 +1054,6 @@ export class GameMakerTreeProvider
       registerCommand(
         'stitch.assets.addRoomInstance',
         this.addRoomInstance.bind(this),
-      ),
-      registerCommand(
-        'stitch.assets.deleteRoomInstance',
-        this.deleteRoomInstance.bind(this),
       ),
       registerCommand('stitch.assets.reveal', this.reveal.bind(this)),
       registerCommand(

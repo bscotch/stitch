@@ -2,7 +2,7 @@
  * The language server: LSP handlers, document syncing, and scheduling of
  * analysis and diagnostics for one GameMaker project.
  */
-import { ids } from '@bscotch/gml-parser';
+import { ids, listCodeDependencies } from '@bscotch/gml-parser';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import {
   ErrorCodes,
@@ -35,6 +35,7 @@ import {
 import {
   activeDocumentNotification,
   assetRenameEditsRequest,
+  codeDependenciesRequest,
   globalNamesRequest,
   semanticTokenModifiers,
   semanticTokenTypes,
@@ -453,6 +454,11 @@ export class GmlLanguageServer {
       },
     );
     connection.onRequest(globalNamesRequest, () => this.globalNames());
+    connection.onRequest(codeDependenciesRequest, async () => {
+      const session = await this.ready();
+      if (!session) return null;
+      return listCodeDependencies(session.project, session.analyzer);
+    });
     connection.onRequest(
       assetRenameEditsRequest,
       async (params: AssetRenameEditsParams) => {

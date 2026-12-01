@@ -167,10 +167,6 @@
         "title": "Rename..."
       },
       {
-        "command": "stitch.assets.deleteFolder",
-        "title": "Delete"
-      },
-      {
         "command": "stitch.assets.editSprite",
         "title": "Edit..."
       },
@@ -225,16 +221,8 @@
         "title": "Add Instance..."
       },
       {
-        "command": "stitch.assets.deleteRoomInstance",
-        "title": "Delete"
-      },
-      {
         "command": "stitch.assets.replaceSpriteFrames",
         "title": "Replace Frames..."
-      },
-      {
-        "command": "stitch.assets.deleteSpriteFrame",
-        "title": "Delete"
       },
       {
         "command": "stitch.assets.setParent",
@@ -804,6 +792,12 @@
         "when": "focusedView == bscotch-stitch-resources && !inputFocus"
       },
       {
+        "command": "stitch.assets.delete",
+        "key": "delete",
+        "mac": "cmd+backspace",
+        "when": "focusedView == bscotch-stitch-resources && !inputFocus"
+      },
+      {
         "command": "stitch.openDocs",
         "key": "f12",
         "when": "editorTextFocus && resourceExtname =~ /\\.gml$/ && stitch.selectionIsNative",
@@ -1001,18 +995,13 @@
           "group": "7_modification@1"
         },
         {
-          "command": "stitch.assets.deleteFolder",
-          "when": "viewItem == folder",
-          "group": "7_modification@9"
-        },
-        {
           "command": "stitch.assets.editSprite",
           "when": "viewItem == asset-sprites",
           "group": "7_modification@1"
         },
         {
           "command": "stitch.assets.delete",
-          "when": "viewItem =~ /^asset-/",
+          "when": "viewItem =~ /^asset-/ || (view == bscotch-stitch-resources && viewItem =~ /^(folder|code|room-instance|sprite-frame|tree-filter-(enabled|disabled))$/)",
           "group": "7_modification@9"
         },
         {
@@ -1071,19 +1060,9 @@
           "group": "navigation@1"
         },
         {
-          "command": "stitch.assets.deleteRoomInstance",
-          "when": "viewItem == room-instance",
-          "group": "navigation@1"
-        },
-        {
           "command": "stitch.assets.replaceSpriteFrames",
           "when": "viewItem == asset-sprites && isWindows",
           "group": "7_modification@1"
-        },
-        {
-          "command": "stitch.assets.deleteSpriteFrame",
-          "when": "viewItem == sprite-frame && view == bscotch-stitch-resources",
-          "group": "7_modification@9"
         },
         {
           "command": "stitch.assets.setParent",
@@ -1102,7 +1081,7 @@
         },
         {
           "command": "stitch.assets.deleteCode",
-          "when": "viewItem == code || viewItem == inspector-object-events",
+          "when": "view == bscotch-stitch-inspector && (viewItem == code || viewItem == inspector-object-events)",
           "group": "7_modification@9"
         },
         {

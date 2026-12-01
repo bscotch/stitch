@@ -271,10 +271,27 @@ export class StitchWorkspace {
   async deleteAsset(asset: Asset) {
     const project = this.getProjectOfAsset(asset);
     assertLoudly(project, `Could not find the project for ${asset.name}`);
-    const { danglingReferences } = await project.gm.deleteAsset(asset);
+    await this.deleteAssets(project, [asset]);
+  }
+
+  /**
+   * Delete assets, and folders that contain only those assets. Anything that
+   * still refers to the assets is reported to the user.
+   */
+  async deleteAssets(
+    project: StitchProject,
+    assets: Asset[],
+    folders: string[] = [],
+  ) {
+    const { danglingReferences } = await project.gm.deleteAssets(assets, {
+      folders,
+    });
     if (danglingReferences.length) {
+      const deleted =
+        assets.length === 1 ? assets[0].name : `${assets.length} assets`;
+      const what = assets.length === 1 ? 'it' : 'them';
       void vscode.window.showWarningMessage(
-        `Deleted ${asset.name}, but these still refer to it: ${danglingReferences.join(', ')}`,
+        `Deleted ${deleted}, but these still refer to ${what}: ${danglingReferences.join(', ')}`,
       );
     }
   }

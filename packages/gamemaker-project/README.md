@@ -73,7 +73,7 @@ An `Asset` keeps its identity (`===`) while its data changes. Treat `asset.yy` a
 
 **Changes:**
 - Create: `createScript`, `createObject`, `createSprite`, `createSound`, `createRoom`, `createShader`, `duplicateAsset`
-- `renameAsset`, `deleteAsset`, `moveAsset`
+- `renameAsset`, `deleteAsset`, `deleteAssets` (with `planDeletion` to find what's used by assets that aren't being deleted), `moveAsset`
 - Folders: `createFolder`, `renameFolder`, `deleteFolder`
 - Objects: `setObjectParent`, `setObjectSprite`, `createObjectEvent`, `deleteObjectEvent`
 - Rooms: `addRoomInstance`, `removeRoomInstance`, `reorderRoomInstances`

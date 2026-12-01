@@ -368,6 +368,80 @@ describe('GameMakerProject', function () {
         !project.yyp.RoomOrderNodes.some((n) => n.roomId.name === 'rm_temp'),
       );
     });
+
+    it('deletes many assets and folders at once', async function () {
+      const project = await openSandbox();
+      const sprite = await project.createSprite('Del/sp_del', samplePng);
+      const object = await project.createObject('Del/Sub/o_del');
+      const other = await project.createObject('Elsewhere/o_other');
+      const other2 = await project.createObject('Elsewhere/o_other2');
+      const survivor = await project.createObject('Elsewhere/o_survivor');
+      await project.createFolder('Del/Empty');
+      await project.createFolder('Delete');
+      await project.setObjectSprite(object, sprite);
+      await project.setObjectSprite(survivor, sprite);
+      await project.setObjectParent(survivor, object);
+      for (const collidesWith of ['o_del', 'o_other', 'o_other2']) {
+        await project.createObjectEvent(survivor, `Collision_${collidesWith}`);
+        await project.addRoomInstance('Room1', collidesWith);
+      }
+      const dirs = [sprite, object, other].map((a) => a.dir);
+
+      const { danglingReferences } = await project.deleteAssets(
+        [sprite, object, other, 'O_DEL', sprite],
+        { folders: ['DEL', 'Del/Sub'] },
+      );
+      assert.deepEqual(danglingReferences, []);
+      for (const dir of dirs) assert.ok(!(await exists(dir)));
+      assert.equal(survivor.parentName, undefined);
+      assert.equal(survivor.spriteName, undefined);
+      assert.deepEqual(
+        survivor.listEvents().map((e) => e.event.name),
+        ['Create_0', 'Collision_o_other2'],
+      );
+      assert.ok(
+        !(await exists(path.join(survivor.dir, 'Collision_o_del.gml'))),
+      );
+      const instances = project
+        .requireAsset('Room1', 'rooms')
+        .roomInstances.map((i) => i.objectName);
+      assert.ok(instances.includes(other2.name));
+      assert.ok(!instances.includes('o_del') && !instances.includes('o_other'));
+      assert.ok(!project.folders.some((f) => /^del(\/|$)/i.test(f)));
+      assert.ok(project.folders.includes('Delete'));
+      assert.ok(project.folders.includes('Elsewhere'));
+      await assertMatchesDisk(project, assert);
+    });
+
+    it('reports dangling references, except among deleted assets', async function () {
+      const project = await openSandbox();
+      const sprite = await project.createSprite('sp_del', samplePng);
+      const a = await project.createObject('o_a');
+      const b = await project.createObject('o_b');
+      // (Somewhere that references aren't cleaned up)
+      for (const object of [a, b]) {
+        await editYyOnDisk(object.yyPath, (yy) => {
+          yy.custom = [{ ...sprite.id }];
+        });
+      }
+      await project.reconcile();
+      const { danglingReferences } = await project.deleteAssets([sprite, a]);
+      assert.deepEqual(danglingReferences, ['o_b']);
+    });
+
+    it('changes nothing if a folder contains other assets', async function () {
+      const project = await openSandbox();
+      const a = await project.createScript('Del/scr_a');
+      await project.createScript('Del/Sub/scr_b');
+      const before = await fs.readFile(project.yypPath, 'utf8');
+      await assert.rejects(() =>
+        project.deleteAssets([a], { folders: ['Del'] }),
+      );
+      await assert.rejects(() => project.deleteAssets([a], { folders: [''] }));
+      await assert.rejects(() => project.deleteAssets([a, 'nonexistent']));
+      assert.equal(await fs.readFile(project.yypPath, 'utf8'), before);
+      assert.ok(await exists(a.yyPath));
+    });
   });
 
   describe('folders', function () {

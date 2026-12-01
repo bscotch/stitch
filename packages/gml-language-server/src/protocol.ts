@@ -131,6 +131,15 @@ export interface ActiveDocumentParams {
  */
 export const globalNamesRequest = 'stitch/globalNames';
 
+/**
+ * Client → server request: the dependencies between the project's assets
+ * found in its code, e.g. to check what uses an asset before deleting it.
+ *
+ * Returns `AssetDependency[]` (see `@bscotch/gamemaker-project`), or `null`
+ * if the project isn't loaded.
+ */
+export const codeDependenciesRequest = 'stitch/codeDependencies';
+
 //#endregion
 
 /** The semantic token types the server uses, in legend order */

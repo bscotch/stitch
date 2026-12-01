@@ -37,6 +37,14 @@ Rename assets from the asset tree (`F2` there, too). Stitch updates the code tha
 
 > ⚠️ Note that it's possible to write GML code where references to the same symbol are not discoverable by static analysis tools like Stitch, so you may need to do some manual cleanup after renaming.
 
+### 🗑️ Deleting
+
+Delete assets, folders (and everything in them), and other things in the asset tree, with the hotkey (`Delete` by default, or `Cmd+Backspace` on Mac) or the right-click context menu. Whatever is selected in the tree is deleted together.
+
+If any of the assets are used by assets that you aren't deleting, whether in code or otherwise, Stitch lists them first. You can then delete everything anyway, or keep the assets that are in use (and the folders containing them). References in other assets are cleaned up where possible, but code that uses a deleted asset isn't changed.
+
+> ⚠️ Deleted files do not go to the trash, so use version control! As with renaming, some uses of an asset in GML code (such as `asset_get_index("name")`) can't be found by Stitch.
+
 ### 🪶 Feather and Type Support
 
 GameMaker includes a type system called "Feather", which Stitch builds upon. Stitch does take a different overall approach and provides some extensions to the Feather type system and additional features that are not currently available in GameMaker.
