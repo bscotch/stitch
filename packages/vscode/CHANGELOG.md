@@ -1,5 +1,20 @@
 # Stitch Changelog
 
+## 2.4.0 (2026-12-01)
+
+### Features
+
+- Deleting or renaming sprites now prompts you to delete their sources if they're synced via a registered Sprite Source. (This prevents re-imports of sprites that aren't wanted anymore.)
+- Batch-deletion of assets is now supported, with checking for broken references and confirmation options.
+- Overhauled the Sprite Editor to expose more options, including Texture Settings and Collision Masks. Also improved how zoom is handled, and added some Stitch options for setting min/max scale defaults and allowing users to choose whether zoom is a global or per-sprite setting.
+- The runner panel now auto-links everything that can be matched up with an asset or global symbol, so that you can easily get from a log to a relevant part of the code.
+- The runner panel now has better log handling to ensure that it can't get overrun by super-fast logging from a game.
+
+### Fixes
+
+- The Runner panel's word-wrap state is now saved.
+- The Runner panel's search bar is now visible when horizontally scrolling.
+
 ## 2.3.0 (2026-12-01)
 
 ### Features

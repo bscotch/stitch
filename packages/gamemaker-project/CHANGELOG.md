@@ -1,5 +1,12 @@
 # @bscotch/gamemaker-project Changelog
 
+## 1.3.0 (2026-12-01)
+
+### Features
+
+- Batch-deletion of assets is now supported, with checking for broken references and confirmation options.
+- Added methods for handling group assignments.
+
 ## 1.2.0 (2026-12-01)
 
 ### Features

@@ -1,6 +1,6 @@
 {
   "name": "@bscotch/sprite-source",
-  "version": "1.6.2",
+  "version": "1.7.0",
   "description": "Art pipeline scripting module for GameMaker sprites.",
   "keywords": [
     "sprite",

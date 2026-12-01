@@ -1,5 +1,11 @@
 # @bscotch/stitch-config Changelog
 
+## 0.9.0 (2026-12-01)
+
+### Features
+
+- The runner panel now auto-links everything that can be matched up with an asset or global symbol, so that you can easily get from a log to a relevant part of the code.
+
 ## 0.8.0 (2026-12-01)
 
 ### Features

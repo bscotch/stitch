@@ -1,5 +1,11 @@
 # @bscotch/yy Changelog
 
+## 3.1.1 (2026-12-01)
+
+### Fixes
+
+- Added a function to ensure that sprite-resizing is handled properly (there were some off-by-one bugs).
+
 ## 3.1.0 (2026-12-01)
 
 ### Features

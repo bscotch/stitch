@@ -1,5 +1,11 @@
 # @bscotch/gml-language-server Changelog
 
+## 1.2.0 (2026-12-01)
+
+### Features
+
+- Batch-deletion of assets is now supported, with checking for broken references and confirmation options.
+
 ## 1.1.3 (2026-11-30)
 
 ### Fixes

@@ -1,5 +1,15 @@
 # @bscotch/sprite-source Changelog
 
+## 1.7.0 (2026-12-01)
+
+### Features
+
+- Added a function for deleting sprite source files, for use in cleanup operations.
+
+### Fixes
+
+- Now using a sprite-resizing function that ensures nothing weird happens (we were getting off-by-one mistakes).
+
 ## 1.6.0 (2026-01-09)
 
 ### Features
