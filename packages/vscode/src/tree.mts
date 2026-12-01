@@ -703,6 +703,21 @@ export class GameMakerTreeProvider
     );
   }
 
+  /**
+   * Rename an asset or folder. VSCode provides the item when this is run from
+   * a context menu, but not when it's run by a keybinding: then it's whatever
+   * is selected in the tree.
+   */
+  async promptToRename(where?: Treeable) {
+    const { selection } = this.view;
+    const item = where ?? (selection.length === 1 ? selection[0] : undefined);
+    if (item instanceof TreeAsset) {
+      await this.promptToRenameAsset(item);
+    } else if (item instanceof GameMakerFolder && item.isFolder) {
+      await this.promptToRenameFolder(item);
+    }
+  }
+
   async promptToRenameFolder(where: GameMakerFolder) {
     const newFolderName = await vscode.window.showInputBox({
       prompt: 'Provide a new name for this folder',
@@ -717,7 +732,7 @@ export class GameMakerTreeProvider
 
   async promptToRenameAsset(where: TreeAsset) {
     const newName = await vscode.window.showInputBox({
-      prompt: 'Provide a new name for this asset',
+      prompt: `Provide a new name for "${where.asset.name}"`,
       placeHolder: where.asset.name,
       validateInput(value) {
         if (!value) {
@@ -1014,10 +1029,7 @@ export class GameMakerTreeProvider
         'stitch.diagnostics.suppress',
         this.suppressDiagnostics.bind(this),
       ),
-      registerCommand(
-        'stitch.assets.rename',
-        this.promptToRenameAsset.bind(this),
-      ),
+      registerCommand('stitch.assets.rename', this.promptToRename.bind(this)),
       registerCommand(
         'stitch.assets.editSprite',
         (item: TreeAsset | Asset | undefined) => this.editSprite(item),

@@ -723,7 +723,7 @@
       {
         "command": "stitch.assets.rename",
         "key": "f2",
-        "when": "view == bscotch-stitch-resources && viewItem =~ /^asset-/"
+        "when": "focusedView == bscotch-stitch-resources && !inputFocus"
       },
       {
         "command": "stitch.openDocs",
