@@ -68,10 +68,41 @@ export type IgorWebviewExtensionPosts =
   | ToggleSearchMessage;
 export type IgorWebviewPosts = WebviewReadyMessage | WebviewOpenAssetMessage;
 
+export interface ReleaseInfo {
+  version: string;
+  runtimeVersion: string;
+  /** As parseable by `Date` */
+  publishedAt: string;
+  /** Most stable first */
+  channels: string[];
+  /** Names of the open projects that use this release */
+  usedBy: string[];
+  /** Whether any open projects *don't* use this release */
+  canUse: boolean;
+}
+export interface ReleasesMessage {
+  kind: 'releases';
+  /** The channels that are shown */
+  channels: string[];
+  releases: ReleaseInfo[];
+}
+export interface SetVersionMessage {
+  kind: 'set-version';
+  version: string;
+}
+export interface OpenChannelsSettingMessage {
+  kind: 'open-channels-setting';
+}
+
 /** The messages for each view, by the name of its page in the `webviews` project */
 export interface WebviewMessages {
   igor: {
     toWebview: IgorWebviewExtensionPosts;
     toExtension: IgorWebviewPosts;
+  };
+  releases: {
+    toWebview: ReleasesMessage;
+    toExtension:
+      WebviewReadyMessage | SetVersionMessage | OpenChannelsSettingMessage;
   };
 }

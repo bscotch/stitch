@@ -21,8 +21,11 @@ export interface WebviewHostOptions<View extends keyof WebviewMessages> {
  * they're hidden). Instead, respond to the `ready` message, which is
  * sent every time the page loads, with everything the page needs.
  */
-export class WebviewHost<View extends keyof WebviewMessages> {
+export class WebviewHost<View extends keyof WebviewMessages>
+  implements vscode.Disposable
+{
   readonly webview: vscode.Webview;
+  protected readonly listener: vscode.Disposable;
 
   constructor(webview: vscode.Webview, options: WebviewHostOptions<View>) {
     this.webview = webview;
@@ -32,12 +35,17 @@ export class WebviewHost<View extends keyof WebviewMessages> {
       localResourceRoots: [root, ...(options.resourceRoots ?? [])],
     };
     // Before loading the page, so that its messages can't be missed
-    webview.onDidReceiveMessage(options.onMessage);
+    this.listener = webview.onDidReceiveMessage(options.onMessage);
     webview.html = compileHtml(webview, root, options.view);
   }
 
   post(message: WebviewMessages[View]['toWebview']) {
     return this.webview.postMessage(message);
+  }
+
+  /** Stop listening, so that the webview can be used for another page */
+  dispose() {
+    this.listener.dispose();
   }
 }
 

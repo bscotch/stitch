@@ -16,6 +16,7 @@ import { stitchConfig } from './config.mjs';
 import { stitchEvents } from './events.mjs';
 import { activateStitchExtension } from './extension.activate.mjs';
 import { StitchProject } from './extension.project.mjs';
+import type { StitchReleasePickerProvider } from './extension.releases.mjs';
 import type { GameMakerTreeProvider } from './tree.mjs';
 import type { StitchIgorView } from './webview.igor.mjs';
 import { sendSettings, startLanguageClient } from './languageClient.mjs';
@@ -42,6 +43,8 @@ export class StitchWorkspace {
   tree?: GameMakerTreeProvider;
   /** The Runner view (set on activation) */
   igorView?: StitchIgorView;
+  /** The GameMaker version picker (set on activation) */
+  releasePicker?: StitchReleasePickerProvider;
 
   /**
    * If `true`, the project has not been run since the last clean (so the

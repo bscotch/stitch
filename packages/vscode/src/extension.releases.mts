@@ -1,92 +1,113 @@
+import type { GameMakerRelease } from '@bscotch/gamemaker-releases';
 import { getReleasesFeed } from '@bscotch/stitch-launcher';
+import type { ReleaseInfo, WebviewMessages } from '@local-vscode/shared';
 import vscode from 'vscode';
 import { stitchConfig } from './config.mjs';
 import type { StitchWorkspace } from './extension.workspace.mjs';
 import { registerCommand, showProgress } from './lib.mjs';
-import { compile } from './releasePicker.template.mjs';
+import { WebviewHost } from './webviews.host.mjs';
+
+const channelsSetting = 'stitch.gameMaker.releases.notes.channels';
 
 export class StitchReleasePickerProvider {
-  public panel: vscode.WebviewPanel | undefined;
+  protected panel: vscode.WebviewPanel | undefined;
+  protected host: WebviewHost<'releases'> | undefined;
+  /** Every release, as of when the panel was last opened */
+  protected releases: GameMakerRelease[] = [];
 
   constructor(readonly workspace: StitchWorkspace) {}
 
   get projects() {
     // Sort alphabetically, but with the active project first.
-    const projects = this.workspace.projects;
     const active = this.workspace.getActiveProject();
-    projects.sort((a, b) => {
+    return [...this.workspace.projects].sort((a, b) => {
       if (a === active) return -1;
       if (b === active) return 1;
       return a.name.localeCompare(b.name);
     });
-    return projects;
   }
 
-  protected async getWebviewContent() {
-    const releases = await StitchReleasePickerProvider.listReleases();
-    return compile(releases, this.projects, stitchConfig.releaseNotesChannels);
+  async revealPanel() {
+    this.releases = await this.fetchReleases();
+    if (this.panel) this.post();
+    else this.createPanel();
+    this.panel?.reveal();
   }
 
-  protected createPanel(): vscode.WebviewPanel {
+  protected createPanel() {
     const panel = vscode.window.createWebviewPanel(
       'stitch-release-picker',
       'GameMaker Version Picker',
       vscode.ViewColumn.Active,
-      { enableScripts: true, enableFindWidget: true },
+      { enableFindWidget: true },
     );
-    panel.webview.onDidReceiveMessage(
-      async (
-        message:
-          | {
-              type: 'setVersion';
-              version: string;
-            }
-          | { type: 'openChannelsSetting' },
-      ) => {
-        if (message.type === 'openChannelsSetting') {
-          vscode.commands.executeCommand(
-            'workbench.action.openSettings',
-            'stitch.gameMaker.releases.notes.channels',
-          );
-          // Dispose of the panel so it will be rebuilt
-          this.panel?.dispose();
-          return;
-        } else if (message.type === 'setVersion') {
-          const project = await this.workspace.chooseProject();
-          if (!project) return;
-          await project.setIdeVersion(message.version);
-          // Dispose of the panel so it will be rebuilt
-          void this.revealPanel();
-        }
-      },
-    );
-    return panel;
+    this.panel = panel;
+    this.host = new WebviewHost(panel.webview, {
+      extensionUri: this.workspace.ctx.extensionUri,
+      view: 'releases',
+      onMessage: (message) => this.onMessage(message),
+    });
+    panel.onDidDispose(() => {
+      if (this.panel !== panel) return;
+      this.panel = undefined;
+      this.host = undefined;
+    });
   }
 
-  async revealPanel() {
-    this.panel ||= this.createPanel();
-    this.panel.onDidDispose(() => (this.panel = undefined));
-    // Rebuild the webview
-    this.panel.webview.html = await this.getWebviewContent();
-    this.panel.reveal();
+  protected async onMessage(
+    message: WebviewMessages['releases']['toExtension'],
+  ) {
+    if (message.kind === 'ready') {
+      this.post();
+    } else if (message.kind === 'open-channels-setting') {
+      await vscode.commands.executeCommand(
+        'workbench.action.openSettings',
+        channelsSetting,
+      );
+    } else if (message.kind === 'set-version') {
+      const project = await this.workspace.chooseProject();
+      if (!project) return;
+      await project.setIdeVersion(message.version);
+      this.post();
+    }
   }
 
-  static async listReleases() {
+  /** Send the view everything it shows */
+  protected post() {
+    const channels = stitchConfig.releaseNotesChannels;
+    const projects = this.projects;
+    const releases = this.releases
+      .filter((release) => release.channels.some((c) => channels.includes(c)))
+      .map((release): ReleaseInfo => ({
+        version: release.version,
+        runtimeVersion: release.runtime.version,
+        publishedAt: new Date(release.publishedAt).toISOString(),
+        channels: release.channels,
+        usedBy: projects
+          .filter((p) => p.ideVersion === release.version)
+          .map((p) => p.name),
+        canUse: projects.some((p) => p.ideVersion !== release.version),
+      }));
+    void this.host?.post({ kind: 'releases', channels, releases });
+  }
+
+  protected async fetchReleases() {
     const feed = await showProgress(
       () => getReleasesFeed(stitchConfig.launcherOptions),
       `Fetching GameMaker releases...`,
     );
-    const channels = stitchConfig.releaseNotesChannels;
-    return feed.releases.filter((release) =>
-      release.channels.some((c) => channels.includes(c)),
-    );
+    return feed.releases;
   }
 
   static register(workspace: StitchWorkspace) {
     const releasesProvider = new StitchReleasePickerProvider(workspace);
+    workspace.releasePicker = releasesProvider;
     return [
       registerCommand('stitch.setGameMakerVersion', async () => {
         await releasesProvider.revealPanel();
+      }),
+      vscode.workspace.onDidChangeConfiguration((e) => {
+        if (e.affectsConfiguration(channelsSetting)) releasesProvider.post();
       }),
     ];
   }
