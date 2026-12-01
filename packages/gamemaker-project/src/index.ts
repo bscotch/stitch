@@ -7,6 +7,13 @@ export {
   type RoomInstanceInfo,
 } from './asset.ts';
 export * from './discovery.ts';
+export {
+  groupKindOf,
+  listGroupNames,
+  type ApplyGroupAssignmentsOptions,
+  type ApplyGroupAssignmentsResult,
+  type GroupMismatch,
+} from './groups.ts';
 export * from './import.ts';
 export * from './objectEvents.ts';
 export { GameMakerProject, type DeleteAssetResult } from './project.ts';

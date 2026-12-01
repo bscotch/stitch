@@ -1,7 +1,14 @@
 import {
+  findGroupName,
   getDefaultsForNewSound,
+  groupKinds,
   isValidSoundName,
   isValidSpriteName,
+  listGroupAssignments,
+  renameGroupFolderInSource,
+  setGroupAssignmentInSource,
+  stitchConfigFilename,
+  type GroupKind,
 } from '@bscotch/stitch-config';
 import {
   SoundChannel,
@@ -11,6 +18,8 @@ import {
   yyRoomInstanceLayerSchema,
   yyRoomInstanceSchema,
   yyRoomSchema,
+  yypAudioGroupSchema,
+  yypTextureGroupSchema,
   yySpriteSchema,
   type YyData,
   type YyObject,
@@ -29,6 +38,16 @@ import {
   type AssetRef,
 } from './asset.ts';
 import {
+  findAssignmentForYy,
+  groupKindOf,
+  listGroupNames,
+  setGroup,
+  type ApplyGroupAssignmentsOptions,
+  type ApplyGroupAssignmentsResult,
+  type GroupedYy,
+  type GroupMismatch,
+} from './groups.ts';
+import {
   getEvent,
   getEventFromFilename,
   getEventFromLabel,
@@ -45,6 +64,7 @@ import {
   findCaseInsensitive,
   folderPathToPosix,
   folderPathToYy,
+  GameMakerProjectError,
   getPngSize,
   key,
   listDir,
@@ -165,6 +185,9 @@ export class GameMakerProject extends ProjectState {
   /**
    * Rename or move a folder, along with its subfolders and assets. If the
    * new folder already exists, the folders are merged.
+   *
+   * The Stitch config's texture and audio group assignments for the folder
+   * follow it, except that those already set for the new folder are kept.
    */
   async renameFolder(
     from: string | string[],
@@ -216,6 +239,18 @@ export class GameMakerProject extends ProjectState {
         }
         tx.stageYy(asset.yyPath, asset.kind, yy as YyData<AssetKind>);
       }
+      try {
+        await this.editConfig(tx, (text) =>
+          renameGroupFolderInSource(
+            text,
+            fromPosix,
+            folderPathToPosix(target.path),
+          ),
+        );
+      } catch (err) {
+        // (E.g. the config is invalid, which shouldn't prevent moving things)
+        this.emitError(err);
+      }
       return { movedFolders, movedAssets: toMove };
     });
   }
@@ -228,6 +263,174 @@ export class GameMakerProject extends ProjectState {
       yy.parent = await tx.ensureFolder(folder);
       tx.stageYy(target.yyPath, target.kind, yy as YyData<AssetKind>);
     });
+  }
+
+  // --- Texture and audio groups ---
+
+  /**
+   * List the sprites and sounds that aren't in the texture or audio group
+   * assigned to them by the Stitch config. (Assets in folders that have no
+   * assigned group can be in any group.)
+   */
+  listGroupMismatches(
+    options?: Pick<ApplyGroupAssignmentsOptions, 'kinds' | 'assets'>,
+  ): GroupMismatch[] {
+    const mismatches: GroupMismatch[] = [];
+    const kinds = options?.kinds ?? groupKinds;
+    const names = {
+      texture: listGroupNames(this._yyp, 'texture'),
+      audio: listGroupNames(this._yyp, 'audio'),
+    };
+    for (const asset of options?.assets ?? this.assets) {
+      const kind = groupKindOf(asset.kind);
+      if (!kind || !kinds.includes(kind)) continue;
+      const yy = asset.yy as GroupedYy;
+      const assignment = findAssignmentForYy(kind, yy, this.config);
+      if (!assignment) continue;
+      const current = yy[`${kind}GroupId`]?.name;
+      const expected =
+        findGroupName(names[kind], assignment.group) ?? assignment.group;
+      if (current === expected) continue;
+      const { folder } = assignment;
+      mismatches.push({ asset, kind, folder, current, expected });
+    }
+    return mismatches;
+  }
+
+  /**
+   * Move sprites and sounds into the texture and audio groups assigned to
+   * them by the Stitch config, creating groups as needed. Assets in folders
+   * that have no assigned group are left alone.
+   */
+  async applyGroupAssignments(
+    options: ApplyGroupAssignmentsOptions = {},
+  ): Promise<ApplyGroupAssignmentsResult> {
+    const result: ApplyGroupAssignmentsResult = { changed: [], failed: [] };
+    const scope = {
+      kinds: options.kinds ?? groupKinds,
+      assets: options.assets && [...options.assets],
+    };
+    const isMissing = (kind: GroupKind, group: string) =>
+      !findGroupName(listGroupNames(this._yyp, kind), group);
+    const listMissing = () =>
+      options.createGroups !== 'all'
+        ? []
+        : scope.kinds.flatMap((kind) =>
+            listGroupAssignments(kind, this.config)
+              .filter((a) => isMissing(kind, a.group))
+              .map((a) => ({ kind, group: a.group })),
+          );
+    if (!this.listGroupMismatches(scope).length && !listMissing().length) {
+      return result;
+    }
+    await this.transaction(async (tx) => {
+      for (const { kind, group } of listMissing()) {
+        await this.ensureGroup(tx, kind, group);
+      }
+      // (Listed again, since pending changes have been processed since)
+      for (const { asset } of this.listGroupMismatches(scope)) {
+        if (this.getAsset(asset) !== asset) continue; // No longer exists
+        try {
+          const yy = (await tx.yy(asset)) as GroupedYy;
+          if (!(await this.assignGroup(tx, asset.kind, yy))) continue;
+          tx.stageYy(asset.yyPath, asset.kind, yy as YyData<AssetKind>);
+          result.changed.push(asset);
+        } catch (err) {
+          const error = err instanceof Error ? err : new Error(String(err));
+          result.failed.push({ asset, error });
+        }
+      }
+    });
+    return result;
+  }
+
+  /**
+   * Set the group that the Stitch config assigns to assets in a folder (or,
+   * without a group, remove that assignment). The group is created if needed.
+   *
+   * Assets aren't updated: see {@link applyGroupAssignments}.
+   */
+  async setGroupAssignment(
+    kind: GroupKind,
+    folder: string | string[],
+    group: string | undefined,
+  ): Promise<void> {
+    const posix = splitPath(folder).join('/');
+    await this.transaction(async (tx) => {
+      const name = group && (await this.ensureGroup(tx, kind, group));
+      await this.editConfig(tx, (text) =>
+        setGroupAssignmentInSource(text, kind, posix, name),
+      );
+    });
+  }
+
+  /**
+   * Make sure a texture or audio group exists. Returns its name, which may
+   * differ by case if it already existed.
+   */
+  protected async ensureGroup(
+    tx: ProjectTransaction,
+    kind: GroupKind,
+    group: string,
+  ): Promise<string> {
+    const existing = findGroupName(
+      listGroupNames(await tx.peekYyp(), kind),
+      group,
+    );
+    if (existing) return existing;
+    const yyp = await tx.yyp();
+    if (kind === 'texture') {
+      yyp.TextureGroups.push(yypTextureGroupSchema.parse({ name: group }));
+    } else {
+      yyp.AudioGroups.push(yypAudioGroupSchema.parse({ name: group }));
+    }
+    return group;
+  }
+
+  /**
+   * @internal If the Stitch config assigns a group to an asset, based on the
+   * folder in its yy data, set it in that data. Returns whether it changed.
+   */
+  async assignGroup(
+    tx: ProjectTransaction,
+    assetKind: AssetKind,
+    yy: GroupedYy,
+  ): Promise<boolean> {
+    const kind = groupKindOf(assetKind);
+    if (!kind) return false;
+    const assignment = findAssignmentForYy(kind, yy, this.config);
+    if (!assignment) return false;
+    const name = await this.ensureGroup(tx, kind, assignment.group);
+    if (yy[`${kind}GroupId`]?.name === name) return false;
+    setGroup(kind, yy, name);
+    return true;
+  }
+
+  /** Edit the source text of the Stitch config (empty if there is none) */
+  protected async editConfig(
+    tx: ProjectTransaction,
+    edit: (text: string) => string,
+  ): Promise<void> {
+    const file = path.join(this.dir, stitchConfigFilename);
+    const before = (await exists(file))
+      ? await fs.readFile(file, 'utf8')
+      : undefined;
+    let after: string;
+    try {
+      after = edit(before ?? '');
+    } catch (cause) {
+      throw new GameMakerProjectError(
+        `Could not update the Stitch config: ${cause instanceof Error ? cause.message : cause}`,
+        { cause },
+      );
+    }
+    if (after === (before ?? '')) return;
+    tx.onRollback(() =>
+      before === undefined
+        ? fs.rm(file, { force: true })
+        : fs.writeFile(file, before),
+    );
+    await tx.writeFile(file, after);
   }
 
   // --- Creating assets ---
@@ -389,6 +592,7 @@ export class GameMakerProject extends ProjectState {
       assert(await exists(yyPath), `No yy file found at ${yyPath}`);
       const yy = await tx.yyAt(yyPath, kind);
       (yy as { parent?: ParentRef }).parent = await tx.ensureFolder(folder);
+      await this.assignGroup(tx, kind, yy as GroupedYy);
       tx.stageYy(yyPath, kind, yy);
       yyp.resources.push({ id });
       if (kind === 'rooms') yyp.RoomOrderNodes.push({ roomId: { ...id } });
@@ -871,7 +1075,8 @@ export class GameMakerProject extends ProjectState {
 
   /**
    * Create a new asset: `build` writes any extra files and returns the yy
-   * data, which is then written and added to the yyp.
+   * data, which is then written and added to the yyp. If the Stitch config
+   * assigns a group to the new asset, it's put in that group.
    */
   protected async createAsset<K extends AssetKind>(
     kind: K,
@@ -884,6 +1089,7 @@ export class GameMakerProject extends ProjectState {
       const dir = path.join(this.dir, kind, name);
       tx.onRollback(() => fs.rm(dir, { recursive: true, force: true }));
       const yy = (await build(tx, dir)) as YyData<K>;
+      await this.assignGroup(tx, kind, yy as GroupedYy);
       tx.stageYy(path.join(this.dir, id.path), kind, yy);
       const yyp = await tx.yyp();
       yyp.resources.push({ id });

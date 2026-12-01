@@ -48,7 +48,9 @@ interface StagedYy {
  * Other files are written immediately.
  */
 export class ProjectTransaction {
+  /** A private copy of the yyp, only written on commit if it was used */
   protected _yyp?: Yyp;
+  protected _usesYyp = false;
   protected readonly yys = new Map<string, StagedYy>();
   protected readonly staged = new Set<string>();
   protected readonly rollbacks: (() => Promise<unknown>)[] = [];
@@ -63,13 +65,22 @@ export class ProjectTransaction {
 
   /** The project's yyp, read fresh from disk. Changes are written on commit. */
   async yyp(): Promise<Yyp> {
+    this._usesYyp = true;
+    return (await this.peekYyp()) as Yyp;
+  }
+
+  /**
+   * The project's yyp, for reading only: unlike {@link yyp}, this doesn't
+   * cause it to be written on commit.
+   */
+  async peekYyp(): Promise<Readonly<Yyp>> {
     this._yyp ||= await this.host.readYypFresh();
     return this._yyp;
   }
 
   /** `true` if {@link yyp} was used, meaning the yyp may need to be written */
   get usesYyp(): boolean {
-    return !!this._yyp;
+    return this._usesYyp;
   }
 
   /**
@@ -201,14 +212,14 @@ export class ProjectTransaction {
 
   /** @internal Write staged changes. Called by the project. */
   async commit(): Promise<{ errors: unknown[] }> {
-    const format = this._yyp;
+    const format = this._usesYyp ? this._yyp : undefined;
     for (const { path: file, kind, data } of this.stagedYys) {
       if (await writeIfChanged(file, Yy.stringify(data, kind, format))) {
         this.touched.add(file);
       }
     }
-    if (this._yyp) {
-      const text = Yy.stringify(this._yyp, 'project');
+    if (format) {
+      const text = Yy.stringify(format, 'project');
       if (await writeIfChanged(this.host.yypPath, text)) {
         this.touched.add(this.host.yypPath);
       }

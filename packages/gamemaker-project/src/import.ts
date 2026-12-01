@@ -275,6 +275,7 @@ export async function importAssets(
         unknown
       >;
       yy.parent = await tx.ensureFolder(folder);
+      await target.assignGroup(tx, asset.kind, yy);
       tx.stageYy(
         path.join(dir, path.basename(asset.yyPath)),
         asset.kind,

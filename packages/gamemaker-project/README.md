@@ -78,10 +78,19 @@ An `Asset` keeps its identity (`===`) while its data changes. Treat `asset.yy` a
 - Objects: `setObjectParent`, `setObjectSprite`, `createObjectEvent`, `deleteObjectEvent`
 - Rooms: `addRoomInstance`, `removeRoomInstance`, `reorderRoomInstances`
 - Sprites: `addSpriteFrames`, `deleteSpriteFrames`, `reorderSpriteFrames`
+- Texture and audio groups: `listGroupMismatches`, `applyGroupAssignments`, `setGroupAssignment` (see [below](#texture-and-audio-groups))
 - Settings: `setIdeVersion`, `syncIncludedFiles`
 - Anything else: `transaction(async (tx) => ...)`, using `tx.yyp()`, `tx.yy(asset)`, `tx.stageYy()`, `tx.writeFile()`, and so on.
 
 **Importing** from another project: `importAssets(source, target, options)`, or `planImport` for a dry run. Dependencies found in yy files are handled here. Code dependencies can be passed in through `options.dependencies`.
+
+### Texture and audio groups
+
+The Stitch config (`stitch.config.json`) can assign texture groups and audio groups to folders. The most specific assignment applies. Assets in folders without an assignment can be in any group.
+
+- New sprites and sounds (created, adopted, duplicated or imported) are put in their assigned group, which is created if needed.
+- Existing assets only change groups when `applyGroupAssignments()` is called, e.g. after moving them. It only writes files that need to change.
+- `setGroupAssignment()` changes the config, and `renameFolder()` makes its assignments follow the folder. The rest of the config's content and formatting are kept.
 
 **Other:**
 - Object event helpers: `getEvent`, `getEventFromFilename`, `getEventFromLabel`, `objectEvents`
