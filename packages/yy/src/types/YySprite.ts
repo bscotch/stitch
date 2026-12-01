@@ -464,10 +464,10 @@ const yySpriteSchemaStrict = yyBaseSchema
      */
     swfPrecision: z.number().default(2.525),
     bbox_left: z.number().default(0),
-    /** Defaults to the sprite width if not provided */
+    /** Inclusive. Defaults to the last column (width - 1) if not provided */
     bbox_right: z.number().optional(),
     bbox_top: z.number().default(0),
-    /** Defaults to the sprite height if not provided */
+    /** Inclusive. Defaults to the last row (height - 1) if not provided */
     bbox_bottom: z.number().optional(),
     /**
      * Horizontally tiled
@@ -531,8 +531,8 @@ const yySpriteSchemaStrict = yyBaseSchema
     // Only populate the bbox if it's missing (GameMaker
     // uses 0 for new sprites, so 0 is a valid value!)
     return Object.assign(sprite, {
-      bbox_right: sprite.bbox_right ?? sprite.width,
-      bbox_bottom: sprite.bbox_bottom ?? sprite.height,
+      bbox_right: sprite.bbox_right ?? sprite.width - 1,
+      bbox_bottom: sprite.bbox_bottom ?? sprite.height - 1,
     });
   });
 

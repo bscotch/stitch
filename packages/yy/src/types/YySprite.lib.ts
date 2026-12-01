@@ -2,6 +2,9 @@ import { pointable } from '@bscotch/utility';
 import type { YySprite } from './YySprite.ts';
 import { getYyResourceId, type PartialDeep } from './utility.ts';
 
+/** `SpriteBoundingBoxMode.FullImage` (not imported, since that'd be circular) */
+const fullImageMode = 1;
+
 export function ensureTrackKeyFrames(
   sprite: PartialDeep<YySprite>,
 ) {
@@ -35,4 +38,43 @@ export function ensureTrackKeyFrames(
     }
   }
   return sprite;
+}
+
+/** The fields of a sprite's collision mask. The bounds are inclusive. */
+export type SpriteMask = Pick<
+  YySprite,
+  | 'bboxMode'
+  | 'bbox_left'
+  | 'bbox_top'
+  | 'bbox_right'
+  | 'bbox_bottom'
+  | 'width'
+  | 'height'
+>;
+
+/**
+ * Change a sprite's size, and update its collision mask accordingly: if it
+ * covered the whole frame it still will, and otherwise it's kept within the
+ * new frame. Does nothing if the size is the same.
+ */
+export function resizeSprite(
+  sprite: SpriteMask,
+  { width, height }: { width: number; height: number },
+): void {
+  if (sprite.width === width && sprite.height === height) return;
+  // (Masks used to be created with bounds one past the frame)
+  const wasFull =
+    sprite.bboxMode === fullImageMode ||
+    (sprite.bbox_left <= 0 &&
+      sprite.bbox_top <= 0 &&
+      sprite.bbox_right >= sprite.width - 1 &&
+      sprite.bbox_bottom >= sprite.height - 1);
+  const clamp = (value: number, size: number) =>
+    Math.min(Math.max(value, 0), size - 1);
+  sprite.bbox_left = wasFull ? 0 : clamp(sprite.bbox_left, width);
+  sprite.bbox_top = wasFull ? 0 : clamp(sprite.bbox_top, height);
+  sprite.bbox_right = wasFull ? width - 1 : clamp(sprite.bbox_right, width);
+  sprite.bbox_bottom = wasFull ? height - 1 : clamp(sprite.bbox_bottom, height);
+  sprite.width = width;
+  sprite.height = height;
 }

@@ -1,7 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Yy } from '../Yy.ts';
+import { resizeSprite, type SpriteMask } from './YySprite.lib.ts';
 import type { YySprite } from './YySprite.ts';
+
+function maskOf(sprite: SpriteMask) {
+  const { bbox_left, bbox_top, bbox_right, bbox_bottom } = sprite;
+  return [bbox_left, bbox_top, bbox_right, bbox_bottom];
+}
 
 type NumberLike = number;
 
@@ -53,6 +59,62 @@ describe('YySprite', function () {
     assert.ok(sprite.layers[0].name.length > 0);
     assert.equal(sprite.sequence.tracks.length, 1);
     assert.equal(sprite.sequence.tracks[0].keyframes.Keyframes.length, 0);
+  });
+  it('defaults to a mask that covers the frame', function () {
+    const sprite = Yy.populate(
+      { name: 'my_sprite', width: 30, height: 20 },
+      'sprites',
+    );
+    assert.deepEqual(maskOf(sprite), [0, 0, 29, 19]);
+    // Existing values are kept
+    const existing = Yy.populate(
+      {
+        name: 'my_sprite',
+        width: 30,
+        height: 20,
+        bbox_right: 30,
+        bbox_bottom: 0,
+      },
+      'sprites',
+    );
+    assert.deepEqual(maskOf(existing), [0, 0, 30, 0]);
+  });
+  it('updates the mask when resized', function () {
+    const resize = (
+      mask: [number, number, number, number],
+      width: number,
+      height: number,
+      bboxMode: YySprite['bboxMode'] = 2,
+    ) => {
+      const [bbox_left, bbox_top, bbox_right, bbox_bottom] = mask;
+      const sprite = {
+        bboxMode,
+        bbox_left,
+        bbox_top,
+        bbox_right,
+        bbox_bottom,
+        width: 30,
+        height: 20,
+      };
+      resizeSprite(sprite, { width, height });
+      assert.deepEqual([sprite.width, sprite.height], [width, height]);
+      return maskOf(sprite);
+    };
+    // Full, including those that go past the frame
+    for (const full of [
+      [0, 0, 29, 19],
+      [0, 0, 30, 20],
+      [-2, 0, 40, 40],
+    ] as [number, number, number, number][]) {
+      assert.deepEqual(resize(full, 50, 10), [0, 0, 49, 9]);
+      assert.deepEqual(resize(full, 30, 20), full);
+    }
+    assert.deepEqual(resize([5, 5, 9, 9], 50, 10, 1), [0, 0, 49, 9]);
+    // Custom
+    assert.deepEqual(resize([5, 5, 25, 15], 50, 40), [5, 5, 25, 15]);
+    assert.deepEqual(resize([5, 5, 25, 15], 10, 12), [5, 5, 9, 11]);
+    assert.deepEqual(resize([20, 10, 25, 15], 10, 5), [9, 4, 9, 4]);
+    assert.deepEqual(resize([5, 5, 25, 15], 30, 20), [5, 5, 25, 15]);
   });
   it('can add frames', function () {
     // Create a new sprite.
