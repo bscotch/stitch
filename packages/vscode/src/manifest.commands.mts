@@ -116,6 +116,37 @@ export const commands = {
     enablement: when.hasProjects,
     [$showInPalette]: true,
   },
+  'stitch.groups.apply': {
+    command: 'stitch.groups.apply',
+    title: 'Stitch: Update Texture & Audio Group Assignments',
+    shortTitle: 'Update Texture & Audio Group Assignments',
+    enablement: when.hasProjects,
+    [$showInPalette]: true,
+    [$showInViewItemContextMenu]: {
+      when: when.isInlineProject,
+      group: '1_stitch@8',
+    },
+  },
+  'stitch.groups.applyFromConfig': {
+    command: 'stitch.groups.applyFromConfig',
+    title: 'Apply Assignments',
+  },
+  'stitch.groups.assignTexture': {
+    command: 'stitch.groups.assignTexture',
+    title: 'Assign Texture Group...',
+    [$showInViewItemContextMenu]: {
+      when: when.viewItemIsFolder,
+      group: '1_stitch@7',
+    },
+  },
+  'stitch.groups.assignAudio': {
+    command: 'stitch.groups.assignAudio',
+    title: 'Assign Audio Group...',
+    [$showInViewItemContextMenu]: {
+      when: when.viewItemIsFolder,
+      group: '1_stitch@8',
+    },
+  },
   'stitch.assets.renameFolder': {
     command: 'stitch.assets.renameFolder',
     title: 'Rename...',

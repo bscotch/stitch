@@ -120,6 +120,24 @@
         "enablement": "stitch.projectCount > 0"
       },
       {
+        "command": "stitch.groups.apply",
+        "title": "Stitch: Update Texture & Audio Group Assignments",
+        "shortTitle": "Update Texture & Audio Group Assignments",
+        "enablement": "stitch.projectCount > 0"
+      },
+      {
+        "command": "stitch.groups.applyFromConfig",
+        "title": "Apply Assignments"
+      },
+      {
+        "command": "stitch.groups.assignTexture",
+        "title": "Assign Texture Group..."
+      },
+      {
+        "command": "stitch.groups.assignAudio",
+        "title": "Assign Audio Group..."
+      },
+      {
         "command": "stitch.assets.renameFolder",
         "title": "Rename..."
       },
@@ -884,6 +902,21 @@
           "group": "inline@2"
         },
         {
+          "command": "stitch.groups.apply",
+          "when": "view == bscotch-stitch-resources && stitch.projectCount > 0 && viewItem == project",
+          "group": "1_stitch@8"
+        },
+        {
+          "command": "stitch.groups.assignTexture",
+          "when": "viewItem == folder",
+          "group": "1_stitch@7"
+        },
+        {
+          "command": "stitch.groups.assignAudio",
+          "when": "viewItem == folder",
+          "group": "1_stitch@8"
+        },
+        {
           "command": "stitch.assets.renameFolder",
           "when": "viewItem == folder",
           "group": "7_modification@1"
@@ -1093,6 +1126,9 @@
         },
         {
           "command": "stitch.assets.import"
+        },
+        {
+          "command": "stitch.groups.apply"
         },
         {
           "command": "stitch.openIde"

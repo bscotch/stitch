@@ -7,6 +7,7 @@ import {
   createCopyAsTypeCallback,
 } from './extension.copyType.mjs';
 import { StitchYyFormatProvider } from './extension.formatting.mjs';
+import { registerGroups } from './extension.groups.mjs';
 import { StitchLauncherProvider } from './extension.launcher.mjs';
 import { StitchLensProvider } from './extension.lens.mjs';
 import { StitchLocationsProvider } from './extension.locations.mjs';
@@ -99,6 +100,7 @@ export async function activateStitchExtension(
     ...StitchReleasePickerProvider.register(workspace),
     ...(SpriteSourcesTree?.register(workspace) || []),
     StitchLensProvider.register(workspace),
+    ...registerGroups(workspace),
     ...StitchIgorView.register(workspace),
     ...StitchSpriteEditorProvider.register(workspace),
     ...StitchLocationsProvider.register(workspace),

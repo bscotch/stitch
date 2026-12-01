@@ -245,7 +245,11 @@ Stitch uses these assignments to keep your sprites and sounds in the right group
 - Others are updated when you open your project, and when they're added, moved, or changed (in Stitch, in GameMaker, by Git, etc). To prevent this, disable the `stitch.groups.autoAssign` setting.
 - Assets in folders without an assignment stay in whatever group they're in.
 - When you rename or move a folder in Stitch, its assignments follow it.
-- Editing the config doesn't move anything into different groups by itself.
+- Editing the config doesn't move anything into different groups by itself. Click "Apply Assignments" above the assignments in the config file when you're ready.
+
+To assign a folder without editing the config file, use the "Assign Texture Group..." and "Assign Audio Group..." options in its context menu in the asset tree. You can choose an existing group or create a new one.
+
+To update all sprites and sounds at any time, run the command "Stitch: Update Texture & Audio Group Assignments" (also in the project's context menu in the asset tree).
 
 ### 📦 Import assets from other projects
 
