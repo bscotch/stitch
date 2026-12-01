@@ -454,6 +454,12 @@
           ],
           "default": "bscotch"
         },
+        "stitch.groups.autoAssign": {
+          "title": "Automatically assign texture and audio groups",
+          "markdownDescription": "Keep sprites and sounds in the texture and audio groups assigned to their folders by the project's `stitch.config.json`: when the project is loaded, and whenever sprites or sounds are added, moved, or changed. When disabled, only assets newly created by Stitch are put in their assigned groups, and all others are only updated when you use the \"Update Texture & Audio Group Assignments\" command (or the \"Apply Assignments\" buttons in the config file).",
+          "type": "boolean",
+          "default": true
+        },
         "stitch.sprites.editor.minInitialWidth": {
           "title": "Minimum initial sprite preview width",
           "description": "When opening a sprite in the Stitch editor, the image zoom will be set to ensure that the sprite is at least this many pixels wide.",

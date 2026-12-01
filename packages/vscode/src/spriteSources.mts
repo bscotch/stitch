@@ -11,6 +11,7 @@ import vscode from 'vscode';
 import { assertLoudly } from './assert.mjs';
 import { stitchConfig } from './config.mjs';
 import { stitchEvents } from './events.mjs';
+import { applyGroupAssignments } from './extension.groups.mjs';
 import type { StitchProject as GameMakerProject } from './extension.project.mjs';
 import type { StitchWorkspace } from './extension.workspace.mjs';
 import { ObjectSpriteItem } from './inspector.mjs';
@@ -104,12 +105,24 @@ export class SpriteSourcesTree implements vscode.TreeDataProvider<Item> {
         await project.reloadConfig();
         // The import rewrites the yyp, so it runs as a project transaction:
         // no other change to the project can happen in the middle of it.
+        const existing = new Set(
+          project.gm.listAssets('sprites').map((a) => a.name),
+        );
         const actions = await project.gm.transaction(() =>
           dest.import(undefined, progress, {
             allowedNamePatterns: project.config.newSpriteRules?.allowedNames,
           }),
         );
         await project.gm.reconcile([project.gm.yypPath]);
+        // New sprites go in their assigned texture groups
+        await applyGroupAssignments(project, {
+          assets: project.gm
+            .listAssets('sprites')
+            .filter((a) => !existing.has(a.name)),
+        }).catch((err) => {
+          logger.error(err);
+          void showErrorMessage(err as Error);
+        });
 
         // Summarize all isues into a single popup
         const totalIssues = dest.issues.length;

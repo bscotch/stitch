@@ -94,6 +94,12 @@ export class StitchWorkspace {
     } catch (err) {
       logger.warn('Could not sync included files', err);
     }
+    const regrouped = await project.groups.updateAll();
+    if (regrouped) {
+      void vscode.window.showInformationMessage(
+        `Updated the texture/audio groups of ${regrouped} asset(s) to match the Stitch config.`,
+      );
+    }
 
     const watchers = this.watchProjectFiles(project);
     this.ctx.subscriptions.push(...watchers);
@@ -230,6 +236,7 @@ export class StitchWorkspace {
           path.normalize(tab.input.uri.fsPath).startsWith(oldDir + path.sep),
       );
     const renamed = await project.gm.renameAsset(asset, newName);
+    project.groups.ignoreChanges(renamed); // (It's not actually new)
     for (const tab of openTabs) {
       const oldFile = (tab.input as vscode.TabInputText).uri.fsPath;
       const newFile = path.join(

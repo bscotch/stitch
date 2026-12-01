@@ -223,6 +223,30 @@ You can create new Rooms from the context menu of folder items. In the asset tre
 
 You can create new Shaders from the context menu of folder items. This will generate `vsh` and `fsh` files with the same default content that the GameMaker IDE provides.
 
+### 🗂️ Texture and audio groups
+
+Your project's `stitch.config.json` file can assign folders in the asset tree to texture groups (for sprites) and audio groups (for sounds). Assignments include subfolders, and the most specific one applies:
+
+```json
+{
+  "textureGroupAssignments": {
+    "Sprites/Interface": "Interface",
+    "Sprites/Interface/Icons": "Icons"
+  },
+  "audioGroupAssignments": {
+    "Sounds/Music": "Music"
+  }
+}
+```
+
+Stitch uses these assignments to keep your sprites and sounds in the right groups, creating any groups that don't exist yet:
+
+- Sprites and sounds created with Stitch are put in their assigned groups.
+- Others are updated when you open your project, and when they're added, moved, or changed (in Stitch, in GameMaker, by Git, etc). To prevent this, disable the `stitch.groups.autoAssign` setting.
+- Assets in folders without an assignment stay in whatever group they're in.
+- When you rename or move a folder in Stitch, its assignments follow it.
+- Editing the config doesn't move anything into different groups by itself.
+
 ### 📦 Import assets from other projects
 
 > ⚠️ This feature is experimental!

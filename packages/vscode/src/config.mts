@@ -216,6 +216,9 @@ class StitchConfig {
       analysisDelay: this.reprocessOnTypeDelay,
     };
   }
+  get autoAssignGroups(): boolean {
+    return this.config.get<boolean>('groups.autoAssign') ?? true;
+  }
   get openFoldersOnFilter() {
     return this.config.get<boolean>('assets.filters.openAllFolders') ?? false;
   }

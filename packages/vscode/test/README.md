@@ -14,7 +14,7 @@ This builds the extension and the tests, then runs them on a temporary copy of [
 
 ## Writing tests
 
-Tests are [mocha](https://mochajs.org/) tests (`describe`/`it`) in `e2e/*.test.mts`. They're bundled into `../out/test/` and run in file-name order, in a single VS Code window. Later files can rely on what earlier ones did, so tests that change the project go in the last file (`03-project.test.mts`).
+Tests are [mocha](https://mochajs.org/) tests (`describe`/`it`) in `e2e/*.test.mts`. They're bundled into `../out/test/` and run in file-name order, in a single VS Code window. Later files can rely on what earlier ones did, so tests that change the project go in the last files (`03-project.test.mts` and later).
 
 - Use VS Code's commands to exercise features as the editor would, e.g. `vscode.executeHoverProvider`, `vscode.executeDefinitionProvider` or `vscode.executeCompletionItemProvider`.
 - `e2e/lib.mts` has helpers:

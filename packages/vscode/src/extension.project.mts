@@ -19,6 +19,7 @@ import type { LanguageClient } from 'vscode-languageclient/node';
 import { loudlyLogThrownAsync } from './assert.mjs';
 import { stitchConfig } from './config.mjs';
 import { stitchEvents } from './events.mjs';
+import { GroupAutoAssigner } from './extension.groups.mjs';
 import {
   ensureSystemRequirements,
   showLauncherError,
@@ -64,7 +65,12 @@ export class StitchProject {
   public client?: LanguageClient;
   protected helpLinksFile?: Promise<Record<string, string>>;
 
-  constructor(readonly gm: GameMakerProject) {}
+  /** Keeps assets in their assigned texture and audio groups */
+  readonly groups: GroupAutoAssigner;
+
+  constructor(readonly gm: GameMakerProject) {
+    this.groups = new GroupAutoAssigner(this);
+  }
 
   static async open(yypPath: string): Promise<StitchProject> {
     return new StitchProject(await GameMakerProject.open(yypPath));
@@ -161,6 +167,7 @@ export class StitchProject {
   }
 
   async dispose() {
+    this.groups.dispose();
     await this.client?.stop().catch(() => undefined);
     this.client = undefined;
   }
