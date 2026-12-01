@@ -136,6 +136,36 @@ export function locateJsonProperties(text: string): JsonPropertyLocation[] {
 }
 
 /**
+ * Find a folder's group assignment in a config file's source text. Like
+ * {@link locateJsonProperties}, tolerates invalid JSON.
+ */
+export function locateGroupAssignment(
+  text: string,
+  kind: GroupKind,
+  folder: string,
+): JsonPropertyLocation | undefined {
+  // (If there are duplicates, the last is the one that counts)
+  const field = locateJsonProperties(text)
+    .filter((p) => p.name === groupAssignmentsField(kind))
+    .at(-1);
+  if (!field) return undefined;
+  const offset = field.valueStart;
+  const entries = locateJsonProperties(text.slice(offset, field.valueEnd));
+  const target = normalizeGroupFolder(folder);
+  const found =
+    entries.filter((p) => normalizeGroupFolder(p.name) === target).at(-1) ??
+    entries.find((p) => folderKey(p.name) === folderKey(target));
+  return (
+    found && {
+      name: found.name,
+      start: found.start + offset,
+      valueStart: found.valueStart + offset,
+      valueEnd: found.valueEnd + offset,
+    }
+  );
+}
+
+/**
  * Change one kind of group assignments in a config file's source text,
  * leaving everything else in the file (including its formatting) as it is.
  * If the text is empty, the source of a new config is returned.

@@ -28,6 +28,7 @@ The main entrypoint also has functions for working with texture and audio group 
 import {
   findGroupAssignment, // Find the assignment that applies to a folder
   listGroupAssignments,
+  locateGroupAssignment, // Find a folder's assignment in the text of a config file
   // Change the text of a config file, keeping the rest of it (and its formatting) as it is
   setGroupAssignmentInSource,
   renameGroupFolderInSource,

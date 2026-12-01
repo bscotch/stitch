@@ -8,6 +8,7 @@ import {
   findGroupAssignment,
   groupAssignmentsField,
   groupKinds,
+  locateGroupAssignment,
   locateJsonProperties,
   renameGroupFolderInSource,
   setGroupAssignmentInSource,
@@ -21,6 +22,25 @@ for (const kind of groupKinds) {
     stitchConfigSchema.parse({ [field]: assignments });
 
   describe(`Group assignments: ${kind}`, function () {
+    it('locates assignments in source', function () {
+      const text = `{
+        "other": { "A": "x" },
+        "${field}": { "A": "a", "\\\\A//b/": "b", "C": "1", "C": "2" }
+      }`;
+      const find = (folder: string, source = text) => {
+        const found = locateGroupAssignment(source, kind, folder);
+        return found && source.slice(found.start, found.valueEnd);
+      };
+      assert.equal(find('A'), '"A": "a"');
+      assert.equal(find('a/B'), '"\\\\A//b/": "b"');
+      assert.equal(find('C'), '"C": "2"');
+      assert.equal(find('D'), undefined);
+      assert.equal(find('A', '{}'), undefined);
+      assert.equal(find('A', ''), undefined);
+      assert.equal(find('A', `{"${field}": 3}`), undefined);
+      assert.equal(find('A', `{"${field}": {"A": "a", "B`), '"A": "a"');
+    });
+
     it('finds the most specific assignment', function () {
       const c = config({ A: 'a', 'A/B/C': 'c', 'A/B': 'b', AB: 'ab' });
       const find = (folder: string) =>
