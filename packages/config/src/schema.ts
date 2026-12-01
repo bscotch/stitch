@@ -36,7 +36,7 @@ export const gameConsoleLineStyleSchema = z.looseObject({
   pattern: z
     .string()
     .describe(
-      'A regex pattern to match against the line. Named capture groups can be referenced in styles. Special names `_GMFILE_` and `_GMLINE_` may be used to enable linking to that part of the project code.',
+      'A regex pattern to match against the line. Named capture groups can be referenced in styles.',
     ),
   caseSensitive: z
     .boolean()

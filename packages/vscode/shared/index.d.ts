@@ -47,11 +47,12 @@ export interface IgorWebviewExtensionPostLogs extends IgorLogRetention {
 export interface WebviewReadyMessage {
   kind: 'ready';
 }
-export interface WebviewOpenAssetMessage {
+/** Open whatever a log refers to */
+export interface WebviewOpenMessage {
   kind: 'open';
-  type: 'scripts' | 'objects';
-  asset: string;
-  event?: string;
+  /** The name of an asset or global symbol, or of compiled code (from a stack frame) */
+  name: string;
+  /** For stack frames */
   line?: number;
 }
 /** The view has shown a batch of logs, so it's ready for the next one */
@@ -80,6 +81,11 @@ export interface IgorLineWrapMessage {
   wrap: boolean;
 }
 
+/** The names of the project's assets and global symbols, which logs can link to */
+export interface IgorLinkNamesMessage {
+  kind: 'link-names';
+  names: string[];
+}
 export type IgorWebviewExtensionPosts =
   | IgorSnapshotMessage
   | IgorExitedMessage
@@ -87,9 +93,10 @@ export type IgorWebviewExtensionPosts =
   | IgorWebviewExtensionPostRun
   | IgorWebviewExtensionPostLogs
   | IgorLineWrapMessage
+  | IgorLinkNamesMessage
   | ToggleSearchMessage;
 export type IgorWebviewPosts =
-  WebviewReadyMessage | WebviewOpenAssetMessage | IgorLogsRenderedMessage;
+  WebviewReadyMessage | WebviewOpenMessage | IgorLogsRenderedMessage;
 
 export interface ReleaseInfo {
   version: string;

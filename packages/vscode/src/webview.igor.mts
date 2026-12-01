@@ -1,3 +1,5 @@
+import type { Asset } from '@bscotch/gamemaker-project';
+import { globalNamesRequest } from '@bscotch/gml-language-server/protocol';
 import type {
   IgorWebviewConfig,
   IgorWebviewExtensionPostRun,
@@ -6,11 +8,19 @@ import type {
 } from '@local-vscode/shared';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import vscode from 'vscode';
+import { SymbolKind, type SymbolInformation } from 'vscode-languageclient/node';
 import { assertLoudly } from './assert.mjs';
 import { stitchConfig } from './config.mjs';
 import { StitchEvents, stitchEvents } from './events.mjs';
+import type { StitchProject } from './extension.project.mjs';
 import type { StitchWorkspace } from './extension.workspace.mjs';
 import { registerCommand } from './lib.mjs';
+import { logger } from './log.mjs';
+import {
+  parseLogReference,
+  splitAssetName,
+  type LogReference,
+} from './runnerLinks.mjs';
 import { LineSplitter, LogBuffer } from './runnerLogs.mjs';
 import { assetMainFile } from './tree.items.mjs';
 import { WebviewHost } from './webviews.host.mjs';
@@ -40,6 +50,8 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
   /** The batch that the view has yet to show */
   protected pendingBatch?: number;
   protected flushTimeout?: NodeJS.Timeout;
+  /** The names that logs can link to */
+  protected linkNames: string[] = [];
 
   constructor(readonly workspace: StitchWorkspace) {}
 
@@ -65,7 +77,11 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
   protected async onMessage(message: IgorWebviewPosts) {
     if (message.kind === 'ready') {
       this.postLineWrap();
+      // (Before the logs, so that they only have to be rendered once)
+      this.post({ kind: 'link-names', names: this.linkNames });
       this.postSnapshot();
+      // The view can have logs from before the window was reloaded
+      if (!this.session) void this.updateLinkNames();
     } else if (message.kind === 'logs-rendered') {
       // (Could be about a batch from the prior run)
       if (message.batch !== this.pendingBatch) return;
@@ -73,26 +89,101 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
       // Catch up immediately (if there's more)
       if (!this.flushTimeout) this.flushLogs();
     } else if (message.kind === 'open') {
-      // Go to the asset in the editor
-      const asset = this.workspace
-        .getActiveProject()
-        ?.getAssetByName(message.asset);
-      assertLoudly(asset, `Asset not found: ${message.asset}`);
-      const file =
-        (asset.isKind('objects') && message.event
-          ? asset.getEventFile(message.event)
-          : undefined) ?? assetMainFile(asset);
-      const editor = await vscode.window.showTextDocument(
-        vscode.Uri.file(file),
-      );
-      // Go to the line
-      if (message.line) {
-        const line = message.line - 1;
-        const range = editor.document.lineAt(line).range;
-        editor.selection = new vscode.Selection(range.start, range.start);
-        editor.revealRange(range);
-      }
+      await this.open(message.name, message.line);
     }
+  }
+
+  /** The project the logs are from */
+  protected get project(): StitchProject | undefined {
+    return this.lastRequest?.project ?? this.workspace.getActiveProject();
+  }
+
+  /** Open whatever a log refers to */
+  protected async open(text: string, line?: number) {
+    const location = await this.findReference(parseLogReference(text));
+    assertLoudly(location, `Could not find "${text}" in the project`);
+    let { uri, range } = location;
+    if (!uri.fsPath.endsWith('.gml')) {
+      // (Not necessarily a text file, e.g. for sounds)
+      await vscode.commands.executeCommand('vscode.open', uri);
+      return;
+    }
+    const document = await vscode.workspace.openTextDocument(uri);
+    if (line) {
+      // (The code might have changed since it was compiled)
+      const lastLine = document.lineCount - 1;
+      const start = document.lineAt(Math.min(line - 1, lastLine)).range.start;
+      range = new vscode.Range(start, start);
+    }
+    await vscode.window.showTextDocument(document, { selection: range });
+  }
+
+  protected async findReference({
+    kind,
+    name,
+    isScriptAsset,
+  }: LogReference): Promise<vscode.Location | undefined> {
+    const at = (file: string) =>
+      new vscode.Location(vscode.Uri.file(file), new vscode.Position(0, 0));
+    if (kind && kind !== 'Script' && kind !== 'GlobalScript') {
+      // Then it starts with the asset's name, but there isn't
+      // anything that says where the name ends
+      let found: Asset | undefined;
+      for (const [assetName, rest] of splitAssetName(name)) {
+        const asset = this.project?.getAssetByName(assetName);
+        if (!asset || (kind === 'Object' && !asset.isKind('objects'))) continue;
+        const file = asset.isKind('objects') && asset.getEventFile(rest);
+        if (file) return at(file);
+        found ??= asset;
+      }
+      return found && at(assetMainFile(found));
+    }
+    const asset = this.project?.getAssetByName(name);
+    // Scripts tend to have functions with the same name, and only
+    // some stack frames say that they're about the script itself
+    const preferAsset = asset && (isScriptAsset || !asset.isKind('scripts'));
+    const symbol = preferAsset ? undefined : await this.findGlobal(name);
+    return symbol ?? (asset && at(assetMainFile(asset)));
+  }
+
+  protected async findGlobal(
+    name: string,
+  ): Promise<vscode.Location | undefined> {
+    const client = this.project?.client;
+    if (!client) return;
+    const found = await client
+      .sendRequest<SymbolInformation[]>('workspace/symbol', { query: name })
+      .catch((err) => {
+        logger.warn('Could not find symbol', name, err);
+        return [];
+      });
+    // The results are fuzzy, and can include variables with the same name
+    const matches = found.filter((s) => s.name === name);
+    const symbol =
+      matches.find((s) => s.kind === SymbolKind.Constructor) ??
+      matches.find((s) => s.kind === SymbolKind.Function) ??
+      matches[0];
+    return symbol && client.protocol2CodeConverter.asLocation(symbol.location);
+  }
+
+  /** Find out which names can be linked to, without making anything wait for it */
+  protected async updateLinkNames() {
+    const project = this.project;
+    if (!project) return;
+    const names = new Set([...project.gm.assets].map((a) => a.name));
+    try {
+      const globals =
+        await project.client?.sendRequest<string[]>(globalNamesRequest);
+      for (const name of globals ?? []) names.add(name);
+    } catch (err) {
+      logger.warn('Could not get the names of global symbols', err);
+    }
+    if (project !== this.project) return;
+    // Changes cause all of the logs to be rendered again
+    const old = new Set(this.linkNames);
+    if (old.size === names.size && [...names].every((n) => old.has(n))) return;
+    this.linkNames = [...names];
+    this.post({ kind: 'link-names', names: this.linkNames });
   }
 
   protected post(message: IgorWebviewExtensionPosts) {
@@ -218,6 +309,7 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
 
     // Tell the view we're about to run!
     this.post(runMessage);
+    void this.updateLinkNames();
 
     // No shell: the arguments are passed through exactly as built
     const runner = spawn(event.command.cmd, event.command.args, {

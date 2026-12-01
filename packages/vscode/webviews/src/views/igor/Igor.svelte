@@ -35,6 +35,8 @@
 	/** The number of older messages that we no longer have */
 	let discarded = $state(0);
 	let config = $state(undefined as IgorWebviewConfig | undefined);
+	/** What the logs can link to */
+	let linkNames: ReadonlySet<string> = new Set();
 	let wrapLines = $state(false);
 	let mainStyle = $derived.by(() => {
 		let style = '';
@@ -87,6 +89,9 @@
 		} else if (message.kind === 'config') {
 			config = message.config;
 			logs = logs.map(styleLog);
+		} else if (message.kind === 'link-names') {
+			linkNames = new Set(message.names);
+			logs = logs.map((log) => ({ ...log, asHtml: styleLog(log).asHtml }));
 		} else if (message.kind === 'log') {
 			try {
 				logs = applyBatch(logs, message.logs, message.firstId, styleLog);
@@ -143,7 +148,7 @@
 	}
 
 	function styleLog({ id, kind, message, count }: IgorWebviewLog): Log {
-		return { id, kind, message, count, asHtml: renderLog(message, config?.lines) };
+		return { id, kind, message, count, asHtml: renderLog(message, config?.lines, linkNames) };
 	}
 
 	async function loadSamples() {
@@ -291,15 +296,11 @@
 				class="logs reset"
 				class:wrap={wrapLines}
 				onclick={(e) => {
-					if (e.target instanceof HTMLElement && e.target.classList.contains('asset-link')) {
-						const { type, asset, event, line } = e.target.dataset as {
-							type: 'scripts' | 'objects';
-							asset: string;
-							event: string;
-							line: string;
-						};
-						vscode.postMessage({ kind: 'open', type, asset, event, line: parseInt(line) || 0 });
-					}
+					const link =
+						e.target instanceof Element ? e.target.closest<HTMLElement>('.asset-link') : null;
+					if (!link) return;
+					const { name, line } = link.dataset;
+					vscode.postMessage({ kind: 'open', name: name!, line: Number(line) || undefined });
 				}}
 			>
 				{#each logs as log (log.id)}

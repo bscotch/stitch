@@ -350,6 +350,8 @@ If you enable the Stitch Runner Panel (setting `stitch.run.inTerminal` to `false
 
 The main reasons _not_ to use the Stitch runner are: (1) it only keeps the most recent logs (10,000 by default, see the `stitch.runView.maxLogs` setting); (2) it applies styling to logs, so it might not show you the _exact_ contents of your logs.
 
+Anything in your logs with the same name as one of your assets or globals (functions, constructors, macros, etc.) links to its code, and so do the stack traces in error messages.
+
 If the same message is logged multiple times in a row, the Stitch Runner Panel shows it once along with the number of times it was logged.
 
 ![Sample of color-highlighted logs in the Stitch Runner.](https://raw.githubusercontent.com/bscotch/stitch/44cbc24acf6c7686611de7ef3619b00b71cba09b/packages/vscode/images/stitch-log-colors.jpg)
@@ -365,6 +367,8 @@ To add color-coding in the Stitch Runner Panel you'll be adding CSS styles and p
 
 - Optionally add a `"base"` style, which will serve as your base styling. For example, `"base": "color:#808080;font-weight:bold;"` would make all text bold and gray by default.
 - Optionally add a collection of line-matchers via the `"line"` field. Each log line will be tested against each of these patterns, and the first pattern to match will get used for styling.
+
+Named capture groups can each have their own style.
 
 <details>
 

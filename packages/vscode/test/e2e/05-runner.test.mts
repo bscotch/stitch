@@ -95,6 +95,53 @@ describe('runner view', () => {
     assert.equal(lastWrap(), initial);
   });
 
+  it('opens whatever logs refer to', async () => {
+    const names: string[] = (view as any).linkNames;
+    assert.ok(names.includes('o_child2'));
+    assert.ok(names.includes('GlobalConstructor'));
+
+    const open = async (name: string, line?: number) => {
+      await (view as any).onMessage({ kind: 'open', name, line });
+      const { document, selection } = vscode.window.activeTextEditor!;
+      const { line: at } = selection.active;
+      return {
+        path: document.uri.path.split('/').slice(-2).join('/'),
+        line: at + 1,
+        text: document.lineAt(at).text,
+        lineCount: document.lineCount,
+      };
+    };
+    assert.equal((await open('o_child2')).path, 'o_child2/Create_0.gml');
+
+    // Constructors and functions, which can have names that scripts don't
+    for (const name of ['GlobalConstructor', 'gml_Script_GlobalConstructor']) {
+      const { path, text } = await open(name);
+      assert.equal(path, 'Script1/Script1.gml');
+      assert.match(text, /function GlobalConstructor/);
+    }
+    const inFunction = await open('gml_Script_GlobalConstructor', 20);
+    assert.equal(inFunction.path, 'Script1/Script1.gml');
+    assert.equal(inFunction.line, 20);
+
+    const nested = await open('gml_Script_anon@9@GlobalConstructor@Script1', 5);
+    assert.equal(nested.path, 'Script1/Script1.gml');
+    assert.equal(nested.line, 5);
+
+    // Objects whose names start with the names of others, and lines that don't exist
+    for (const name of [
+      'gml_Object_o_child1_child_Create_0',
+      'gml_Script_anon@9@gml_Object_o_child1_child_Create_0',
+    ]) {
+      const { path, line, lineCount } = await open(name, 9999);
+      assert.equal(path, 'o_child1_child/Create_0.gml');
+      assert.equal(line, lineCount);
+    }
+    assert.equal(
+      (await open('gml_Object_o_child1_Create_0', 1)).path,
+      'o_child1/Create_0.gml',
+    );
+  });
+
   it('ignores the rest of a replaced run', async () => {
     await run(`setInterval(() => console.log('old'), 10)`);
     await waitFor(() => view.session!.logs.logs.length, { label: 'logs' });

@@ -33,17 +33,53 @@ describe('renderLog', () => {
 		assert.equal(renderLog('a', [{ pattern: 'A', base: 'x', caseSensitive: true }]), 'a');
 	});
 
-	it('links code locations, in place', () => {
+	it('links known names, in place', () => {
+		const names = new Set(['o_a', 'Foo']);
+		const html = renderLog('o_a|1| <new Foo> for o_a_b, "Foo.x" Struct.Foo xFoo', [], names);
+		assert.equal(
+			html.replace(link('o_a'), 'A').replace(link('Foo'), 'F'),
+			'A|1| &lt;new F&gt; for o_a_b, &quot;F.x&quot; Struct.F xFoo'
+		);
+		assert.match(html, /data-name="o_a" data-line=""/);
+		assert.equal(renderLog('o_a'), 'o_a');
+	});
+
+	it('links stack frames, in place', () => {
 		const html = renderLog(`<1> ${trace(1)} then ${trace(22)} end`);
-		assert.match(html, /data-type="scripts" data-asset="scr_1" data-event="" data-line="1"/);
+		assert.match(html, /data-name="gml_Script_scr_1" data-line="1"/);
 		assert.equal(
 			html.replace(link(trace(1)), 'ONE').replace(link(trace(22)), 'TWO'),
 			'&lt;1&gt; ONE then TWO end'
 		);
-		assert.match(
-			renderLog('gml_Object_ob_a_Create_0 (line 3)'),
-			/data-type="objects" data-asset="ob_a" data-event="Create_0" data-line="3"/
-		);
+		const frames: [text: string, name: string, line: string][] = [
+			['gml_Object_ob_a_Create_0 (line 3)', 'gml_Object_ob_a_Create_0', '3'],
+			['gml_Object_ob_a_Create_0:3', 'gml_Object_ob_a_Create_0', '3'],
+			['gml_Script_anon@1@Foo@scr:26', 'gml_Script_anon@1@Foo@scr', '26'],
+			['gml_Room_rm_a_Create', 'gml_Room_rm_a_Create', '']
+		];
+		for (const [text, name, line] of frames) {
+			const html = renderLog(`${text}|o_a`);
+			assert.ok(html.includes(`data-name="${name}" data-line="${line}"`), html);
+			assert.equal(html.replace(link(text), 'X'), 'X|o_a');
+		}
+	});
+
+	it('links inside of, across, and around styles', () => {
+		const names = new Set(['o_abc']);
+		const render = (text: string, pattern: string) =>
+			renderLog(text, [{ pattern, styles: { x: 'X', y: 'Y' } }], names)
+				.replace(/<span role[^>]*>/g, '[')
+				.replace(/<span style="(.)">/g, '<$1>')
+				.replaceAll('</span>', '/');
+		assert.equal(render('o_abc!', '(?<x>(?<y>o_abc)!)'), '<X><Y>[o_abc//!/');
+		assert.equal(render('o_abc!', '(?<x>o_)'), '<X>[o_//[abc/!');
+		assert.equal(render('- o_abc!', '(?<x>- o_)'), '<X>- [o_//[abc/!');
+		assert.equal(render('o_abc!', '_(?<x>b?a?)(?<y>b)'), '[o_/<X>[a//<Y>[b//[c/!');
+	});
+
+	it('limits the number of links', () => {
+		const html = renderLog('o_a '.repeat(1000), [], new Set(['o_a']));
+		assert.equal(html.match(link('o_a'))?.length, 200);
 	});
 });
 
