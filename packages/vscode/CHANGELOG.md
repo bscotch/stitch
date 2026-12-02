@@ -1,5 +1,11 @@
 # Stitch Changelog
 
+## 2.5.0 (2026-12-02)
+
+### Features
+
+- Audio Assets are now displayed in a simple editor, rather than just in VSCode's audio preview, so that they can be configured without having to open the GameMaker IDE.
+
 ## 2.4.0 (2026-12-01)
 
 ### Features
