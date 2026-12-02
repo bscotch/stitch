@@ -219,6 +219,7 @@ Tested with runtime 1133, using `--project --user --runtimePath --runtime=VM --c
 - **`--of` needs a file name**, but only its dir is used.
 - **Igor won't load a project saved in an older format.** It fails with `A type tag field is required…` for a 2022.600 project. Only the IDE upgrades projects, so a project must be opened and saved in an IDE compatible with the runtime before Igor can build it.
 - **Node's `PATH` breaks MSBuild** when passed through to Igor on Windows ([dotnet/msbuild#5726](https://github.com/dotnet/msbuild/issues/5726)), so it's dropped from Igor's environment.
+- **On macOS, Igor builds need `COMPlus_ZapDisable=1`.** Without it, the asset compiler that Igor starts intermittently crashes with an `AccessViolationException`, which shows up as Igor dying from `SIGABRT` ([YoYoGames/GameMaker-Bugs#15357](https://github.com/YoYoGames/GameMaker-Bugs/issues/15357)). The IDE sets it for its own builds, so the launcher sets it for every Igor command on macOS, unless it's already set. With runtime 1133 on an arm64 Mac, 3 of 15 builds crashed without it and none of 15 with it. **[experiment, 2026-12-02]**
 
 ### How the IDE invokes Igor
 

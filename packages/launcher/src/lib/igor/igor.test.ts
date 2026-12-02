@@ -163,6 +163,52 @@ describe('Igor commands', function () {
     assert.deepEqual(posix.env, { PATH: '/bin' });
   });
 
+  it('sets COMPlus_ZapDisable on macOS only (GameMaker-Bugs#15357)', function () {
+    const mac = buildIgorCommand({
+      ...base,
+      os: 'mac',
+      path: path.posix,
+      igorPath: '/fake-root/runtime/bin/igor/osx/arm64/Igor',
+      env: { PATH: '/bin' },
+    });
+    assert.deepEqual(mac.env, { PATH: '/bin', COMPlus_ZapDisable: '1' });
+    assert.match(
+      mac.toShellString('posix'),
+      /^COMPlus_ZapDisable=1 \/fake-root\/runtime\/bin\/igor\/osx\/arm64\/Igor /,
+    );
+    // A value the user set wins, and isn't repeated in the shell command
+    const custom = buildIgorCommand({
+      ...base,
+      os: 'mac',
+      path: path.posix,
+      env: { COMPlus_ZapDisable: '0' },
+    });
+    assert.equal(custom.env.COMPlus_ZapDisable, '0');
+    assert.doesNotMatch(custom.toShellString('posix'), /COMPlus_ZapDisable/);
+    // Not on other OSes
+    assert.equal(buildIgorCommand(base).env.COMPlus_ZapDisable, undefined);
+    assert.doesNotMatch(
+      buildIgorCommand(base).toShellString('powershell'),
+      /COMPlus_ZapDisable/,
+    );
+  });
+
+  it('sets env vars in shell commands', function () {
+    const env = { FAKE_VAR: '1' };
+    assert.equal(
+      formatShellCommand('/opt/Igor', ['Run'], 'posix', env),
+      'FAKE_VAR=1 /opt/Igor Run',
+    );
+    assert.equal(
+      formatShellCommand('C:\\Igor.exe', ['Run'], 'powershell', env),
+      `$env:FAKE_VAR='1'; & 'C:\\Igor.exe' 'Run'`,
+    );
+    assert.equal(
+      formatShellCommand('C:\\Igor.exe', ['Run'], 'cmd', env),
+      'set "FAKE_VAR=1" && C:\\Igor.exe Run',
+    );
+  });
+
   it('picks artifact extensions', function () {
     assert.equal(igorArtifactExtension('windows', 'PackageZip'), 'zip');
     assert.equal(igorArtifactExtension('windows', 'PackageNsis'), 'exe');
