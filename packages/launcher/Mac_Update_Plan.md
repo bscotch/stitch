@@ -69,7 +69,7 @@ Unit tests only simulate layouts with fake dirs, so passing them says little abo
 
 **After the fixes:** 71 tests, 69 passed, 0 failed, 2 skipped (the Windows-only tests above). `tsc --noEmit` is clean. Running the suite again changed nothing under `/Users/Shared/GameMakerStudio2*` or `~/Library/Application Support/GameMakerStudio2*`.
 
-**Leftovers:** 22 stray backslash-named dirs (26 empty fixture files) from the earlier runs are still in the package dir and can be deleted. The new runs created none.
+**Leftovers:** the 22 stray backslash-named dirs (26 empty fixture files) from the earlier runs have been deleted. The fixed tests no longer create them.
 
 ### ⚠️ Incident: tests wrote into real GameMaker dirs (2026-11-24)
 
