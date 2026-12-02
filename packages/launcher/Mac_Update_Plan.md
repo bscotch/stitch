@@ -196,6 +196,28 @@ Ran `STITCH_LAUNCHER_INTEGRATION_IDE=1 STITCH_LAUNCHER_IDE_VERSION=2026.100.0.11
 - The extension never calls `checkPrerequisites()`, so a missing 7-Zip is only reported when an install is attempted, not up front.
 - Projects whose IDE version is already cached work without 7-Zip, which is expected.
 
+### Scenario 3 finding: Stop Runner doesn't stop the game (2026-12-02)
+
+**Problem:** on macOS, **Stitch: Stop Runner** left the game running.
+
+- **What it did:**
+  1. `taskkill` by window title, which is Windows-only and a no-op elsewhere.
+  2. Ctrl-C to the runner terminal.
+  3. SIGTERM to the Igor process.
+- **Why the game survives:** Igor starts the game with `open -n -a "<runtime>/mac/YoYo Runner.app" --args -game "<igor cache entry>/out/game.ios" …`. The game process, `<runtime>/mac/YoYo Runner.app/Contents/MacOS/Mac_Runner`, is therefore a child of launchd, not Igor, and none of those steps reach it. **[observed]**, runtimes 1133 and 1145.
+
+**Fix:**
+
+- **`mac.ts`:**
+  - `listRunnerProcesses()` finds `…/mac/YoYo Runner.app/Contents/MacOS/*` processes with `ps -axo pid=,comm=`, then reads each one's full command line with `ps -ww -o command= -p <pid>`.
+  - `isMacRunnerExecutable()` is the path matcher.
+- **`igor/run.ts`:** new `stopIgorRunner(projectPath, options)` SIGTERMs only the Runners whose command line points into that project's Igor `out` dir, so other projects' games keep running. It does nothing on an OS without `listRunnerProcesses`.
+- **VS Code** (`extension.project.mts` `kill()`): Windows keeps the `taskkill`-by-title step. Other OSes call `stopIgorRunner`. Then, as before, it interrupts the terminal and kills Igor. The same path runs before a new run when `stitch.run.killOthers` is on.
+- **Tests** (`mac.test.ts`):
+  - the matcher
+  - a macOS-only test with two stand-in Runners (Node symlinked at a `YoYo Runner.app` path) for two projects, which checks that only the first project's Runner is stopped
+- ✅ **Verified 2026-12-02** with a real game from the rebuilt extension: **Stop Runner** closes the game.
+
 ## Checklist
 
 For each item, mark one of: ✅ confirmed (remove the `TODO(verify)` marker and tag the fact in NOTES.md), ✏️ corrected (fix the code and NOTES.md), or ⏸ still open.

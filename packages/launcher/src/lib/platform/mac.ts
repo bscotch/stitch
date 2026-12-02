@@ -12,7 +12,12 @@ import { LauncherError } from '../errors.ts';
 import { execFile } from '../exec.ts';
 import { exists } from '../fsUtil.ts';
 import { findEntries, killPosixProcess, parsePsOutput } from './posix.ts';
-import type { IdeLayout, PlatformLayer, RunningProcess } from './types.ts';
+import type {
+  IdeLayout,
+  PlatformLayer,
+  RunnerProcess,
+  RunningProcess,
+} from './types.ts';
 
 const p = path.posix;
 
@@ -62,6 +67,15 @@ export function parseLsofExecutable(output: string): string | undefined {
     .split('\n')
     .find((line) => line.startsWith('n'))
     ?.slice(1);
+}
+
+/**
+ * Whether an executable is a runtime's game Runner, which Igor `Run`
+ * launches with `open -n -a "<runtime>/mac/YoYo Runner.app" --args -game …`:
+ * `<runtime>/mac/YoYo Runner.app/Contents/MacOS/Mac_Runner`. [observed]
+ */
+export function isMacRunnerExecutable(executable: string): boolean {
+  return /\/mac\/YoYo Runner\.app\/Contents\/MacOS\/[^/]+$/.test(executable);
 }
 
 function macArchDir(arch: string) {
@@ -212,6 +226,28 @@ export const mac: PlatformLayer = {
       }
     }
     return found;
+  },
+
+  async listRunnerProcesses() {
+    // Launched via `open`, so the Runner is a child of launchd rather than
+    // Igor, and killing Igor leaves the game running. `comm` holds the full
+    // executable path (which contains spaces), so read it first, then each
+    // match's full command line.
+    const result = await execFile('ps', ['-axo', 'pid=,comm=']);
+    const runners: RunnerProcess[] = [];
+    for (const proc of parsePsOutput(result.stdout)) {
+      if (!isMacRunnerExecutable(proc.executable)) continue;
+      const cmd = await execFile('ps', [
+        '-ww',
+        '-o',
+        'command=',
+        '-p',
+        String(proc.pid),
+      ]).catch(() => undefined);
+      const command = cmd?.stdout.trim();
+      if (command) runners.push({ ...proc, command });
+    }
+    return runners;
   },
 
   killProcess: killPosixProcess,

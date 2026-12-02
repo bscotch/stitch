@@ -15,7 +15,11 @@ import {
   type InstalledRuntime,
 } from '../runtimes.ts';
 import { findActiveUserDir } from '../user.ts';
-import { useIgorCacheEntry, type IgorCacheEntry } from './cache.ts';
+import {
+  igorCacheKey,
+  useIgorCacheEntry,
+  type IgorCacheEntry,
+} from './cache.ts';
 import type {
   IgorCliOptions,
   IgorCommandName,
@@ -232,4 +236,34 @@ export async function runIgor(
       );
     });
   });
+}
+
+/**
+ * Stop the game Runner that Igor `Run` started for a project, where Igor
+ * doesn't own that process. On macOS, Igor launches the Runner via `open`,
+ * so stopping Igor leaves the game running. Only Runners whose command line
+ * points into this project's Igor output dir are stopped, so other
+ * projects' games keep running.
+ *
+ * Returns the PIDs that were signalled. Does nothing (and returns `[]`) on
+ * an OS where stopping Igor also stops its Runner.
+ */
+export async function stopIgorRunner(
+  projectPath: string,
+  options?: AnyLauncherOptions,
+): Promise<number[]> {
+  const opts = resolveOptions(options);
+  const { platform } = opts;
+  if (!platform.listRunnerProcesses) return [];
+  const p = platform.path;
+  const outDir = p.join(
+    opts.igorCacheDir,
+    igorCacheKey(projectPath, opts),
+    'out',
+  );
+  const pids = (await platform.listRunnerProcesses())
+    .filter((proc) => proc.command.includes(`${outDir}${p.sep}`))
+    .map((proc) => proc.pid);
+  for (const pid of pids) await platform.killProcess(pid);
+  return pids;
 }

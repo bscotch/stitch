@@ -41,6 +41,12 @@ export interface RunningProcess {
   executable: string;
 }
 
+/** A game Runner process, with its full command line */
+export interface RunnerProcess extends RunningProcess {
+  /** The executable and its arguments, as `ps` shows them */
+  command: string;
+}
+
 /** Output of a child process */
 export interface ExecResult {
   code: number | null;
@@ -112,5 +118,11 @@ export interface PlatformLayer {
   ensureSystemDir(dir: string): Promise<{ created: boolean; hint?: string }>;
   /** Processes currently running the given executable */
   listProcesses(executable: string): Promise<RunningProcess[]>;
+  /**
+   * Running game Runner processes started by Igor `Run`, from any
+   * runtime. Only implemented where Igor doesn't own the Runner process
+   * (macOS, where it's launched via `open`).
+   */
+  listRunnerProcesses?(): Promise<RunnerProcess[]>;
   killProcess(pid: number): Promise<void>;
 }
