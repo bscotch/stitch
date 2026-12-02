@@ -1,7 +1,7 @@
 /**
  * @file Installing an IDE version into Stitch's cache: download the official
- * installer to the Downloads dir, then unpack it (with 7-Zip on Windows and
- * macOS, natively on Linux). Stitch never runs installers.
+ * installer to the Downloads dir, then unpack it (with 7-Zip on Windows,
+ * `pkgutil` on macOS, and natively on Linux). Stitch never runs installers.
  */
 import { GameMakerVersionString } from '@bscotch/yy/version';
 import { createWriteStream } from 'node:fs';

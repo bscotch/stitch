@@ -8,6 +8,7 @@ import {
   listAvailableIdes,
   openProject,
   prepareIgorCommand,
+  stopIgorRunner,
   type IgorShell,
   type InstallProgress,
   type RunningIde,
@@ -227,11 +228,25 @@ export class StitchProject {
   }
 
   async kill() {
-    const windowTitle = await this.getWindowsName();
-    if (windowTitle) {
-      logger.info(`Attempting to kill running "${windowTitle} instances...`);
-      await killProjectRunner(windowTitle);
-      logger.info('Finished killing running instances!');
+    if (process.platform === 'win32') {
+      const windowTitle = await this.getWindowsName();
+      if (windowTitle) {
+        logger.info(`Attempting to kill running "${windowTitle} instances...`);
+        await killProjectRunner(windowTitle);
+        logger.info('Finished killing running instances!');
+      }
+    } else {
+      // On macOS, Igor starts the game Runner via `open`, so stopping Igor
+      // (below) doesn't stop the game.
+      try {
+        const pids = await stopIgorRunner(
+          this.yypPath.absolute,
+          stitchConfig.launcherOptions,
+        );
+        if (pids.length) logger.info(`Stopped game Runner(s): ${pids}`);
+      } catch (err) {
+        logger.error('Could not stop the game Runner', err);
+      }
     }
     // Send a signal to the terminal to abort the current command
     this.runnerTerminal?.sendText('\x03');

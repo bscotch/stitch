@@ -1,61 +1,11 @@
 /**
  * @file Helpers shared by the macOS and Linux platform layers.
  */
-import { readdir, stat } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { execFile } from '../exec.ts';
 import type { RunningProcess } from './types.ts';
 
 const p = path.posix;
-
-/** Run `7zz x` on an archive into `outDir` */
-export async function sevenZipExtract(
-  sevenZip: string,
-  archive: string,
-  outDir: string,
-  type?: string,
-) {
-  const args = ['x', '-y', '-bd', `-o${outDir}`];
-  if (type) args.push(`-t${type}`);
-  // Keep symlinks as symlinks (macOS frameworks and Linux libs use them)
-  // TODO(verify): `-snl` behavior when extracting cpio and tar payloads.
-  args.push('-snl', archive);
-  const result = await execFile(sevenZip, args, { timeoutMs: 15 * 60_000 });
-  if (result.code !== 0) {
-    throw new Error(
-      `7-Zip exited with code ${result.code} extracting "${archive}": ${result.stderr || result.stdout}`,
-    );
-  }
-}
-
-/**
- * Some archives contain a single compressed archive (e.g. `data.tar.xz`
- * contains `data.tar`, and a pkg `Payload` contains a cpio stream). Keep
- * extracting while the result is a single file, up to `maxDepth` times.
- * Returns the final dir.
- */
-export async function extractNested(
-  sevenZip: string,
-  archive: string,
-  workDir: string,
-  maxDepth = 3,
-): Promise<string> {
-  let current = archive;
-  for (let depth = 0; depth < maxDepth; depth++) {
-    const outDir = p.join(workDir, `level-${depth}`);
-    await sevenZipExtract(sevenZip, current, outDir);
-    const entries = await readdir(outDir);
-    if (entries.length === 1) {
-      const only = p.join(outDir, entries[0]);
-      if ((await stat(only)).isFile()) {
-        current = only;
-        continue;
-      }
-    }
-    return outDir;
-  }
-  throw new Error(`"${archive}" is nested more than ${maxDepth} levels deep`);
-}
 
 /** Recursively find entries matching a predicate, up to a depth */
 export async function findEntries(

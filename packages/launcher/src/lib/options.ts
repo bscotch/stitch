@@ -32,10 +32,9 @@ export interface LauncherOptions {
    */
   downloadsDir?: string;
   /**
-   * Path to a *full* 7-Zip build (`7z.exe` with its `7z.dll` on Windows,
-   * `7zz` on macOS), which unpacks installers on those OSes. The standalone
-   * `7za` build can't unpack them. Unused on Linux, where installers are
-   * unpacked without external tools.
+   * Path to a *full* 7-Zip build (`7z.exe` with its `7z.dll`), which
+   * unpacks installers on Windows. The standalone `7za` build can't unpack
+   * them. Unused on macOS (`pkgutil`) and Linux (built-in deb unpacker).
    * @default Found on the PATH or in its usual install location
    */
   sevenZipPath?: string;

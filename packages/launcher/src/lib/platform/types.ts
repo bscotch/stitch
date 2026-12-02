@@ -41,6 +41,20 @@ export interface RunningProcess {
   executable: string;
 }
 
+/** A game process, with its full command line */
+export interface RunnerProcess extends RunningProcess {
+  /** The executable and its arguments, as `ps` shows them */
+  command: string;
+}
+
+/** What identifies the game processes that Igor `Run` starts for a project */
+export interface ProjectRunnerInfo {
+  /** The project's name (its `.yyp` file name without the extension) */
+  name: string;
+  /** The project's Igor output dir (`--of`'s dir), where VM builds go */
+  igorOutDir: string;
+}
+
 /** Output of a child process */
 export interface ExecResult {
   code: number | null;
@@ -49,12 +63,13 @@ export interface ExecResult {
 }
 
 /**
- * For OSes whose installers are unpacked with a user-installed 7-Zip:
+ * For OSes whose installers are unpacked with a user-installed 7-Zip
+ * (Windows):
  * how to find a suitable one.
  */
 export interface SevenZipSupport {
   /** The 7-Zip format needed to unpack this OS's installers */
-  readonly format: 'Nsis' | 'Xar';
+  readonly format: 'Nsis';
   /** The OS-specific command to install a full 7-Zip build */
   readonly installCommand: string;
   /** Executable names to look for on the PATH */
@@ -115,5 +130,11 @@ export interface PlatformLayer {
   ensureSystemDir(dir: string): Promise<{ created: boolean; hint?: string }>;
   /** Processes currently running the given executable */
   listProcesses(executable: string): Promise<RunningProcess[]>;
+  /**
+   * Running game processes that Igor `Run` started for a project (VM or
+   * YYC). Only implemented where Igor doesn't own the game process
+   * (macOS, where it's launched via `open`).
+   */
+  listProjectRunners?(project: ProjectRunnerInfo): Promise<RunnerProcess[]>;
   killProcess(pid: number): Promise<void>;
 }

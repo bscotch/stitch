@@ -1,6 +1,6 @@
 /**
  * About the external tool some OSes need to unpack GameMaker installers
- * (7-Zip, on Windows and macOS), when it's missing or unsuitable.
+ * (7-Zip, on Windows), when it's missing or unsuitable.
  */
 export interface UnpackerErrorData {
   /** The tool's name, e.g. "7-Zip" */

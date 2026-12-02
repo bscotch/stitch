@@ -159,7 +159,7 @@ export async function showLauncherError(err: unknown): Promise<void> {
     isLauncherError(err, 'UNPACKER_MISSING') ||
     isLauncherError(err, 'UNPACKER_INCAPABLE')
   ) {
-    // Only Windows and macOS need an external unpacker (7-Zip)
+    // Only Windows needs an external unpacker (7-Zip)
     const open = `Open ${err.data.tool} download page`;
     const copy = 'Copy install command';
     const settings = `Set ${err.data.tool} path`;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { nativeOs, put, testOptions, tmpDir } from '../test/helpers.ts';
+import { put, sandboxedOs, testOptions, tmpDir } from '../test/helpers.ts';
 import { resolveOptions } from './options.ts';
 import { getPlatformLayer } from './platform/index.ts';
 import { computeGameMakerDirs } from './paths.ts';
@@ -33,7 +33,8 @@ const receipt = {
 
 // Runtime dirs are made with the host OS's layout, since the tests use the
 // real filesystem.
-const os = nativeOs();
+// Not nativeOs(): see sandboxedOs
+const os = sandboxedOs();
 
 async function fakeRuntime(
   runtimesDir: string,

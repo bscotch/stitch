@@ -12,6 +12,7 @@ import {
   parseSevenZipVersion,
   type SevenZipProbe,
 } from './sevenZip.ts';
+import { findUnpacker } from './unpacker.ts';
 
 const full = () =>
   readFile(path.join(samplesDir, 'seven-zip', '7z-i.windows.txt'), 'utf8');
@@ -108,22 +109,23 @@ describe('7-Zip', function () {
     );
   });
 
-  it('requires the OS-specific format', async function () {
-    const mac = resolveOptions({
-      os: 'mac',
-      platformEnv: {
-        homedir: '/Users/me',
-        env: { PATH: '/opt/homebrew/bin' },
-        arch: 'arm64',
-      },
-    });
-    const found = await findSevenZip(
-      mac,
-      fakeProbe({ '/opt/homebrew/bin/7zz': await full() }),
-    );
-    assert.equal(found.path, '/opt/homebrew/bin/7zz');
-    await assert.rejects(findSevenZip(mac, fakeProbe({})), (err) =>
-      isLauncherError(err, 'UNPACKER_MISSING'),
-    );
+  it("isn't used on macOS or Linux, which unpack installers natively", async function () {
+    for (const os of ['mac', 'linux'] as const) {
+      const opts = resolveOptions({
+        os,
+        platformEnv: {
+          homedir: '/fake-home',
+          env: { PATH: '/opt/homebrew/bin' },
+          arch: 'arm64',
+        },
+        sevenZipPath: '/opt/homebrew/bin/7zz',
+      });
+      await assert.rejects(
+        findSevenZip(opts, fakeProbe({ '/opt/homebrew/bin/7zz': await full() })),
+      );
+      const unpacker = await findUnpacker(opts);
+      assert.equal(unpacker.tool, 'built-in');
+      assert.equal(unpacker.path, undefined);
+    }
   });
 });

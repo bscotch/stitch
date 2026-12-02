@@ -121,6 +121,17 @@ export function buildIgorCommand(options: ResolvedIgorOptions): IgorCommand {
       if (key.toLowerCase() === 'path') delete env[key];
     }
   }
+  /** Variables set here, which a shell command must set itself */
+  const addedEnv: Record<string, string> = {};
+  if (options.os === 'mac' && env.COMPlus_ZapDisable === undefined) {
+    // Workaround for Igor builds on macOS intermittently failing with an
+    // AccessViolationException (or a SIGABRT) in the asset compiler that
+    // Igor starts. The IDE sets this for its own builds; command-line
+    // builds need it too. Applies to every Igor command, not just `Run`.
+    // See https://github.com/YoYoGames/GameMaker-Bugs/issues/15357
+    addedEnv.COMPlus_ZapDisable = '1';
+  }
+  Object.assign(env, addedEnv);
 
   const cmd = options.igorPath;
   return {
@@ -128,32 +139,47 @@ export function buildIgorCommand(options: ResolvedIgorOptions): IgorCommand {
     args,
     env,
     cwd: p.dirname(options.project),
-    toShellString: (shell) => formatShellCommand(cmd, args, shell),
+    toShellString: (shell) => formatShellCommand(cmd, args, shell, addedEnv),
   };
 }
 
-/** Quote a command and its arguments for a shell */
+/**
+ * Quote a command and its arguments for a shell, setting `env` (variable
+ * names must be plain identifiers) for the command.
+ */
 export function formatShellCommand(
   cmd: string,
   args: string[],
   shell: IgorShell,
+  env: Record<string, string> = {},
 ) {
+  const vars = Object.entries(env);
   switch (shell) {
     case 'posix': {
       const q = (s: string) =>
         /^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
-      return [cmd, ...args].map(q).join(' ');
+      // `NAME=value cmd …` sets it for that command only
+      return [
+        ...vars.map(([k, v]) => `${k}=${q(v)}`),
+        ...[cmd, ...args].map(q),
+      ].join(' ');
     }
     case 'powershell': {
       // Quote everything (including `--`, which PowerShell may otherwise
       // treat specially), and use the call operator so a quoted command runs.
       const q = (s: string) => `'${s.replace(/'/g, "''")}'`;
-      return ['&', q(cmd), ...args.map(q)].join(' ');
+      return [
+        ...vars.map(([k, v]) => `$env:${k}=${q(v)};`),
+        ['&', q(cmd), ...args.map(q)].join(' '),
+      ].join(' ');
     }
     case 'cmd': {
       const q = (s: string) =>
         /^[\w@+=:,./\\-]+$/.test(s) ? s : `"${s.replace(/"/g, '""')}"`;
-      return [cmd, ...args].map(q).join(' ');
+      return [
+        ...vars.map(([k, v]) => `set "${k}=${v}" &&`),
+        [cmd, ...args].map(q).join(' '),
+      ].join(' ');
     }
   }
 }

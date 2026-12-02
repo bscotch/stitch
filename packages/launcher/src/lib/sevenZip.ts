@@ -1,8 +1,8 @@
 /**
  * @file Find a user-installed *full* 7-Zip build, which Stitch uses to
- * unpack the official GameMaker installers on Windows and macOS. The standalone `7za` build
- * (including the one in the `7zip-bin` npm package) supports none of the
- * needed formats (NSIS, Xar, Ar).
+ * unpack the official GameMaker installers on Windows. The standalone `7za`
+ * build (including the one in the `7zip-bin` npm package) doesn't support
+ * NSIS.
  */
 import { execFile } from './exec.ts';
 import { LauncherError } from './errors.ts';

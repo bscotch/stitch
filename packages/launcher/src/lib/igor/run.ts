@@ -15,7 +15,11 @@ import {
   type InstalledRuntime,
 } from '../runtimes.ts';
 import { findActiveUserDir } from '../user.ts';
-import { useIgorCacheEntry, type IgorCacheEntry } from './cache.ts';
+import {
+  igorCacheKey,
+  useIgorCacheEntry,
+  type IgorCacheEntry,
+} from './cache.ts';
 import type {
   IgorCliOptions,
   IgorCommandName,
@@ -151,7 +155,13 @@ export async function prepareIgorCommand(
 }
 
 export interface IgorResult {
+  /** `null` if Igor was killed by a signal (see `signal`) */
   exitCode: number | null;
+  /**
+   * The signal that killed Igor (e.g. `SIGABRT` when it crashes), or
+   * `null` if it exited on its own.
+   */
+  signal: NodeJS.Signals | null;
   /** Based on the exit code (for `Run`, it follows the game's exit code) */
   success: boolean;
   stdout: string;
@@ -210,17 +220,49 @@ export async function runIgor(
       log.end();
       reject(err);
     });
-    child.once('close', (exitCode) => {
-      log.end(() =>
-        resolve({
-          exitCode,
-          success: exitCode === 0,
-          stdout,
-          stderr,
-          logFile,
-          command,
-        }),
+    child.once('close', (exitCode, signal) => {
+      log.end(
+        `\n${signal ? `Igor was killed by ${signal}` : `Igor exited with code ${exitCode}`}\n`,
+        () =>
+          resolve({
+            exitCode,
+            signal,
+            success: exitCode === 0,
+            stdout,
+            stderr,
+            logFile,
+            command,
+          }),
       );
     });
   });
+}
+
+/**
+ * Stop the game that Igor `Run` started for a project, where Igor doesn't
+ * own that process. On macOS, Igor launches the game via `open` (the
+ * runtime's `YoYo Runner.app` for VM builds, the built `.app` for YYC), so
+ * stopping Igor leaves the game running. Only this project's games are
+ * stopped, so other projects' games keep running.
+ *
+ * Returns the PIDs that were signalled. Does nothing (and returns `[]`) on
+ * an OS where stopping Igor also stops its game.
+ */
+export async function stopIgorRunner(
+  projectPath: string,
+  options?: AnyLauncherOptions,
+): Promise<number[]> {
+  const opts = resolveOptions(options);
+  const { platform } = opts;
+  if (!platform.listProjectRunners) return [];
+  const p = platform.path;
+  const project = p.resolve(projectPath);
+  const runners = await platform.listProjectRunners({
+    // Igor names the YYC build after the project file
+    name: p.basename(project, p.extname(project)),
+    igorOutDir: p.join(opts.igorCacheDir, igorCacheKey(project, opts), 'out'),
+  });
+  const pids = runners.map((proc) => proc.pid);
+  for (const pid of pids) await platform.killProcess(pid);
+  return pids;
 }

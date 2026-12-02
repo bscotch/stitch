@@ -5,7 +5,8 @@ import { describe, it } from 'node:test';
 import {
   fakeCachedIde,
   fixtureFeed,
-  nativeOs,
+  layoutSkipReasonForWindowsExclusiveTests,
+  sandboxedOs,
   put,
   testOptions,
   tmpDir,
@@ -40,12 +41,13 @@ async function setup(os: OsName) {
 
 // Windows layouts use Windows paths, which only work on a real Windows
 // filesystem. The other layouts' POSIX paths work everywhere.
-const notOnWindows = process.platform !== 'win32';
-const native = nativeOs();
+const notOnWindows = layoutSkipReasonForWindowsExclusiveTests();
+// Not nativeOs(): on a Mac, it would write into the real /Users/Shared
+const native = sandboxedOs();
 
 describe('IDE cache', function () {
   for (const os of ['windows', 'mac', 'linux'] as const) {
-    const skip = os === 'windows' && notOnWindows;
+    const skip = os === 'windows' ? notOnWindows : false;
     it(`lists cached IDEs (${os} layout)`, { skip }, async function () {
       const { options } = await setup(os);
       const ides = await listAvailableIdes(options);

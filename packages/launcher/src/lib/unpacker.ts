@@ -1,7 +1,7 @@
 /**
  * @file What unpacks the official GameMaker installers on this OS: a
- * user-installed 7-Zip on Windows and macOS, or the launcher itself on
- * Linux (see `platform/deb.ts`).
+ * user-installed 7-Zip on Windows, the built-in `pkgutil` on macOS, or the
+ * launcher itself on Linux (see `platform/deb.ts`).
  */
 import {
   resolveOptions,

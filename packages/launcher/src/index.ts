@@ -39,6 +39,7 @@ export * from './lib/igor/cliTypes.ts';
 export {
   prepareIgorCommand,
   runIgor,
+  stopIgorRunner,
   type IgorOptions,
   type IgorResult,
   type PreparedIgorCommand,
