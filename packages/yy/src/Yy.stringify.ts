@@ -58,6 +58,12 @@ export const gameMakerVersions = {
   v2Sprites: '2024.1400.0.904',
   /** Arrays of numbers inside of inlined objects are also inlined */
   inlinedNumberArrays: '2024.1400.0.904',
+  /**
+   * `Channels` (in sprite keyframes) and `ConfigValues` (e.g. in texture
+   * groups and extension files) are inlined like everything else when
+   * nested inside of an array, instead of being split across lines.
+   */
+  inlinedNestedObjects: '2026.100.0.1199',
 } as const;
 
 /**
@@ -80,6 +86,10 @@ export function compareYypPaths(a: string, b: string): number {
  * e.g. to ensure the right format is used for new files.
  */
 export function stringifyYy(yyData: any, yyp?: Yyp): string {
+  if (!yyp && isYyOfType(yyData, 'GMProject', yyIsNewFormat(yyData))) {
+    // A project file is its own reference for the IDE version
+    yyp = yyData as Yyp;
+  }
   const isNewFormat = yyIsNewFormat(yyData) || yyIsNewFormat(yyp);
   const ideVersion = yyp?.MetaData?.IDEVersion
     ? new GameMakerVersionString(yyp.MetaData.IDEVersion)
@@ -92,6 +102,14 @@ export function stringifyYy(yyData: any, yyp?: Yyp): string {
   const inlinesNumberArrays =
     isNewFormat &&
     (!ideVersion || ideVersion.gte(gameMakerVersions.inlinedNumberArrays));
+  /**
+   * Whether objects nested inside of arrays are always inlined, even
+   * the ones (like `Channels`) that older IDE versions split across lines.
+   * If we don't know the IDE version, assume the latest behavior.
+   */
+  const inlinesNestedObjects =
+    isNewFormat &&
+    (!ideVersion || ideVersion.gte(gameMakerVersions.inlinedNestedObjects));
 
   const eol = isNewFormat ? '\n' : `\r\n`;
   const rootResourceType: unknown = isObjectWithField(yyData, 'resourceType')
@@ -238,9 +256,11 @@ export function stringifyYy(yyData: any, yyp?: Yyp): string {
         // Join all of the member texts together, separated with commas,
         // and wrap them in braces.
 
-        // In the new format, the Channels object deep within a sprite has its keys newlined
+        // Prior to 2026.100, the Channels object deep within a sprite has
+        // its keys newlined, as does any ConfigValues object.
         const needsLineBreak =
           isNewFormat &&
+          !inlinesNestedObjects &&
           (pointer.at(-1) === 'Channels' ||
             pointer.find((p) => p === 'ConfigValues'));
 

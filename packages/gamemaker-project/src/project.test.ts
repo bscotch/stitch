@@ -562,6 +562,25 @@ describe('GameMakerProject', function () {
       assert.ok(!sprite.frameIds.includes(removed));
       assert.ok(!(await exists(path.join(sprite.dir, `${removed}.png`))));
     });
+
+    it("writes yy files in the yyp's IDE version format, even when the yyp is unchanged", async function () {
+      const project = await openSandbox();
+      await editYyOnDisk(project.yypPath, (yyp) => {
+        yyp.MetaData.IDEVersion = '2026.100.0.1199';
+      });
+      const yypBefore = await fs.readFile(project.yypPath, 'utf8');
+      const sprite = project.requireAsset('sp_new', 'sprites');
+      await project.addSpriteFrames(sprite, [samplePng]);
+      await project.reorderSpriteFrames(sprite, [...sprite.frameIds].reverse());
+
+      assert.equal(await fs.readFile(project.yypPath, 'utf8'), yypBefore);
+      const yy = await readYy(sprite.yyPath);
+      assert.equal(yy.$GMSprite, 'v2');
+      assert.equal(yy.sequence.$GMSequence, 'v1');
+      for (const frame of yy.frames) {
+        assert.equal(frame.$GMSpriteFrame, 'v1');
+      }
+    });
   });
 
   describe('project settings', function () {

@@ -212,14 +212,19 @@ export class ProjectTransaction {
 
   /** @internal Write staged changes. Called by the project. */
   async commit(): Promise<{ errors: unknown[] }> {
-    const format = this._usesYyp ? this._yyp : undefined;
+    // Yy files always need the yyp as a reference, since its IDE version
+    // determines which format upgrades to apply (e.g. "v1" tags), even
+    // if this transaction doesn't otherwise touch the yyp.
+    const format = this.stagedYys.length
+      ? ((await this.peekYyp()) as Yyp)
+      : undefined;
     for (const { path: file, kind, data } of this.stagedYys) {
       if (await writeIfChanged(file, Yy.stringify(data, kind, format))) {
         this.touched.add(file);
       }
     }
-    if (format) {
-      const text = Yy.stringify(format, 'project');
+    if (this._usesYyp && this._yyp) {
+      const text = Yy.stringify(this._yyp, 'project');
       if (await writeIfChanged(this.host.yypPath, text)) {
         this.touched.add(this.host.yypPath);
       }

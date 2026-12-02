@@ -66,7 +66,7 @@ export async function applyGroupAssignments(
         const data = yy as unknown as Record<typeof field, { name: string }>;
         if (data[field].name === name) return;
         data[field] = { name, path: `${kind}groups/${name}` } as any;
-        await Yy.write(path, yy as any, yyKind);
+        await Yy.write(path, yy as any, yyKind, yyp);
         changed.push(path);
       }),
     );

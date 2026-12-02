@@ -50,7 +50,10 @@ describe('GameMaker formatting', function () {
       };
       const stringified = Yy.stringify(data);
       assert.match(stringified, new RegExp(`"colour":1,`));
-      assert.match(stringified, new RegExp(`"x":${float.replace('.', '\\.')},`));
+      assert.match(
+        stringified,
+        new RegExp(`"x":${float.replace('.', '\\.')},`),
+      );
       assert.match(
         stringified,
         new RegExp(`"PhysicsWorldPixToMetres":${float.replace('.', '\\.')},`),
@@ -136,15 +139,81 @@ describe('GameMaker formatting', function () {
       resourceVersion: '2.0',
       root: [1, 2],
     };
-    const modern = Yy.stringify(data, undefined, yypForVersion('2026.100.0.1199'));
+    const modern = Yy.stringify(
+      data,
+      undefined,
+      yypForVersion('2026.100.0.1199'),
+    );
     assert.match(modern, /"args":\[1,2,\],/);
     // String arrays are still multi-line
     assert.match(modern, /"names":\[\n {8}"a",\n {6}\],/);
     // Root-level number arrays are still multi-line
     assert.match(modern, /"root":\[\n {4}1,\n {4}2,\n {2}\],/);
 
-    const older = Yy.stringify(data, undefined, yypForVersion('2024.200.0.516'));
+    const older = Yy.stringify(
+      data,
+      undefined,
+      yypForVersion('2024.200.0.516'),
+    );
     assert.match(older, /"args":\[\n/);
+  });
+
+  it('inlines Channels and ConfigValues inside of arrays since 2026.100', function () {
+    const data = {
+      $GMExtension: 'v1',
+      '%Name': 'ext',
+      ConfigValues: { gx: { copyToTargets: '8' } },
+      files: [
+        {
+          ConfigValues: { gx: { copyToTargets: '8' } },
+          keyframes: [{ Channels: { '0': { Id: { name: 'f' } } } }],
+        },
+      ],
+      name: 'ext',
+      resourceType: 'GMExtension',
+      resourceVersion: '2.0',
+    };
+    const modern = Yy.stringify(
+      data,
+      undefined,
+      yypForVersion('2026.100.0.1199'),
+    );
+    // Root-level ConfigValues are still multi-line
+    assert.match(modern, /\n {2}"ConfigValues":\{\n {4}"gx":\{\n/);
+    assert.match(modern, /"ConfigValues":\{"gx":\{"copyToTargets":"8",\},\},/);
+    assert.match(modern, /"Channels":\{"0":\{"Id":\{"name":"f",\},\},\},/);
+
+    const older = Yy.stringify(
+      data,
+      undefined,
+      yypForVersion('2024.1400.0.904'),
+    );
+    assert.match(older, /\{"ConfigValues":\{\n/);
+    assert.match(older, /"Channels":\{\n/);
+  });
+
+  it('uses a project file as its own IDE-version reference', function () {
+    const yyp = {
+      $GMProject: 'v1',
+      '%Name': 'p',
+      MetaData: { IDEVersion: '2024.1400.0.904' },
+      name: 'p',
+      resourceType: 'GMProject',
+      resourceVersion: '2.0',
+      TextureGroups: [
+        {
+          $GMTextureGroup: '',
+          '%Name': 'Default',
+          ConfigValues: { gx: { loadType: 'default' } },
+          name: 'Default',
+          resourceType: 'GMTextureGroup',
+          resourceVersion: '2.0',
+        },
+      ],
+    };
+    assert.match(Yy.stringify(yyp), /"ConfigValues":\{\n/);
+    yyp.MetaData.IDEVersion = '2026.100.0.1199';
+    assert.match(Yy.stringify(yyp), /"ConfigValues":\{"gx":/);
   });
 
   it('applies GameMaker 2024.1400+ upgrades to audio groups, sounds, and sprites', function () {

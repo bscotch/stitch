@@ -21,11 +21,7 @@
   "exportToGame":true,
   "extensionVersion":"2.0.0",
   "files":[
-    {"$GMExtensionFile":"v1","%Name":"","ConfigValues":{
-        "google":{
-          "copyToTargets":"8",
-        },
-      },"constants":[],"copyToTargets":44,"filename":"GoogleSignIn.ext","final":"","functions":[
+    {"$GMExtensionFile":"v1","%Name":"","ConfigValues":{"google":{"copyToTargets":"8",},},"constants":[],"copyToTargets":44,"filename":"GoogleSignIn.ext","final":"","functions":[
         {"$GMExtensionFunction":"","%Name":"GoogleSignIn_Show","argCount":0,"args":[],"documentation":"","externalName":"GoogleSignIn_Show","help":"GoogleSignIn_Show()","hidden":false,"kind":4,"name":"GoogleSignIn_Show","resourceType":"GMExtensionFunction","resourceVersion":"2.0","returnType":1,},
         {"$GMExtensionFunction":"","%Name":"GoogleSignIn_SignOut","argCount":0,"args":[],"documentation":"","externalName":"GoogleSignIn_SignOut","help":"GoogleSignIn_SignOut()","hidden":false,"kind":4,"name":"GoogleSignIn_SignOut","resourceType":"GMExtensionFunction","resourceVersion":"2.0","returnType":1,},
       ],"init":"","kind":4,"name":"","origname":"","ProxyFiles":[
