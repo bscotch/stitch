@@ -1,5 +1,23 @@
 # Stitch Changelog
 
+## 2.6.0 (2026-12-02)
+
+### Docs
+
+- Updated findings and comments.
+
+### Features
+
+- Stitch Launcher has a new `stopIgorRunner()` function, which stops the game Runner that Igor `Run` started for a project where stopping Igor doesn't (currently macOS). Other projects' games keep running.
+- Stitch Launcher's `runIgor()` result now includes the `signal` that killed Igor, if any, and the Igor log ends with the exit code or signal.
+
+### Fixes
+
+- Stitch Launcher now unpacks GameMaker installers on macOS with the built-in `pkgutil` instead of 7-Zip, since 7-Zip broke the extracted app's code signature. macOS no longer needs 7-Zip (only Windows does), and the installer's signature is now checked: it must be signed by YoYo Games and issued by Apple. On macOS, `findUnpacker()` and `checkPrerequisites()` report the built-in unpacker, and the `sevenZipPath` option is ignored.
+- Stitch Launcher now finds and closes the real GameMaker IDE process on macOS, which the app's launcher stub starts via a relative path. Previously only the stub was closed, leaving the IDE running.
+- Stitch for VSCode's "Stop Runner" now stops the running game on macOS. Igor launches the game via `open`, so stopping Igor left the game running.
+- Stitch Launcher now sets `COMPlus_ZapDisable=1` for Igor on macOS (including commands sent to a terminal), working around intermittent AccessViolationException/SIGABRT crashes in Igor's asset compiler. See https://github.com/YoYoGames/GameMaker-Bugs/issues/15357
+
 ## 2.5.0 (2026-12-02)
 
 ### Features
