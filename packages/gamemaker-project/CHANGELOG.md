@@ -1,5 +1,11 @@
 # @bscotch/gamemaker-project Changelog
 
+## 1.3.1 (2026-12-02)
+
+### Fixes
+
+- Resolved some remaining formatting issues with GameMaker project files. In particular, files were being formatted based on their current format rather than on the YYP version, so outdated formats were not being updated by Stitch.
+
 ## 1.3.0 (2026-12-01)
 
 ### Features
