@@ -6,23 +6,19 @@ import {
 import type {
   SpineMessage,
   SpriteActionMessage,
-  SpriteEditMessage,
   SpriteEditorPosts,
   SpriteMessage,
+  SpriteProperties,
   SpriteZoomMessage,
 } from '@local-vscode/shared';
 import { spinePlayer } from '@local-vscode/shared/spinePlayer';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import vscode from 'vscode';
+import { AssetEdits, runAssetEditorAction } from './assetEditors.mjs';
 import { assertInternalClaim } from './assert.mjs';
 import { stitchConfig } from './config.mjs';
 import { stitchEvents } from './events.mjs';
-import {
-  applyToAsset,
-  openAssignment,
-  promptForNewGroup,
-} from './extension.groups.mjs';
 import type { StitchProject } from './extension.project.mjs';
 import type { StitchWorkspace } from './extension.workspace.mjs';
 import { getGameMakerIcon } from './icons.mjs';
@@ -52,23 +48,33 @@ export class StitchSpriteEditorProvider {
   /** Zooms changed by the user, kept for when the sprite is shown again */
   protected zooms = new WeakMap<Sprite, number>();
 
-  /** Edits that haven't been saved yet, combined */
-  protected pending:
-    | { sprite: Sprite; message: SpriteEditMessage; timeout: NodeJS.Timeout }
-    | undefined;
+  protected edits: AssetEdits<'sprites', Partial<SpriteProperties>>;
   /** The latest edit (of the sprite being shown) to have been handled */
   protected savedEdit: number | undefined;
   /** The latest zoom (of the sprite being shown) to have been handled */
   protected savedZoom: number | undefined;
-  /** For saving one edit at a time */
-  protected saving: Promise<void> = Promise.resolve();
   /** Incremented every time we send the sprite */
   protected updates = 0;
 
-  constructor(readonly workspace: StitchWorkspace) {}
+  constructor(readonly workspace: StitchWorkspace) {
+    this.edits = new AssetEdits({
+      workspace,
+      findActualChanges,
+      applyChanges: (yy, changes, { gm, asset }) =>
+        applySpriteChanges(yy, changes, {
+          textureGroups: listGroupNames(gm.yyp, 'texture'),
+          isAssigned: !!gm.getGroupAssignment(asset),
+        }),
+      onHandled: async (sprite, edit) => {
+        if (this.editing !== sprite) return;
+        this.savedEdit = edit;
+        await this.post();
+      },
+    });
+  }
 
   revealPanel(sprite: Sprite) {
-    this.savePending();
+    this.edits.flush();
     if (this.editing !== sprite) {
       this.savedEdit = undefined;
       this.savedZoom = undefined;
@@ -89,7 +95,7 @@ export class StitchSpriteEditorProvider {
       vscode.ViewColumn.Active,
     );
     panel.onDidDispose(() => {
-      this.savePending();
+      this.edits.flush();
       if (this.panel !== panel) return;
       this.panel = undefined;
       this.host?.dispose();
@@ -143,19 +149,12 @@ export class StitchSpriteEditorProvider {
     const sprite = this.editing;
     if (!sprite || message.name !== sprite.name) return;
     if (message.kind === 'edit') {
-      this.onEdit(sprite, message);
+      this.edits.add(sprite, message.edit, message.changes);
     } else if (message.kind === 'zoom') {
       this.onZoom(sprite, message);
     } else {
       await this.onAction(sprite, message);
     }
-  }
-
-  protected onEdit(sprite: Sprite, message: SpriteEditMessage) {
-    clearTimeout(this.pending?.timeout);
-    const timeout = setTimeout(() => this.savePending(), 50);
-    const changes = { ...this.pending?.message.changes, ...message.changes };
-    this.pending = { sprite, message: { ...message, changes }, timeout };
   }
 
   protected onZoom(sprite: Sprite, { zoom, edit }: SpriteZoomMessage) {
@@ -176,79 +175,15 @@ export class StitchSpriteEditorProvider {
   }
 
   protected async onAction(sprite: Sprite, { kind }: SpriteActionMessage) {
-    const project = this.workspace.getProjectOfAsset(sprite);
-    if (!project) return;
     // So that actions apply to what the view shows
-    this.savePending();
-    await this.saving;
-    switch (kind) {
-      case 'reveal':
-        if (!this.workspace.tree?.reveal(sprite)) {
-          void vscode.window.showWarningMessage(
-            `"${sprite.name}" isn't in the resource tree. It may be hidden by a filter.`,
-          );
-        }
-        return;
-      case 'open-ide':
-        await project.openInIde();
-        return;
-      case 'open-assignment': {
-        const assignment = project.gm.getGroupAssignment(sprite);
-        if (!assignment) return;
-        await openAssignment(project, assignment.kind, assignment.folder);
-        return;
-      }
-      case 'fix-group':
-        await applyToAsset(project, sprite);
-        break;
-      case 'new-group':
-        try {
-          const names = listGroupNames(project.yyp, 'texture');
-          const name = await promptForNewGroup('texture', names);
-          // (The config may have changed in the meantime)
-          if (name && !project.gm.getGroupAssignment(sprite)) {
-            await project.gm.setGroup(sprite, name);
-          }
-        } catch (error) {
-          logger.error(error);
-          void showErrorMessage(error as Error);
-        }
-        break;
+    await this.edits.settle();
+    if (kind === 'open-ide') {
+      await this.workspace.getProjectOfAsset(sprite)?.openInIde();
+      return;
     }
+    const changed = await runAssetEditorAction(this.workspace, sprite, kind);
     // Even if there were no changes, since the view may be expecting some
-    if (this.editing === sprite) await this.post();
-  }
-
-  /** Save the pending edit (if any) now */
-  protected savePending() {
-    if (!this.pending) return;
-    const { sprite, message, timeout } = this.pending;
-    clearTimeout(timeout);
-    this.pending = undefined;
-    this.saving = this.saving.then(() => this.save(sprite, message));
-  }
-
-  protected async save(sprite: Sprite, message: SpriteEditMessage) {
-    const changes = findActualChanges(sprite.yy, message.changes);
-    if (Object.keys(changes).length) {
-      try {
-        const gm = this.workspace.getProjectOfAsset(sprite)?.gm;
-        await gm?.updateYy(sprite, (yy) =>
-          applySpriteChanges(yy, changes, {
-            textureGroups: listGroupNames(gm.yyp, 'texture'),
-            isAssigned: !!gm.getGroupAssignment(sprite),
-          }),
-        );
-      } catch (error) {
-        logger.error(error);
-        void showErrorMessage(
-          `Could not save the changes to ${sprite.name}. ${(error as Error).message}`,
-        );
-      }
-    }
-    if (this.editing !== sprite) return;
-    this.savedEdit = message.edit;
-    await this.post();
+    if (changed && this.editing === sprite) await this.post();
   }
 
   /** Send the view everything it shows */

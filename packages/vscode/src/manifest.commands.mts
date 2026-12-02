@@ -210,6 +210,10 @@ export const commands = {
   'stitch.assets.editSound': {
     command: 'stitch.assets.editSound',
     title: 'Edit...',
+    [$showInViewItemContextMenu]: {
+      when: when.viewItemIsSound,
+      group: '7_modification@1',
+    },
   },
   'stitch.assets.delete': {
     command: 'stitch.assets.delete',

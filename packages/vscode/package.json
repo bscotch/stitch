@@ -1000,6 +1000,11 @@
           "group": "7_modification@1"
         },
         {
+          "command": "stitch.assets.editSound",
+          "when": "viewItem == asset-sounds",
+          "group": "7_modification@1"
+        },
+        {
           "command": "stitch.assets.delete",
           "when": "viewItem =~ /^asset-/ || (view == bscotch-stitch-resources && viewItem =~ /^(folder|code|room-instance|sprite-frame|tree-filter-(enabled|disabled))$/)",
           "group": "7_modification@9"

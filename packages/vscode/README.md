@@ -286,7 +286,7 @@ Stitch also provides support for symbol search <kbd><kbd>Ctrl</kbd>+<kbd>T</kbd>
 Finally, the Intellisense features (go-to-definition, find-references, etc) make it easy to navigate the code in your project:
 
 - Go-to-definition on an asset takes you to its main file (e.g. an Object's Create event), and on `event_inherited()` it takes you to the same event in the nearest parent Object that has it.
-- With the cursor on a built-in function, <kbd>F12</kbd> opens its page in the GameMaker manual. On a Sprite or Sound, it opens the Sprite Editor or the sound file.
+- With the cursor on a built-in function, <kbd>F12</kbd> opens its page in the GameMaker manual. On a Sprite or Sound, it opens the Sprite Editor or Sound Editor.
 
 ### 🖼️ Editing sprites
 
@@ -298,6 +298,18 @@ Opening a (non-Spine) sprite from the asset tree shows it in the Sprite Editor, 
 - **Collision Mask:** Open this section to see the mask on top of the frames. With the "Manual" mode, drag the mask's corners to resize it, or drag the mask itself to move it. "Automatic" and "Precise" masks can only be seen in the GameMaker IDE.
 
 Use the zoom buttons or <kbd><kbd>Ctrl</kbd>+scroll</kbd> to zoom. At 100%, each of a sprite's pixels is one pixel on your screen, regardless of your screen's scaling or VSCode's zoom level. By default each sprite has its own zoom, starting out with one that makes small sprites large enough to work with and large sprites small enough to see. To change that, see the `stitch.sprites.editor.*` settings. For example, to see sprites at the sizes they'll have in your game, set `stitch.sprites.editor.minInitialWidth` and `stitch.sprites.editor.maxInitialWidth` to `0`, or set `stitch.sprites.editor.zoomScope` to `shared` to have all sprites use the same zoom.
+
+### 🔊 Editing sounds
+
+Opening a sound from the asset tree shows it in the Sound Editor, where you can play it and change the settings that GameMaker uses when exporting it:
+
+- **Player:** Shows the sound's waveform. Click or drag on it to move the playhead, or use the arrow keys while it has focus. <kbd>Space</kbd> plays and pauses. The sound plays at its "Volume" setting, so you can hear how that changes it.
+- **Attributes:** Volume, compression, and whether OGG files are converted to match the other settings.
+- **Target Options:** Channels, sample rate, bit depth, and (for compressed sounds) quality.
+- **Audio Group:** Works the same way as the Sprite Editor's texture group: if your [Stitch config](#️-texture-and-audio-groups) assigns the sound's audio group, the editor shows (and takes you to) that assignment instead of letting you choose a group. GameMaker doesn't put streamed sounds in audio groups, so their group is ignored.
+- **Export:** The folder that the sound's file goes in, relative to the game's folder. (An audio group's export directory takes priority.)
+
+Settings that don't apply to a sound (like the bit depth of a compressed sound) are disabled, with a note saying why. Quality and export directories require GameMaker 2024.1400 or later.
 
 ### 🦋 Syntax highlighting
 

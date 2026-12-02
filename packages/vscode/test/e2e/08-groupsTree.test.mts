@@ -162,6 +162,7 @@ for (const kind of ['texture', 'audio'] as const) {
       await gm.reconcile([configFile]);
       await setAutoAssign(undefined);
       workspace.spriteEditor?.panel?.dispose();
+      workspace.soundEditor?.panel?.dispose();
     });
 
     it('shows what is in each group', async function () {
@@ -327,15 +328,9 @@ for (const kind of ['texture', 'audio'] as const) {
         command!.command,
         ...command!.arguments!,
       );
-      if (kind === 'texture') {
-        await waitFor(() => workspace.spriteEditor!.editing === a);
-      } else {
-        await waitFor(() =>
-          vscode.window.tabGroups.activeTabGroup.activeTab?.label.startsWith(
-            a.name,
-          ),
-        );
-      }
+      const editor =
+        kind === 'texture' ? workspace.spriteEditor : workspace.soundEditor;
+      await waitFor(() => editor!.editing === a);
     });
 
     it('does nothing when run without an item', async function () {

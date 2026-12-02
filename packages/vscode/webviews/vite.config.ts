@@ -2,7 +2,7 @@ import { svelte, vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vite';
 
 /** Each view has a `<view>.html` in this folder, and its source in `src/views/<view>` */
-const views = ['igor', 'releases', 'spine-viewer', 'sprite-editor'];
+const views = ['igor', 'releases', 'sound-editor', 'spine-viewer', 'sprite-editor'];
 
 export default defineConfig({
 	// Relative URLs, since the extension decides where the files are served from

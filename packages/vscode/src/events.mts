@@ -9,6 +9,7 @@ import type { StitchProject } from './extension.project.mjs';
 export namespace StitchEvents {
   export type All = [
     SpriteEditorOpen,
+    SoundEditorOpen,
     RunProjectStart,
     CleanProjectStart,
     OpenProjectStart,
@@ -41,6 +42,10 @@ export namespace StitchEvents {
   export interface SpriteEditorOpen {
     name: 'sprite-editor-open';
     payload: [Asset<'sprites'>];
+  }
+  export interface SoundEditorOpen {
+    name: 'sound-editor-open';
+    payload: [Asset<'sounds'>];
   }
   export interface RunProjectStart {
     name: 'run-project-start';

@@ -124,6 +124,16 @@ export interface OpenChannelsSettingMessage {
   kind: 'open-channels-setting';
 }
 
+/** Things that all asset editors (for sprites and sounds) can do */
+export type AssetEditorAction =
+  | 'reveal'
+  /** Open the Stitch config's assignment of the asset's group */
+  | 'open-assignment'
+  /** Put the asset in the group assigned by the Stitch config */
+  | 'fix-group'
+  /** Have the user name a new group to put the asset in */
+  | 'new-group';
+
 /** Inclusive, in pixels */
 export interface SpriteBounds {
   left: number;
@@ -205,15 +215,7 @@ export interface SpriteZoomMessage {
 }
 /** Things to do for the shown sprite */
 export interface SpriteActionMessage {
-  kind:
-    | 'reveal'
-    /** Open the Stitch config's assignment of the sprite's texture group */
-    | 'open-assignment'
-    /** Put the sprite in the texture group assigned by the Stitch config */
-    | 'fix-group'
-    /** Have the user name a new texture group to put the sprite in */
-    | 'new-group'
-    | 'open-ide';
+  kind: AssetEditorAction | 'open-ide';
   /** The shown sprite's name */
   name: string;
 }
@@ -222,6 +224,78 @@ export type SpriteEditorPosts =
   | SpriteEditMessage
   | SpriteZoomMessage
   | SpriteActionMessage;
+
+/** The properties of a sound that can be edited, named as in its yy file */
+export interface SoundProperties {
+  /** From 0 to 1 */
+  volume: number;
+  /** A `SoundCompression` */
+  compression: number;
+  /** For OGG files: 0 to only convert if needed, 1 to always convert */
+  conversionMode: number;
+  /** A `SoundChannel` (called `type` before GameMaker 2024.1400) */
+  channelFormat: number;
+  /** A `SoundSampleRate` */
+  sampleRate: number;
+  /** A `SoundBitDepth` */
+  bitDepth: number;
+  /** From 0 to 10 (since GameMaker 2024.1400) */
+  compressionQuality: number;
+  /** The name of its audio group */
+  audioGroup: string;
+  /**
+   * Where its file goes, relative to the game's bundle (since GameMaker
+   * 2024.1400)
+   */
+  exportDir: string;
+}
+export interface SoundInfo {
+  name: string;
+  /** The audio file, if it has one */
+  file?: {
+    name: string;
+    /** Different when the file changes */
+    url: string;
+    /** In bytes */
+    size: number;
+  };
+  properties: SoundProperties;
+  /** Properties that the sound's yy format doesn't have */
+  unsupported: (keyof SoundProperties)[];
+  /** The names of the project's audio groups */
+  audioGroups: string[];
+  /** The audio group assigned by the Stitch config, if any */
+  assignment?: {
+    /** The assigned folder */
+    folder: string;
+    group: string;
+  };
+}
+export interface SoundMessage {
+  kind: 'sound';
+  sound: SoundInfo;
+  /** The `edit` of the latest edit that has been saved (or at least handled) */
+  savedEdit?: number;
+}
+export interface SoundEditMessage {
+  kind: 'edit';
+  /** Identifies this edit */
+  edit: number;
+  /** The edited sound's name */
+  name: string;
+  changes: Partial<SoundProperties>;
+}
+/** Things to do for the shown sound */
+export interface SoundActionMessage {
+  kind:
+    | AssetEditorAction
+    /** Show the audio file in the OS's file manager */
+    | 'reveal-file';
+  /** The shown sound's name */
+  name: string;
+}
+export type SoundEditorPosts =
+  WebviewReadyMessage | SoundEditMessage | SoundActionMessage;
 
 export interface SpineInfo {
   name: string;
@@ -271,6 +345,10 @@ export interface WebviewMessages {
   'sprite-editor': {
     toWebview: SpriteMessage;
     toExtension: SpriteEditorPosts;
+  };
+  'sound-editor': {
+    toWebview: SoundMessage;
+    toExtension: SoundEditorPosts;
   };
   'spine-viewer': {
     toWebview: SpineMessage | SpineErrorMessage;

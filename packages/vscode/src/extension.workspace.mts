@@ -22,11 +22,12 @@ import type { GroupsTree } from './groupsTree.mjs';
 import { changeAndDeleteSources } from './spriteSources.delete.mjs';
 import type { GameMakerTreeProvider } from './tree.mjs';
 import type { StitchIgorView } from './webview.igor.mjs';
+import type { StitchSoundEditorProvider } from './webviews.soundEditor.mjs';
 import type { StitchSpriteEditorProvider } from './webviews.spriteEditor.mjs';
 import { sendSettings, startLanguageClient } from './languageClient.mjs';
 import {
   activeTab,
-  isSpriteTab,
+  isAssetEditorTab,
   openPath,
   pathyFromUri,
   showProgress,
@@ -51,6 +52,8 @@ export class StitchWorkspace {
   igorView?: StitchIgorView;
   /** The sprite editor (set on activation) */
   spriteEditor?: StitchSpriteEditorProvider;
+  /** The sound editor (set on activation) */
+  soundEditor?: StitchSoundEditorProvider;
   /** The GameMaker version picker (set on activation) */
   releasePicker?: StitchReleasePickerProvider;
 
@@ -358,13 +361,13 @@ export class StitchWorkspace {
     return this.projects.find((p) => p.name === projectName);
   }
 
-  /** The asset whose file (or sprite editor) is in the active tab */
+  /** The asset whose file (or Stitch editor) is in the active tab */
   getCurrentAsset(): Asset | undefined {
     const tab = activeTab();
     if (!tab) {
       return;
     }
-    if (isSpriteTab(tab)) {
+    if (isAssetEditorTab(tab)) {
       for (const project of this.projects) {
         const asset = project.getAssetByName(tab.assetName);
         if (asset) return asset;

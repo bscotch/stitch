@@ -80,6 +80,9 @@ function compileHtml(
       ' ',
     ),
     `img-src ${webview.cspSource} data: blob:`,
+    `media-src ${webview.cspSource}`,
+    // (For fetching local files, e.g. to show audio waveforms)
+    `connect-src ${webview.cspSource}`,
     `font-src ${webview.cspSource}`,
   ].join('; ');
   return html

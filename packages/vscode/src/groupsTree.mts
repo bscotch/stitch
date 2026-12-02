@@ -121,11 +121,17 @@ export class GroupAssetItem extends StitchTreeItemBase<'group-asset'> {
           title: 'Edit Sprite',
           arguments: [this],
         }
-      : {
-          command: 'vscode.open',
-          title: 'Open',
-          arguments: [vscode.Uri.file(assetMainFile(asset))],
-        };
+      : asset.isKind('sounds')
+        ? {
+            command: 'stitch.assets.editSound',
+            title: 'Edit Sound',
+            arguments: [this],
+          }
+        : {
+            command: 'vscode.open',
+            title: 'Open',
+            arguments: [vscode.Uri.file(assetMainFile(asset))],
+          };
     if (expected === undefined) {
       this.iconPath = getAssetIcon(asset.kind, asset);
     } else {

@@ -361,11 +361,8 @@ export class GameMakerTreeProvider
 
   async editSound(entity: TreeAsset | Asset | undefined) {
     const asset = await this.resolveAsset(entity);
-    if (!asset?.isKind('sounds') || !asset.soundFile) return;
-    await vscode.commands.executeCommand(
-      'vscode.open',
-      vscode.Uri.file(asset.soundFile),
-    );
+    if (!asset?.isKind('sounds')) return;
+    stitchEvents.emit('sound-editor-open', asset);
   }
 
   async editSprite(entity: TreeAsset | Asset | undefined) {

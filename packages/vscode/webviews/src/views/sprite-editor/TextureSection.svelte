@@ -1,8 +1,6 @@
 <script lang="ts">
 	import Checkbox from '#lib/controls/Checkbox.svelte';
-	import IconButton from '#lib/controls/IconButton.svelte';
-	import Notice from '#lib/controls/Notice.svelte';
-	import SelectField from '#lib/controls/SelectField.svelte';
+	import GroupField from '#lib/GroupField.svelte';
 	import type { SpriteActionMessage, SpriteInfo, SpriteProperties } from '@local-vscode/shared';
 
 	let {
@@ -16,19 +14,6 @@
 		onedit: (changes: Partial<SpriteProperties>) => void;
 		onaction: (kind: SpriteActionMessage['kind']) => void;
 	} = $props();
-
-	let { assignment } = $derived(sprite);
-	let group = $derived(properties.textureGroup);
-
-	/** Not a valid name for a group */
-	const newGroup = '+';
-	let groupOptions = $derived([
-		...(sprite.textureGroups.includes(group)
-			? []
-			: [{ value: group, label: group ? `${group} (missing)` : '(none)', disabled: true }]),
-		...sprite.textureGroups.map((name) => ({ value: name, label: name })),
-		{ value: newGroup, label: 'New Texture Group...' }
-	]);
 
 	const toggles = [
 		{
@@ -63,41 +48,16 @@
 	/>
 {/each}
 
-{#if assignment}
-	<div class="assigned">
-		<span>Group</span>
-		<output name="textureGroup">{group || '(none)'}</output>
-		<IconButton
-			icon="go-to-file"
-			label="Show Assignment in Stitch Config"
-			onclick={() => onaction('open-assignment')}
-		/>
-	</div>
-	{#if assignment.group === group}
-		<p>Assigned by the Stitch config, for the folder “{assignment.folder}”.</p>
-	{:else}
-		<Notice kind="warning">
-			The Stitch config assigns the folder “{assignment.folder}” to the group “{assignment.group}”,
-			but this sprite is in “{group}”.
-			{#snippet actions()}
-				<button type="button" onclick={() => onaction('fix-group')}>
-					Move to {assignment.group}
-				</button>
-			{/snippet}
-		</Notice>
-	{/if}
-{:else}
-	<SelectField
-		label="Group"
-		name="textureGroup"
-		value={group}
-		options={groupOptions}
-		onchange={(name) => {
-			if (name === newGroup) onaction('new-group');
-			else onedit({ textureGroup: name });
-		}}
-	/>
-{/if}
+<GroupField
+	kind="Texture"
+	assetKind="sprite"
+	name="textureGroup"
+	group={properties.textureGroup}
+	groups={sprite.textureGroups}
+	assignment={sprite.assignment}
+	onchange={(textureGroup) => onedit({ textureGroup })}
+	{onaction}
+/>
 <Checkbox
 	label="Separate Texture Page"
 	title="Put each of the frames on its own texture page"
@@ -109,22 +69,10 @@
 {/if}
 
 <style>
-	.assigned {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-	}
-	output {
-		min-width: 0;
-		font-weight: bold;
-		overflow-wrap: anywhere;
-	}
-	p {
+	.hint {
 		margin: 0;
 		color: var(--color-text-muted);
 		overflow-wrap: anywhere;
-	}
-	.hint {
 		/* Aligned with the checkbox's label */
 		margin-inline-start: 26px;
 		margin-block-start: -6px;

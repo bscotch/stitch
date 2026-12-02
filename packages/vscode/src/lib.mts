@@ -47,7 +47,7 @@ export function uriFromPathy(pathy: Pathy) {
   return vscode.Uri.file(pathy.absolute);
 }
 
-export type Tab = DocTab | ImageTab | AudioTab | SpriteTab;
+export type Tab = DocTab | ImageTab | AudioTab | AssetEditorTab;
 
 export interface DocTab {
   kind: 'document';
@@ -65,8 +65,9 @@ export interface AudioTab {
   uri: vscode.Uri;
 }
 
-export interface SpriteTab {
-  kind: 'sprite';
+/** A Stitch editor for an asset, e.g. the sprite editor */
+export interface AssetEditorTab {
+  kind: 'asset-editor';
   assetName: string;
 }
 
@@ -82,8 +83,8 @@ export function isAudioTab(tab: Tab | undefined): tab is AudioTab {
   return tab?.kind === 'audio';
 }
 
-export function isSpriteTab(tab: Tab | undefined): tab is SpriteTab {
-  return tab?.kind === 'sprite';
+export function isAssetEditorTab(tab: Tab | undefined): tab is AssetEditorTab {
+  return tab?.kind === 'asset-editor';
 }
 
 export function activeTab(): Tab | undefined {
@@ -110,9 +111,9 @@ export function activeTab(): Tab | undefined {
         kind: 'audio',
         uri: tabInput.uri,
       };
-    } else if (tabInput.viewType.endsWith('stitch-sprite-editor')) {
+    } else if (/stitch-(sprite|sound)-editor$/.test(tabInput.viewType)) {
       return {
-        kind: 'sprite',
+        kind: 'asset-editor',
         assetName: tab.label,
       };
     }

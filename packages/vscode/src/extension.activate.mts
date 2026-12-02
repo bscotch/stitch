@@ -24,6 +24,7 @@ import { GameMakerFolder } from './tree.folder.mjs';
 import { TreeCode } from './tree.items.mjs';
 import { GameMakerTreeProvider } from './tree.mjs';
 import { StitchIgorView } from './webview.igor.mjs';
+import { StitchSoundEditorProvider } from './webviews.soundEditor.mjs';
 import { StitchSpriteEditorProvider } from './webviews.spriteEditor.mjs';
 
 /** Debounce a function, keeping only the latest call's arguments */
@@ -105,6 +106,7 @@ export async function activateStitchExtension(
     ...GroupsTree.register(workspace),
     ...StitchIgorView.register(workspace),
     ...StitchSpriteEditorProvider.register(workspace),
+    ...StitchSoundEditorProvider.register(workspace),
     ...StitchLocationsProvider.register(workspace),
     ...StitchLauncherProvider.register(workspace),
     vscode.languages.registerDocumentFormattingEditProvider(

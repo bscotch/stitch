@@ -5,6 +5,7 @@
 		name,
 		value,
 		options,
+		disabled = false,
 		onchange
 	}: {
 		label: string;
@@ -13,6 +14,7 @@
 		name: string;
 		value: string;
 		options: { value: string; label: string; disabled?: boolean }[];
+		disabled?: boolean;
 		/** It keeps showing the current value until that's changed */
 		onchange: (value: string) => void;
 	} = $props();
@@ -24,6 +26,7 @@
 		aria-label={hideLabel ? label : undefined}
 		{name}
 		{value}
+		{disabled}
 		onchange={(event) => {
 			const select = event.currentTarget;
 			const chosen = select.value;
@@ -53,5 +56,8 @@
 		height: 26px;
 		padding: 2px 4px;
 		border-radius: 2px;
+	}
+	select:disabled {
+		opacity: 0.5;
 	}
 </style>

@@ -145,6 +145,12 @@ export class TreeAsset<
         title: 'Edit Sprite',
         arguments: [this],
       };
+    } else if (asset.isKind('sounds')) {
+      this.command = {
+        command: 'stitch.assets.editSound',
+        title: 'Edit Sound',
+        arguments: [this],
+      };
     } else {
       this.command = {
         command: 'vscode.open',

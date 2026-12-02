@@ -41,6 +41,7 @@ export const when = {
   viewItemIsRoom: 'viewItem == asset-rooms',
   viewItemIsRoomInstance: 'viewItem == room-instance',
   viewItemIsSprite: 'viewItem == asset-sprites',
+  viewItemIsSound: 'viewItem == asset-sounds',
   viewItemIsSpriteFrame: 'viewItem == sprite-frame',
   /** Deletable things in the asset tree, besides assets */
   viewItemIsDeletable:
