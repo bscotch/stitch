@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
-import { describe, it } from 'node:test';
-import { classifyYypPaths } from './discovery.ts';
+import { after, describe, it } from 'node:test';
+import { classifyYypPaths, listYypFiles, resolveProject } from './discovery.ts';
 
 describe('classifyYypPaths', function () {
   const p = (...parts: string[]) => path.resolve('/work', ...parts);
@@ -38,6 +40,66 @@ describe('classifyYypPaths', function () {
     assert.deepEqual(
       result.map((r) => r.kind),
       ['project', 'project'],
+    );
+  });
+});
+
+describe('Finding projects', function () {
+  async function makeTree(files: string[]) {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'gmp-discovery-'));
+    after(() => fs.rm(root, { recursive: true, force: true }));
+    for (const file of files) {
+      await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
+      await fs.writeFile(path.join(root, file), '');
+    }
+    return root;
+  }
+
+  it('finds projects below a folder, but not inside projects or hidden folders', async function () {
+    const root = await makeTree([
+      'Game/Game.yyp',
+      'Game/prefabs/thing/thing.yyp',
+      'Game/tests/Fixture/Fixture.yyp',
+      'tools/Server/Server.yyp',
+      '.git/Hidden/Hidden.yyp',
+      'node_modules/pkg/Pkg/Pkg.yyp',
+    ]);
+    assert.deepEqual(await listYypFiles(root), [
+      path.join(root, 'Game', 'Game.yyp'),
+      path.join(root, 'tools', 'Server', 'Server.yyp'),
+    ]);
+  });
+
+  it('resolves the project a path is in, or the only one below it', async function () {
+    const root = await makeTree([
+      'repo/Game/Game.yyp',
+      'repo/Game/objects/o_thing/Create_0.gml',
+      'repo/Game/prefabs/thing/thing.yyp',
+      'repo/Game/prefabs/thing/scripts/s/s.gml',
+      'two/A/A.yyp',
+      'two/B/B.yyp',
+    ]);
+    const game = path.join(root, 'repo', 'Game', 'Game.yyp');
+    assert.equal(
+      await resolveProject(
+        path.join(root, 'repo/Game/objects/o_thing/Create_0.gml'),
+      ),
+      game,
+    );
+    // Inside a prefab: the project that uses it
+    assert.equal(
+      await resolveProject(path.join(root, 'repo/Game/prefabs/thing/scripts')),
+      game,
+    );
+    assert.equal(await resolveProject(path.join(root, 'repo')), game);
+    assert.equal(await resolveProject(game), game);
+    await assert.rejects(
+      resolveProject(path.join(root, 'two')),
+      /Multiple GameMaker projects/,
+    );
+    await assert.rejects(
+      resolveProject(path.join(root, 'nothing-here')),
+      /No GameMaker project/,
     );
   });
 });
