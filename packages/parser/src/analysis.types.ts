@@ -31,7 +31,8 @@ export type DiagnosticCode =
   | 'broken-link'
   | 'unknown-type'
   | 'missing-docs'
-  | 'argument-type';
+  | 'argument-type'
+  | 'deprecated';
 
 export interface Diagnostic {
   code: DiagnosticCode;

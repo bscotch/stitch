@@ -38,6 +38,11 @@ export interface DiagnosticOptions {
    * string where a number is expected). @default 'warning'
    */
   argumentTypes?: DiagnosticSeverity | 'off';
+  /**
+   * Flag uses of deprecated functions, variables and constants (built-in, or
+   * marked with `@deprecated`). @default 'hint'
+   */
+  deprecated?: DiagnosticSeverity | 'off';
 }
 
 export function fileDiagnostics(
@@ -93,6 +98,26 @@ export function fileDiagnostics(
       start: ref.start,
       end: ref.end,
     });
+  }
+
+  // Uses of deprecated symbols (once per name, except declarations)
+  const deprecated = options.deprecated ?? 'hint';
+  if (deprecated !== 'off') {
+    for (const ref of analysis.refs) {
+      if (ref.implicit || ref.keyword) continue;
+      const symbol = table.getSymbol(ref.symbol);
+      if (!symbol?.deprecated) continue;
+      if (symbol.def?.file === fileId && symbol.def.start === ref.start) {
+        continue;
+      }
+      diagnostics.push({
+        code: 'deprecated',
+        severity: deprecated,
+        message: `\`${symbol.name}\` is deprecated.`,
+        start: ref.start,
+        end: ref.end,
+      });
+    }
   }
 
   // Argument counts

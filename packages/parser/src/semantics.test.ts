@@ -318,6 +318,33 @@ describe('Semantics', function () {
       ]);
     });
 
+    it('reports uses of deprecated symbols', async function () {
+      const p = await analyzeFiles({
+        'scripts/A': [
+          '/// @deprecated Use new_thing',
+          'function old_thing() {}',
+          'old_thing();',
+          'var n = array_length_1d([]);',
+        ].join('\n'),
+      });
+      const found = fileDiagnostics(p.analyzer, 'scripts/A').filter(
+        (d) => d.code === 'deprecated',
+      );
+      assert.deepEqual(
+        found.map((d) => [d.severity, d.message]),
+        [
+          ['hint', '`old_thing` is deprecated.'],
+          ['hint', '`array_length_1d` is deprecated.'],
+        ],
+      );
+      assert.deepEqual(
+        codes(p, 'scripts/A', { deprecated: 'off' }).filter(
+          (c) => c === 'deprecated',
+        ),
+        [],
+      );
+    });
+
     it('lets macros inherit the docs of the function they alias (#313)', async function () {
       const p = await analyzeFiles({
         'scripts/Lib': [
