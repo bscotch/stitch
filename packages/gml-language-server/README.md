@@ -36,6 +36,20 @@ All `initializationOptions` are optional:
 
 Settings can be changed on a running server with `workspace/didChangeConfiguration`, sending the same `GmlServerSettings` object as `settings`.
 
+A project can also set its own diagnostic settings, in the `diagnostics` section of its `stitch.config.json`, so that everyone working on it (and every tool, like `stitch check` in CI) gets the same diagnostics:
+
+```json
+{
+  "diagnostics": {
+    "suppressGroups": ["Libraries/Vendor"],
+    "autoDeclaredGlobalsPrefixes": ["GMLive_"],
+    "deprecated": "warning"
+  }
+}
+```
+
+The server combines them with the client's settings: levels the client sets take precedence, and the lists (`suppressGroups`, `autoDeclaredGlobalsPrefixes`) are combined. So clients should only send the levels a user has actually set. The server follows changes to `stitch.config.json` like other project files.
+
 ## Features
 
 - **Diagnostics** for every GML file in the project, kept up to date as files change. They include project-wide ones like unused functions. The optional checks (`missingDocs`, `mixedOperators`, `argumentEvaluationOrder`) and the severities of `argumentTypes` and `deprecated` (uses of deprecated functions, tagged so editors can strike them through) are set in the settings. So are asset-tree folders whose files get no diagnostics (`suppressGroups`).
@@ -54,7 +68,7 @@ Settings can be changed on a running server with `workspace/didChangeConfigurati
 - **Go to definition and type definition.**
   - `event_inherited()` goes to the same event in the nearest ancestor that has it.
   - Assets go to their main file (an object's Create event, a shader's fragment shader, a sound's audio file, ...).
-- **References and rename.** Built-ins and assets can't be renamed; the error says why.
+- **References and rename.** Built-ins, assets and variables defined in the object editor can't be renamed; the error says why. (Rename assets with `stitch/assetRenameEdits`, or with `renameAsset()` from this package, which also renames their files.)
 - **Semantic tokens and workspace symbols.** Workspace symbols include assets, and the local variables of the file in the active editor (which the client reports with `stitch/activeDocument`).
 - **Formatting** with `@bscotch/gml-formatter` (the `bscotch` preset by default, or `standard`). Files with syntax errors are left alone.
 

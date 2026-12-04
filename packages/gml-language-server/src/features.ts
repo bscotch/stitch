@@ -48,6 +48,7 @@ import {
   type SymbolInfo,
 } from './protocol.ts';
 import type { ProjectSession } from './session.ts';
+import { withProjectSettings } from './settings.ts';
 import { pathToUri } from './uri.ts';
 
 //#region Positions
@@ -110,13 +111,17 @@ export function diagnosticOptions(
   };
 }
 
-/** Whether a file is in a folder whose diagnostics are suppressed */
+/**
+ * Whether a file is in a folder whose diagnostics are suppressed (by the
+ * settings, or by the project's `stitch.config.json`)
+ */
 export function isSuppressed(
   session: ProjectSession,
   fileId: string,
   settings: GmlServerSettings,
 ): boolean {
-  const groups = settings.diagnostics?.suppressGroups;
+  const groups = withProjectSettings(session.project, settings).diagnostics
+    ?.suppressGroups;
   if (!groups?.length) return false;
   const assetName = session.sourceFile(fileId)?.asset;
   const asset = assetName ? session.project.getAsset(assetName) : undefined;
@@ -128,12 +133,13 @@ export function diagnostics(
   fileId: string,
   settings: GmlServerSettings,
 ): Diagnostic[] {
-  if (isSuppressed(session, fileId, settings)) return [];
+  const effective = withProjectSettings(session.project, settings);
+  if (isSuppressed(session, fileId, effective)) return [];
   const lines = linesOf(session, fileId);
   return fileDiagnostics(
     session.analyzer,
     fileId,
-    diagnosticOptions(settings),
+    diagnosticOptions(effective),
   ).map((d) => ({
     range: rangeOf(lines, d.start, d.end),
     severity: severities[d.severity],

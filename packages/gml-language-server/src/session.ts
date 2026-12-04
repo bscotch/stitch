@@ -19,10 +19,15 @@ import {
 } from '@bscotch/gml-parser';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { effectiveDiagnostics } from './settings.ts';
 
 export interface SessionOptions {
   /** `GmlSpec.xml` files (default: the bundled spec) */
   specs?: string[];
+  /**
+   * Undeclared variables with these prefixes are treated as globals. Those
+   * in the project's `stitch.config.json` are added.
+   */
   autoDeclareGlobalsPrefixes?: string[];
   /** The text of a file that is open in the editor, if it is open */
   openText?: (file: string) => string | undefined;
@@ -56,6 +61,12 @@ export class ProjectSession {
   readonly analyzer: GmlAnalyzer;
   readonly queries: GmlQueries;
   readonly options: SessionOptions;
+  /**
+   * The prefixes of undeclared variables treated as globals: those in the
+   * options, and those in the project's `stitch.config.json` when the
+   * session was opened. (Changing them requires a new session.)
+   */
+  autoDeclareGlobalsPrefixes: string[] = [];
   /** The project's GML files, by lower-cased id */
   protected sourceFiles = new Map<string, SourceFile>();
   protected structureDirty = false;
@@ -86,10 +97,15 @@ export class ProjectSession {
       GameMakerProject.open(yypPath),
       Promise.all(specSources.map((s) => readGmlSpec(s))),
     ]);
+    const autoDeclareGlobalsPrefixes = effectiveDiagnostics(
+      project.config.diagnostics,
+      { autoDeclaredGlobalsPrefixes: options.autoDeclareGlobalsPrefixes },
+    ).autoDeclaredGlobalsPrefixes;
     const analyzer = new GmlAnalyzer(new NativeTable(specs), {
-      autoDeclareGlobalsPrefixes: options.autoDeclareGlobalsPrefixes,
+      autoDeclareGlobalsPrefixes,
     });
     const session = new ProjectSession(project, analyzer, options);
+    session.autoDeclareGlobalsPrefixes = autoDeclareGlobalsPrefixes ?? [];
     session.listen();
     session.structureDirty = true;
     await session.update();

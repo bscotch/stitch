@@ -120,6 +120,82 @@
       },
       "additionalProperties": {},
       "description": "Styling rules for the game's STDOUT/STDERR for compatible runners"
+    },
+    "diagnostics": {
+      "type": "object",
+      "properties": {
+        "suppressGroups": {
+          "description": "Asset-tree folders (e.g. `Libraries/Vendor`) whose GML files get no diagnostics, along with their subfolders. Combined with any set in the editor.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "autoDeclaredGlobalsPrefixes": {
+          "description": "Undeclared variables whose names start with one of these prefixes are assumed to be globals declared elsewhere (e.g. by an extension), instead of being reported. Combined with any set in the editor.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "missingDocs": {
+          "description": "Report global functions, constructors, etc. without doc comments. Default: off.",
+          "type": "string",
+          "enum": [
+            "off",
+            "hint",
+            "info",
+            "warning",
+            "error"
+          ]
+        },
+        "mixedOperators": {
+          "description": "Report mixed operators without parentheses (e.g. `a && b || c`). Default: off.",
+          "type": "string",
+          "enum": [
+            "off",
+            "hint",
+            "info",
+            "warning",
+            "error"
+          ]
+        },
+        "argumentEvaluationOrder": {
+          "description": "Report calls where more than one argument has side effects (GameMaker does not guarantee the order they run in). Default: off.",
+          "type": "string",
+          "enum": [
+            "off",
+            "hint",
+            "info",
+            "warning",
+            "error"
+          ]
+        },
+        "argumentTypes": {
+          "description": "Report arguments whose types clearly don't match the parameter. Default: warning.",
+          "type": "string",
+          "enum": [
+            "off",
+            "hint",
+            "info",
+            "warning",
+            "error"
+          ]
+        },
+        "deprecated": {
+          "description": "Report uses of deprecated functions, variables and constants. Default: hint.",
+          "type": "string",
+          "enum": [
+            "off",
+            "hint",
+            "info",
+            "warning",
+            "error"
+          ]
+        }
+      },
+      "additionalProperties": {},
+      "description": "Diagnostic (problem-reporting) settings shared by everyone working on the project, used by Stitch's language server (including Stitch for VSCode) and `stitch check`. Levels set in the editor, or with `stitch check --rule`, take precedence."
     }
   },
   "additionalProperties": {},

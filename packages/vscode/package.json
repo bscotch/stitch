@@ -409,7 +409,7 @@
         },
         "stitch.diagnostics.autoDeclaredGlobalsPatterns": {
           "title": "Prefixes for auto-declared globals",
-          "description": "Variables with these prefixes will be automatically declared as globals if they are't declared in the user code.",
+          "description": "Variables with these prefixes will be automatically declared as globals if they aren't declared in the user code. Combined with the `diagnostics.autoDeclaredGlobalsPrefixes` in the project's stitch.config.json, if any.",
           "type": "array",
           "items": {
             "type": "string"
@@ -426,11 +426,11 @@
             ]
           },
           "default": [],
-          "description": "Add asset groups (folders) to this list to suppress diagnostics from assets in these groups. Specify groups using their full path."
+          "description": "Add asset groups (folders) to this list to suppress diagnostics from assets in these groups. Specify groups using their full path. Combined with the `diagnostics.suppressGroups` in the project's stitch.config.json, if any."
         },
         "stitch.diagnostics.argumentEvaluationOrder": {
           "title": "Argument evaluation order",
-          "description": "Report function calls where more than one argument calls a function or has side effects. GameMaker's argument evaluation order can vary by platform.",
+          "description": "Report function calls where more than one argument calls a function or has side effects. GameMaker's argument evaluation order can vary by platform. When set, overrides `diagnostics.argumentEvaluationOrder` in the project's stitch.config.json.",
           "type": "string",
           "enum": [
             "off",
@@ -443,7 +443,7 @@
         },
         "stitch.diagnostics.argumentTypes": {
           "title": "Argument types",
-          "description": "Report function arguments whose type clearly doesn't match the parameter's documented type.",
+          "description": "Report function arguments whose type clearly doesn't match the parameter's documented type. When set, overrides `diagnostics.argumentTypes` in the project's stitch.config.json.",
           "type": "string",
           "enum": [
             "off",
@@ -456,7 +456,7 @@
         },
         "stitch.diagnostics.deprecated": {
           "title": "Deprecated functions and variables",
-          "description": "Report uses of deprecated built-in functions, variables and constants, and of project symbols marked with `@deprecated`. As a hint, they're shown with a strikethrough.",
+          "description": "Report uses of deprecated built-in functions, variables and constants, and of project symbols marked with `@deprecated`. As a hint, they're shown with a strikethrough. When set, overrides `diagnostics.deprecated` in the project's stitch.config.json.",
           "type": "string",
           "enum": [
             "off",
@@ -469,7 +469,7 @@
         },
         "stitch.diagnostics.missingDocs": {
           "title": "Missing documentation",
-          "description": "Report global functions, constructors, enums, macros and global variables that have no doc comment.",
+          "description": "Report global functions, constructors, enums, macros and global variables that have no doc comment. When set, overrides `diagnostics.missingDocs` in the project's stitch.config.json.",
           "type": "string",
           "enum": [
             "off",
@@ -482,7 +482,7 @@
         },
         "stitch.diagnostics.mixedOperators": {
           "title": "Mixed operators without parentheses",
-          "description": "Report expressions that mix operators of different precedence without parentheses (e.g. `a || b && c`). GameMaker's operator precedence can vary by platform.",
+          "description": "Report expressions that mix operators of different precedence without parentheses (e.g. `a || b && c`). GameMaker's operator precedence can vary by platform. When set, overrides `diagnostics.mixedOperators` in the project's stitch.config.json.",
           "type": "string",
           "enum": [
             "off",

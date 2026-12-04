@@ -25,6 +25,12 @@ export {
   type GmlServerHost,
 } from './server.ts';
 export { ProjectSession, type SessionOptions } from './session.ts';
+export {
+  effectiveDiagnostics,
+  withProjectSettings,
+  type DiagnosticsConfig,
+  type DiagnosticsSettings,
+} from './settings.ts';
 export { pathToUri, uriToPath } from './uri.ts';
 
 /**

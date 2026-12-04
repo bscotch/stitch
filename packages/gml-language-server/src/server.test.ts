@@ -726,6 +726,59 @@ describe('GmlLanguageServer', function () {
       p.diagnostics.some((d) => d.code === 'missing-docs'),
     );
   });
+
+  it("applies the project's settings from stitch.config.json", async function () {
+    const file = 'scripts/Reactions/Reactions.gml';
+    const configFile = path.join(client.dir, 'stitch.config.json');
+    const original = await fs.readFile(configFile, 'utf8');
+    const setConfig = async (diagnostics: object) => {
+      await fs.writeFile(
+        configFile,
+        JSON.stringify({ ...JSON.parse(original), diagnostics }),
+      );
+      await client.connection.sendNotification(
+        'workspace/didChangeWatchedFiles',
+        { changes: [{ uri: client.uri('stitch.config.json'), type: 2 }] },
+      );
+    };
+    const setSettings = (diagnostics: object) =>
+      client.connection.sendNotification('workspace/didChangeConfiguration', {
+        settings: { diagnostics },
+      });
+    const hasMissingDocs = (p: { diagnostics: { code?: unknown }[] }) =>
+      p.diagnostics.some((d) => d.code === 'missing-docs');
+    try {
+      await setSettings({});
+      await client.waitForDiagnostics(file, (p) => !hasMissingDocs(p));
+      await setConfig({ missingDocs: 'warning' });
+      await client.waitForDiagnostics(file, hasMissingDocs);
+      // The editor's levels take precedence
+      await setSettings({ missingDocs: 'off' });
+      await client.waitForDiagnostics(file, (p) => !hasMissingDocs(p));
+      await setConfig({ suppressGroups: ['Scripts'] });
+      await client.waitForDiagnostics(file, (p) => p.diagnostics.length === 0);
+
+      // Auto-declared globals change the analysis
+      const other = 'objects/o_object/Step_0.gml';
+      await client.open(other, 'var x = zz_from_extension;');
+      const undeclared = (p: { diagnostics: { message: unknown }[] }) =>
+        p.diagnostics.some((d) =>
+          String(d.message).includes('zz_from_extension'),
+        );
+      await client.waitForDiagnostics(other, undeclared);
+      await setConfig({ autoDeclaredGlobalsPrefixes: ['zz_'] });
+      await client.waitForDiagnostics(other, (p) => !undeclared(p));
+      await client.connection.sendNotification('textDocument/didClose', {
+        textDocument: { uri: client.uri(other) },
+      });
+    } finally {
+      await fs.writeFile(configFile, original);
+      await client.connection.sendNotification(
+        'workspace/didChangeWatchedFiles',
+        { changes: [{ uri: client.uri('stitch.config.json'), type: 2 }] },
+      );
+    }
+  });
 });
 
 describe('GmlLanguageServer, for clients without project support', function () {

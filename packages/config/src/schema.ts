@@ -72,6 +72,53 @@ export const gameConsoleStyleSchema = z
     "Styling rules for the game's STDOUT/STDERR for compatible runners",
   );
 
+const diagnosticLevel = z.enum(['off', 'hint', 'info', 'warning', 'error']);
+
+export type DiagnosticsConfig = z.infer<typeof diagnosticsConfigSchema>;
+export const diagnosticsConfigSchema = z
+  .looseObject({
+    suppressGroups: z
+      .array(z.string())
+      .optional()
+      .describe(
+        'Asset-tree folders (e.g. `Libraries/Vendor`) whose GML files get no diagnostics, along with their subfolders. Combined with any set in the editor.',
+      ),
+    autoDeclaredGlobalsPrefixes: z
+      .array(z.string())
+      .optional()
+      .describe(
+        'Undeclared variables whose names start with one of these prefixes are assumed to be globals declared elsewhere (e.g. by an extension), instead of being reported. Combined with any set in the editor.',
+      ),
+    missingDocs: diagnosticLevel
+      .optional()
+      .describe(
+        'Report global functions, constructors, etc. without doc comments. Default: off.',
+      ),
+    mixedOperators: diagnosticLevel
+      .optional()
+      .describe(
+        'Report mixed operators without parentheses (e.g. `a && b || c`). Default: off.',
+      ),
+    argumentEvaluationOrder: diagnosticLevel
+      .optional()
+      .describe(
+        'Report calls where more than one argument has side effects (GameMaker does not guarantee the order they run in). Default: off.',
+      ),
+    argumentTypes: diagnosticLevel
+      .optional()
+      .describe(
+        "Report arguments whose types clearly don't match the parameter. Default: warning.",
+      ),
+    deprecated: diagnosticLevel
+      .optional()
+      .describe(
+        'Report uses of deprecated functions, variables and constants. Default: hint.',
+      ),
+  })
+  .describe(
+    "Diagnostic (problem-reporting) settings shared by everyone working on the project, used by Stitch's language server (including Stitch for VSCode) and `stitch check`. Levels set in the editor, or with `stitch check --rule`, take precedence.",
+  );
+
 export type StitchConfig = z.infer<typeof stitchConfigSchema>;
 export const stitchConfigSchema = z
   .looseObject({
@@ -115,6 +162,7 @@ export const stitchConfigSchema = z
         'Rules for creating new sound resources, followed by supported Stitch utilities.',
       ),
     gameConsoleStyle: gameConsoleStyleSchema.optional(),
+    diagnostics: diagnosticsConfigSchema.optional(),
   })
   .describe(
     'Stitch configuration schema. Stitch utilities may support subsets of this configuration.',

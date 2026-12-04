@@ -207,14 +207,19 @@ class StitchConfig {
   get gmlSpecPaths(): string[] {
     return this.config.get<string[]>('gameMaker.gmlSpecPaths') || [];
   }
-  protected diagnosticLevel(
-    key: string,
-    fallback: DiagnosticLevel,
-  ): DiagnosticLevel {
-    const value = this.config.get<string>(`diagnostics.${key}`);
+  /**
+   * A diagnostic level, if set in the user or workspace settings. (If not,
+   * the project's stitch.config.json or the server's default applies.)
+   */
+  protected diagnosticLevel(key: string): DiagnosticLevel | undefined {
+    const setting = this.config.inspect<string>(`diagnostics.${key}`);
+    const value =
+      setting?.workspaceFolderValue ??
+      setting?.workspaceValue ??
+      setting?.globalValue;
     return ['error', 'warning', 'info', 'hint', 'off'].includes(value!)
       ? (value as DiagnosticLevel)
-      : fallback;
+      : undefined;
   }
   get enableGmlFormatting(): boolean {
     return this.config.get<boolean>('gml.format.enable') ?? true;
@@ -230,14 +235,14 @@ class StitchConfig {
       diagnostics: {
         suppressGroups: this.suppressDiagnosticsInGroups,
         autoDeclaredGlobalsPrefixes: this.autoDeclaredGlobalsPrefixes,
-        missingDocs: this.diagnosticLevel('missingDocs', 'off'),
-        mixedOperators: this.diagnosticLevel('mixedOperators', 'off'),
+        // (Combined with the project's stitch.config.json by the server)
+        missingDocs: this.diagnosticLevel('missingDocs'),
+        mixedOperators: this.diagnosticLevel('mixedOperators'),
         argumentEvaluationOrder: this.diagnosticLevel(
           'argumentEvaluationOrder',
-          'off',
         ),
-        argumentTypes: this.diagnosticLevel('argumentTypes', 'warning'),
-        deprecated: this.diagnosticLevel('deprecated', 'hint'),
+        argumentTypes: this.diagnosticLevel('argumentTypes'),
+        deprecated: this.diagnosticLevel('deprecated'),
       },
       format: { preset: this.gmlFormatPreset },
       completion: {

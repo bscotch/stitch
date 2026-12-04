@@ -141,7 +141,7 @@ Some extra checks are off by default. Turn them on (and choose how severe they a
 - `stitch.diagnostics.mixedOperators`: operators of different precedence mixed without parentheses, like `a || b && c`. GameMaker's operator precedence can vary by platform.
 - `stitch.diagnostics.argumentEvaluationOrder`: calls where more than one argument calls a function or has other side effects. GameMaker's argument evaluation order can vary by platform.
 
-You can also change the severity of argument-type problems (`stitch.diagnostics.argumentTypes`), skip diagnostics for whole folders of the asset tree (`stitch.diagnostics.suppressGroups`, or "Suppress Diagnostics" in a folder's context menu), and treat undeclared variables with certain prefixes as declared (`stitch.diagnostics.autoDeclaredGlobalsPatterns`).
+You can also change the severity of argument-type problems (`stitch.diagnostics.argumentTypes`), skip diagnostics for whole folders of the asset tree (`stitch.diagnostics.suppressGroups`, or "Suppress Diagnostics" in a folder's context menu), and treat undeclared variables with certain prefixes as declared (`stitch.diagnostics.autoDeclaredGlobalsPatterns`). To share these settings with everyone working on a project (and with `stitch check`), put them in the `diagnostics` section of the project's `stitch.config.json` instead, e.g. `{"diagnostics": {"suppressGroups": ["Libraries/Vendor"], "deprecated": "warning"}}`. Levels set in VSCode take precedence over the project's, and folder and prefix lists are combined.
 
 To silence specific diagnostics, use a comment:
 

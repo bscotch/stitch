@@ -53,6 +53,7 @@ import {
   type SymbolInfoParams,
 } from './protocol.ts';
 import { ProjectSession } from './session.ts';
+import { withProjectSettings } from './settings.ts';
 import { pathToUri, uriToPath } from './uri.ts';
 
 /** How long to wait after the last change before re-checking every file's diagnostics */
@@ -77,6 +78,8 @@ export class GmlLanguageServer {
   /** Whether to watch the project's files (instead of relying on the client) */
   protected watchFiles = false;
   protected stopWatching: (() => void) | undefined;
+  /** Stops following the project's `stitch.config.json` */
+  protected stopFollowingConfig: (() => void) | undefined;
   protected settings: GmlServerSettings = {};
   /** When each file was last edited in the editor (ms since epoch), by id */
   protected recentEdits = new Map<string, number>();
@@ -163,8 +166,12 @@ export class GmlLanguageServer {
         }
         this.session?.dispose();
         this.stopWatching?.();
+        this.stopFollowingConfig?.();
         this.session = session;
         if (this.watchFiles) this.stopWatching = session.project.watch();
+        this.stopFollowingConfig = session.project.on('configChanged', () =>
+          this.applySettings(),
+        );
         this.status({
           state: 'ready',
           files: session.fileIds.length,
@@ -214,6 +221,7 @@ export class GmlLanguageServer {
   dispose() {
     this.disposed = true;
     this.stopWatching?.();
+    this.stopFollowingConfig?.();
     clearTimeout(this.updateTimer);
     clearTimeout(this.fullDiagnosticsTimer);
     this.session?.dispose();
@@ -332,16 +340,25 @@ export class GmlLanguageServer {
   //#region Settings
 
   protected async changeSettings(settings: GmlServerSettings) {
-    const before = JSON.stringify(
-      this.settings.diagnostics?.autoDeclaredGlobalsPrefixes ?? [],
-    );
     this.settings = settings ?? {};
-    const after = JSON.stringify(
-      this.settings.diagnostics?.autoDeclaredGlobalsPrefixes ?? [],
-    );
-    if (before !== after && this.options) {
+    await this.applySettings();
+  }
+
+  /**
+   * Apply changes to the settings, or to the project's own settings (in its
+   * `stitch.config.json`)
+   */
+  protected async applySettings() {
+    const session = await this.loading;
+    if (!session || session !== this.session) return;
+    const prefixes =
+      withProjectSettings(session.project, this.settings).diagnostics
+        ?.autoDeclaredGlobalsPrefixes ?? [];
+    if (
+      JSON.stringify(prefixes) !==
+      JSON.stringify(session.autoDeclareGlobalsPrefixes)
+    ) {
       // Changes how files are checked, so start over
-      await this.loading;
       await this.load();
       return;
     }

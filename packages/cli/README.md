@@ -75,7 +75,7 @@ stitch format
 stitch format --check o_player Gameplay
 ```
 
-`check` takes asset names, asset-tree groups (which include everything in their subgroups) and paths to GML files. It prints problems as `file:line:column severity code: message`. It exits with 1 if there are errors (or more warnings than `--max-warnings`). Optional checks are turned on or set with `--rule <code>=<level>`, for `deprecated`, `argument-type`, `missing-docs`, `mixed-operators` and `argument-evaluation-order`.
+`check` takes asset names, asset-tree groups (which include everything in their subgroups) and paths to GML files. It prints problems as `file:line:column severity code: message`. It exits with 1 if there are errors (or more warnings than `--max-warnings`). Optional checks are turned on or set with `--rule <code>=<level>`, for `deprecated`, `argument-type`, `missing-docs`, `mixed-operators` and `argument-evaluation-order`. Settings in the `diagnostics` section of the project's `stitch.config.json` (the same ones the [language server](https://www.npmjs.com/package/@bscotch/gml-language-server) and Stitch for VSCode use) apply too: `--rule` overrides its levels, and `--suppress-group` and `--auto-declared-prefix` add to its lists.
 
 ### Inspecting and changing a project
 

@@ -142,6 +142,10 @@ export const checkCommand: Command = {
     'paths relative to the project folder.',
     '',
     'Exits with 1 if there are errors (or more warnings than --max-warnings).',
+    '',
+    "Uses the `diagnostics` settings in the project's stitch.config.json.",
+    '--rule overrides its levels; --suppress-group and --auto-declared-prefix',
+    'add to its lists.',
   ].join('\n'),
   options: {
     rule: {
