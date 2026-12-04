@@ -77,6 +77,28 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/cli:
+    dependencies:
+      '@bscotch/gamemaker-project':
+        specifier: workspace:*
+        version: link:../gamemaker-project
+      '@bscotch/gml-formatter':
+        specifier: workspace:*
+        version: link:../gml-formatter
+      '@bscotch/gml-language-server':
+        specifier: workspace:*
+        version: link:../gml-language-server
+      '@bscotch/gml-parser':
+        specifier: workspace:*
+        version: link:../parser
+      '@bscotch/stitch-launcher':
+        specifier: workspace:*
+        version: link:../launcher
+    devDependencies:
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/config:
     dependencies:
       '@bscotch/yy':

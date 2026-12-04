@@ -1,0 +1,115 @@
+# Stitch CLI (`@bscotch/stitch`)
+
+Command-line tools for GameMaker projects and GML (GameMaker Language) code:
+
+- Look up GameMaker's built-in functions, variables and constants, matching your project's runtime.
+- Check a project's GML for problems (the same ones the [Stitch VSCode extension](https://marketplace.visualstudio.com/items?itemName=bscotch.bscotch-stitch-vscode) shows), e.g. in build scripts or continuous integration servers.
+- Format GML files.
+- Describe a project's functions, constructors and objects (including objects' events and inherited variables).
+- Create scripts, objects and object events safely, without editing `.yy`/`.yyp` files by hand.
+- Run the GML language server for any LSP-capable editor.
+
+```sh
+# Install globally to use it anywhere
+npm install --global @bscotch/stitch
+stitch --help
+```
+
+Requires Node.js 22 or later.
+
+> [!NOTE]
+> Versions 11 and earlier of `@bscotch/stitch` were a different, long-unmaintained tool for managing GameMaker projects. Version 12 is a complete replacement with different commands.
+
+## Choosing the project
+
+By default the CLI tries to find the most sensible GameMaker project based on your working directory, but you can specify it with `--project <path>` (`-p`), setting the path to a `.yyp` file or a folder containing one (recursive).
+
+## Built-ins and runtimes
+
+Built-in functions come from the `GmlSpec.xml` files of a game project's GameMaker runtime, so they match what that runtime supports. Stitch makes a best-guess for which runtime is the correct one for your project based on its last-used IDE version (which you can override via the `runtimeVersion` field in its `stitch.config.json`).
+
+If the runtime isn't installed, no project is found, or the official spec can't be found for any other reason, the spec bundled with Stitch is used instead. To use other specs, pass `--spec <file>` (repeatable), or set the `STITCH_GML_SPEC_PATHS` environment variable. It takes a list of spec files, runtime folders or folders of runtimes, separated like `PATH`.
+
+## Commands
+
+Run `stitch <command> --help` for each command's options. Most commands take `--json` for machine-readable output.
+
+### Built-in reference
+
+```sh
+# Search the docs for both "sort" and "array" (every word must appear in the found name or description)
+stitch docs search sort array
+# Search using a wildcard
+stitch docs search "string_*"
+# Constrain search to a particular kind of symbol
+stitch docs search --kind constant blend mode
+# Functions by the types they take or return (words are then optional)
+stitch docs search --takes Array
+stitch docs search --returns Asset.GMSprite
+# Show docs for a collection of exact symbols
+stitch docs show array_sort instance_create_layer
+# Create a folder of Markdown files describing each built-in symbol
+stitch docs export docs/gml-reference
+```
+
+Deprecated built-ins are left out of searches unless you pass `--deprecated`.
+
+Types given to `--takes` and `--returns` (in `docs search` and `functions`) match any parameter or return type that mentions them. `Array` matches `Array<Real>`; `Asset` and `Asset.*` match `Asset.GMSprite`; `Asset.GMSprite` also matches `Array<Asset.GMSprite>`. Untyped parameters never match.
+
+### Checking and formatting
+
+A `check` runs diagnostics on a GameMaker project, identifying potential errors as well as more minor concerns.
+
+```sh
+# Check the whole project
+stitch check
+# Check specific assets, and asset-tree groups (including their subgroups)
+# (the whole project is still analyzed, we just get relevant things back)
+stitch check o_player Gameplay/Inventory
+stitch check --min-severity warning --rule deprecated=warning --max-warnings 0
+# Format every GML file in the project
+stitch format
+# Same targets as `check`, plus any .gml file
+stitch format --check o_player Gameplay
+```
+
+`check` takes asset names, asset-tree groups (which include everything in their subgroups) and paths to GML files. It prints problems as `file:line:column severity code: message`. It exits with 1 if there are errors (or more warnings than `--max-warnings`). Optional checks are turned on or set with `--rule <code>=<level>`, for `deprecated`, `argument-type`, `missing-docs`, `mixed-operators` and `argument-evaluation-order`.
+
+### Inspecting and changing a project
+
+```sh
+# Get everything making up an object called `o_player`:
+# Parents, children, events and their files, variables (including inherited)
+stitch symbol o_player
+# Get a function's signatures, docs, location of its # definition, reference counts
+stitch symbol Inventory array_push
+# The project's functions and constructors (and built-ins) by type
+stitch functions --takes Asset.GMSprite
+stitch functions "inventory_*" --project-only  # ... or by name
+stitch assets --kind objects
+# Object event labels and file names
+stitch events
+
+# Create a Script called `Inventory` within the `Systems` group
+stitch create script Systems/Inventory
+stitch create object Enemies/o_bat --parent o_enemy --event Step --event "Draw GUI"
+stitch object add-event o_bat "Alarm 0" Collision_o_wall
+stitch object set-parent o_bat o_enemy
+```
+
+Commands that create assets print the paths of the GML files they create. Asset paths are the asset-tree folder followed by the name. Missing folders are created.
+
+> [!TIP]
+> The GameMaker IDE notices changes made outside it but sometimes gets wonky when there are a LOT of them: close the project in the IDE first if you're making lots of changes with the CLI.
+
+### Language server
+
+```sh
+stitch lsp
+```
+
+This runs [`@bscotch/gml-language-server`](https://www.npmjs.com/package/@bscotch/gml-language-server) over stdio. Clients don't need to pass any initialization options: the server finds the project from the workspace folder and the built-ins from the project's runtime. It watches the project's files itself if the client doesn't.
+
+## API
+
+The functions behind the commands are exported too: `checkProject()`, `loadSpecs()`, `renderReference()`, and more. The built-in reference itself (`referenceEntries()`, `searchReference()`, ...) comes from [`@bscotch/gml-parser`](https://www.npmjs.com/package/@bscotch/gml-parser).

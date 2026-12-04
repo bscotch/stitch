@@ -1,0 +1,507 @@
+/**
+ * Commands that inspect and change a project's assets: `stitch symbol`,
+ * `stitch assets`, `stitch events`, `stitch create ...` and
+ * `stitch object ...`.
+ */
+import {
+  GameMakerProjectError,
+  objectEvents,
+  type Asset,
+  type AssetKind,
+  type GameMakerProject,
+} from '@bscotch/gamemaker-project';
+import { ProjectSession } from '@bscotch/gml-language-server';
+import {
+  formatUnion,
+  ids,
+  type Location,
+  type SymbolEntry,
+} from '@bscotch/gml-parser';
+import path from 'node:path';
+import {
+  jsonOption,
+  printJson,
+  projectOption,
+  specOption,
+  type Command,
+} from '../command.ts';
+import {
+  CliError,
+  findProject,
+  findProjectSpecs,
+  openProject,
+} from '../context.ts';
+
+const projectValue = (values: Record<string, unknown>) => ({
+  project: values.project as string | undefined,
+});
+
+/** A project-relative POSIX path */
+function rel(project: GameMakerProject, file: string): string {
+  return path.relative(project.dir, file).split(path.sep).join('/');
+}
+
+//#region symbol
+
+interface SymbolReport {
+  name: string;
+  kind: string;
+  builtIn: boolean;
+  declarations: string[];
+  description: string[];
+  /** `file:line` */
+  definedAt?: string;
+  references: number;
+  object?: ObjectReport;
+  members?: MemberReport[];
+}
+
+interface MemberReport {
+  name: string;
+  type: string;
+  static?: boolean;
+  /** For object variables, the object that declares it */
+  declaredBy?: string;
+  definedAt?: string;
+}
+
+interface ObjectReport {
+  /** Nearest first */
+  ancestors: string[];
+  children: string[];
+  sprite?: string;
+  events: { event: string; label: string; file: string }[];
+  variables: MemberReport[];
+}
+
+export function locate(session: ProjectSession, loc: Location | undefined) {
+  if (!loc) return undefined;
+  const lines = session.analyzer.getFile(loc.file)?.lines;
+  // (Variables defined in the object editor are declared in yy files)
+  if (!lines) return loc.file;
+  return `${loc.file}:${lines.positionAt(loc.start).line + 1}`;
+}
+
+function memberReports(
+  session: ProjectSession,
+  members: SymbolEntry[],
+): MemberReport[] {
+  return members
+    .filter((m) => !m.native && m.kind !== 'parameter')
+    .map((m) => ({
+      name: m.name,
+      type: m.type.length ? formatUnion(m.type) : 'Any',
+      static: m.static || undefined,
+      declaredBy: m.owner.startsWith('obj:')
+        ? m.owner.slice('obj:'.length)
+        : undefined,
+      definedAt: locate(session, m.def),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * An object's variables, including inherited ones. (Walks the ancestors
+ * explicitly: objects without code have no shape to inherit through.)
+ */
+function objectVariables(
+  session: ProjectSession,
+  asset: Asset,
+): MemberReport[] {
+  const seen = new Map<string, SymbolEntry>();
+  for (const object of [asset, ...session.project.getAncestors(asset)]) {
+    for (const member of session.queries.membersOf(
+      ids.objectShape(object.name),
+    )) {
+      if (!seen.has(member.name)) seen.set(member.name, member);
+    }
+  }
+  return memberReports(session, [...seen.values()]);
+}
+
+function describeSymbol(
+  session: ProjectSession,
+  symbol: SymbolEntry,
+): SymbolReport {
+  const queries = session.queries;
+  const { code, text } = queries.describe(symbol);
+  const report: SymbolReport = {
+    name: symbol.name,
+    kind:
+      symbol.kind === 'asset' ? `${symbol.assetKind ?? 'asset'}` : symbol.kind,
+    builtIn: !!symbol.native,
+    declarations: code,
+    description: text,
+    definedAt: locate(session, symbol.def),
+    references: queries.referencesTo(symbol.id).length,
+  };
+  const project = session.project;
+  if (symbol.kind === 'asset' && symbol.assetKind === 'objects') {
+    const asset = project.getAsset(symbol.name);
+    if (asset) {
+      report.definedAt = rel(project, asset.yyPath);
+      report.object = {
+        ancestors: project.getAncestors(asset).map((a) => a.name),
+        children: project
+          .getChildren(asset)
+          .map((a) => a.name)
+          .sort(),
+        sprite: asset.spriteName,
+        events: asset.listEvents().map((e) => ({
+          event: e.event.name,
+          label: e.event.label,
+          file: rel(project, e.file),
+        })),
+        variables: objectVariables(session, asset),
+      };
+    }
+  } else if (symbol.kind === 'asset') {
+    const asset = project.getAsset(symbol.name);
+    if (asset) report.definedAt = rel(project, asset.yyPath);
+  }
+  if (symbol.kind === 'constructor') {
+    const fn = session.analyzer.table.getFunction(symbol.fn);
+    if (fn?.constructs) {
+      report.members = memberReports(session, queries.membersOf(fn.constructs));
+    }
+  }
+  return report;
+}
+
+function formatSymbolReport(report: SymbolReport): string {
+  const lines = [
+    `${report.name} (${report.builtIn ? 'built-in ' : ''}${report.kind})`,
+  ];
+  for (const code of report.declarations) lines.push(`  ${code}`);
+  if (report.definedAt) lines.push(`  Defined at: ${report.definedAt}`);
+  if (!report.builtIn) lines.push(`  References: ${report.references}`);
+  const object = report.object;
+  if (object) {
+    lines.push(
+      `  Parent: ${object.ancestors.length ? object.ancestors.join(' → ') : '(none)'}`,
+    );
+    if (object.children.length) {
+      lines.push(`  Children: ${object.children.join(', ')}`);
+    }
+    if (object.sprite) lines.push(`  Sprite: ${object.sprite}`);
+    lines.push('  Events:');
+    for (const e of object.events) {
+      lines.push(`    ${e.label} (${e.event}): ${e.file}`);
+    }
+    if (!object.events.length) lines.push('    (none)');
+  }
+  const members = object?.variables ?? report.members;
+  if (members) {
+    lines.push(object ? '  Variables (including inherited):' : '  Members:');
+    for (const m of members) {
+      const where = [m.declaredBy, m.definedAt].filter(Boolean).join(', ');
+      lines.push(
+        `    ${m.static ? 'static ' : ''}${m.name}: ${m.type}${where ? `  (${where})` : ''}`,
+      );
+    }
+    if (!members.length) lines.push('    (none)');
+  }
+  for (const text of report.description) {
+    lines.push('', ...text.split('\n').map((l) => (l ? `  ${l}` : '')));
+  }
+  return lines.join('\n');
+}
+
+const symbol: Command = {
+  name: 'symbol',
+  args: '<names...>',
+  summary:
+    'Describe global symbols: functions, constructors, macros, enums, assets and built-ins.',
+  description: [
+    'Shows signatures, types, docs, where each is defined, and how often',
+    "it's referenced. For objects: their parents, children, events (with",
+    'their files), and instance variables, including inherited ones. For',
+    'constructors: the members of the structs they create.',
+  ].join('\n'),
+  options: { ...jsonOption, ...projectOption, ...specOption },
+  examples: ['stitch symbol o_player', 'stitch symbol Inventory array_push'],
+  async run({ positionals, values }) {
+    if (!positionals.length) throw new CliError('Give the names to describe.');
+    const yypPath = await findProject(projectValue(values));
+    const session = await ProjectSession.open(yypPath, {
+      specs:
+        (values.spec as string[] | undefined) ??
+        (await findProjectSpecs(yypPath)),
+    });
+    try {
+      const globals = session.queries.membersOf(ids.globalShape);
+      const byName = new Map<string, SymbolEntry>();
+      for (const g of globals) byName.set(g.name, g);
+      const byLowerName = new Map(
+        globals.map((g) => [g.name.toLowerCase(), g]),
+      );
+      const reports: SymbolReport[] = [];
+      const sections: string[] = [];
+      let missing = 0;
+      for (const name of positionals) {
+        const found = byName.get(name) ?? byLowerName.get(name.toLowerCase());
+        if (found) {
+          const report = describeSymbol(session, found);
+          reports.push(report);
+          sections.push(formatSymbolReport(report));
+          continue;
+        }
+        missing++;
+        const lower = name.toLowerCase();
+        const similar = globals
+          .filter((g) => g.name.toLowerCase().includes(lower))
+          .map((g) => g.name)
+          .sort((a, b) => a.length - b.length)
+          .slice(0, 10);
+        sections.push(
+          `"${name}" is not a global symbol in this project.${similar.length ? ` Similar: ${similar.join(', ')}` : ''}`,
+        );
+      }
+      if (values.json) printJson(reports);
+      else console.log(sections.join('\n\n'));
+      return missing ? 1 : 0;
+    } finally {
+      session.dispose();
+    }
+  },
+};
+
+//#endregion
+
+//#region assets and events
+
+const assetKinds = [
+  'animcurves',
+  'extensions',
+  'fonts',
+  'notes',
+  'objects',
+  'particles',
+  'paths',
+  'rooms',
+  'scripts',
+  'sequences',
+  'shaders',
+  'sounds',
+  'sprites',
+  'tilesets',
+  'timelines',
+] as const;
+
+const assets: Command = {
+  name: 'assets',
+  summary: "List the project's assets.",
+  options: {
+    kind: {
+      type: 'string',
+      placeholder: '<kind>',
+      description: `Only this kind: ${assetKinds.join(', ')}.`,
+    },
+    folder: {
+      type: 'string',
+      placeholder: '<path>',
+      description:
+        'Only assets in this asset-tree folder (e.g. Gameplay/Enemies).',
+    },
+    ...jsonOption,
+    ...projectOption,
+  },
+  examples: ['stitch assets --kind objects', 'stitch assets --folder UI'],
+  async run({ values }) {
+    const project = await openProject(projectValue(values));
+    let list: Asset[] = project.listAssets(
+      values.kind as AssetKind | undefined,
+    );
+    if (values.folder) {
+      list = list.filter((a) => a.isInFolder(values.folder as string));
+    }
+    list.sort(
+      (a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name),
+    );
+    const rows = list.map((a) => ({
+      name: a.name,
+      kind: a.kind,
+      folder: a.folder,
+      yy: rel(project, a.yyPath),
+    }));
+    if (values.json) printJson(rows);
+    else {
+      for (const r of rows) console.log(`${r.kind}\t${r.name}\t${r.folder}`);
+    }
+  },
+};
+
+const events: Command = {
+  name: 'events',
+  summary: 'List the object events, with their labels and file names.',
+  description:
+    'Collision events are named after the other object: `Collision_<object>`.',
+  options: { ...jsonOption },
+  run({ values }) {
+    if (values.json) {
+      printJson(objectEvents);
+      return Promise.resolve();
+    }
+    const width = Math.max(...objectEvents.map((e) => e.label.length));
+    for (const e of objectEvents) {
+      console.log(`${e.label.padEnd(width)}  ${e.name}.gml`);
+    }
+    console.log(
+      `${'Collision (<object>)'.padEnd(width)}  Collision_<object>.gml`,
+    );
+    return Promise.resolve();
+  },
+};
+
+//#endregion
+
+//#region Changing assets
+
+function reportCreated(
+  project: GameMakerProject,
+  json: unknown,
+  created: { asset?: string; files: string[] },
+) {
+  if (json) {
+    printJson({
+      asset: created.asset,
+      files: created.files.map((f) => rel(project, f)),
+    });
+    return;
+  }
+  for (const file of created.files) console.log(rel(project, file));
+}
+
+async function changeProject<T>(
+  values: Record<string, unknown>,
+  change: (project: GameMakerProject) => Promise<T>,
+): Promise<T> {
+  const project = await openProject(projectValue(values));
+  try {
+    return await change(project);
+  } catch (err) {
+    // Problems with the request (unknown asset, invalid name, ...)
+    if (err instanceof GameMakerProjectError) throw new CliError(err.message);
+    throw err;
+  }
+}
+
+const createScript: Command = {
+  name: 'create script',
+  args: '<asset path>',
+  summary: 'Create a script asset, and print its GML file.',
+  description:
+    'The asset path is the folder in the asset tree, then the name: `Folder/Sub/scr_name`. Missing folders are created.',
+  options: { ...jsonOption, ...projectOption },
+  examples: ['stitch create script Systems/Inventory/Inventory'],
+  async run({ positionals, values }) {
+    const [assetPath] = positionals;
+    if (!assetPath) throw new CliError('Give the asset path of the script.');
+    await changeProject(values, async (project) => {
+      const asset = await project.createScript(assetPath);
+      reportCreated(project, values.json, {
+        asset: asset.name,
+        files: [...asset.gmlFiles],
+      });
+    });
+  },
+};
+
+const createObject: Command = {
+  name: 'create object',
+  args: '<asset path>',
+  summary: 'Create an object asset, and print its event files.',
+  description:
+    'The asset path is the folder in the asset tree, then the name: `Folder/Sub/o_name`. Missing folders are created. Objects get a Create event, plus any given with --event.',
+  options: {
+    parent: {
+      type: 'string',
+      placeholder: '<object>',
+      description: 'The parent object.',
+    },
+    sprite: {
+      type: 'string',
+      placeholder: '<sprite>',
+      description: "The object's sprite.",
+    },
+    event: {
+      type: 'string',
+      multiple: true,
+      placeholder: '<event>',
+      description:
+        'Another event to add, by label (`Step`) or file name (`Step_0`) (repeatable). See `stitch events`.',
+    },
+    ...jsonOption,
+    ...projectOption,
+  },
+  examples: [
+    'stitch create object Enemies/o_bat --parent o_enemy --event Step --event "Draw GUI"',
+  ],
+  async run({ positionals, values }) {
+    const [assetPath] = positionals;
+    if (!assetPath) throw new CliError('Give the asset path of the object.');
+    await changeProject(values, async (project) => {
+      const asset = await project.createObject(assetPath, {
+        parent: values.parent as string | undefined,
+        sprite: values.sprite as string | undefined,
+      });
+      for (const event of (values.event as string[] | undefined) ?? []) {
+        await project.createObjectEvent(asset, event);
+      }
+      reportCreated(project, values.json, {
+        asset: asset.name,
+        files: asset.listEvents().map((e) => e.file),
+      });
+    });
+  },
+};
+
+const addEvent: Command = {
+  name: 'object add-event',
+  args: '<object> <events...>',
+  summary: 'Add events to an object, and print their files.',
+  description:
+    'Events are given by label (`Step`, `Draw GUI`, `Alarm 0`, `Collision (o_wall)`) or file name (`Step_0`, `Collision_o_wall`). See `stitch events`. Events the object already has are left as they are.',
+  options: { ...jsonOption, ...projectOption },
+  examples: ['stitch object add-event o_player Step "Draw GUI"'],
+  async run({ positionals, values }) {
+    const [object, ...eventNames] = positionals;
+    if (!object || !eventNames.length) {
+      throw new CliError('Give the object, then the events to add.');
+    }
+    await changeProject(values, async (project) => {
+      const files: string[] = [];
+      for (const event of eventNames) {
+        files.push(await project.createObjectEvent(object, event));
+      }
+      reportCreated(project, values.json, { asset: object, files });
+    });
+  },
+};
+
+const setParent: Command = {
+  name: 'object set-parent',
+  args: '<object> [<parent>]',
+  summary: "Set an object's parent (or remove it, if no parent is given).",
+  options: { ...projectOption },
+  examples: ['stitch object set-parent o_bat o_enemy'],
+  async run({ positionals, values }) {
+    const [object, parent] = positionals;
+    if (!object) throw new CliError('Give the object.');
+    await changeProject(values, (project) =>
+      project.setObjectParent(object, parent),
+    );
+  },
+};
+
+//#endregion
+
+export const projectCommands: Command[] = [
+  symbol,
+  assets,
+  events,
+  createScript,
+  createObject,
+  addEvent,
+  setParent,
+];
