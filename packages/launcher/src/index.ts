@@ -11,6 +11,12 @@ export {
 } from './lib/errors.ts';
 export { getReleasesFeed, normalizeVersion } from './lib/feed.ts';
 export {
+  findGmlSpecs,
+  findSpecFiles,
+  type FindGmlSpecsOptions,
+  type FoundGmlSpecs,
+} from './lib/gmlSpecs.ts';
+export {
   findIde,
   getIdeCacheInfo,
   listAvailableIdes,
