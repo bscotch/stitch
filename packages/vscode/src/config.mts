@@ -106,6 +106,12 @@ class StitchConfig {
   get autocompleteIgnoredPrefix() {
     return this.config.get<string | null>('editing.autocomplete.ignoredPrefix');
   }
+  get autocompleteRankByExpectedType() {
+    return this.config.get<boolean>(
+      'editing.autocomplete.rankByExpectedType',
+      true,
+    );
+  }
   get symbolsIncludeInstanceVars() {
     return (
       this.config.get<boolean>(
@@ -221,7 +227,10 @@ class StitchConfig {
         deprecated: this.diagnosticLevel('deprecated', 'hint'),
       },
       format: { preset: this.gmlFormatPreset },
-      completion: { ignoredPrefix: this.autocompleteIgnoredPrefix },
+      completion: {
+        ignoredPrefix: this.autocompleteIgnoredPrefix,
+        rankByExpectedType: this.autocompleteRankByExpectedType,
+      },
       workspaceSymbols: {
         includeInstanceVariables: this.symbolsIncludeInstanceVars,
         includeLocalVariables: this.symbolsIncludeLocalVars,

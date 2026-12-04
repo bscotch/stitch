@@ -29,6 +29,8 @@ There are a lot of ways you can support this project:
 
 Stitch provides Intellisense (auto-complete, hovertext, function signature helpers, go-to-definition, find-references, etc) for all built-in and user-defined symbols.
 
+Inside a function call's arguments, auto-complete lists first the suggestions whose type matches the parameter's type, e.g. your sprites first for `draw_sprite(`. Turn this off with the `stitch.editing.autocomplete.rankByExpectedType` setting.
+
 ### 📛 Renaming
 
 Since Stitch knows about all of your project's symbols, it can also rename them for you! Use the hotkey (`F2` by default) or the right-click context menu to "Rename" a symbol. Stitch will auto-rename all references to the symbol, including in JSDoc comments. (Built-in functions and variables can't be renamed.)
@@ -282,6 +284,8 @@ Since Stitch knows about all of your assets and code, it can find what the impor
 Stitch provides a tree view that mirrors the project resources in the GameMaker IDE. You can open it by clicking the Stitch icon in the Activity Bar. From there you can filter and open resources, add new ones, reorganize things, and so on.
 
 Stitch also provides support for symbol search <kbd><kbd>Ctrl</kbd>+<kbd>T</kbd></kbd> via the command palette, which finds where all of your project's globals are defined. It also finds your assets, the variables of your objects and constructors, and the local variables of the file you're editing, so you can find everything in one place. (See the `stitch.editing.workspaceSymbols.*` settings to change what's included.)
+
+To find functions by the types they work with, right-click a symbol and choose **Stitch: Find Functions That Take This Type** or **Stitch: Find Functions That Return This Type**. Or run **Stitch: Find Functions by Type…** from the command palette and type one (e.g. `Array`, `Asset.GMSprite`, or `Id.Ds*`). Picking one of your functions opens it, and picking a built-in inserts its name.
 
 Finally, the Intellisense features (go-to-definition, find-references, etc) make it easy to navigate the code in your project:
 

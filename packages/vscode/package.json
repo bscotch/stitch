@@ -306,6 +306,21 @@
         "title": "Stitch: Copy @self"
       },
       {
+        "command": "stitch.functions.findTaking",
+        "title": "Stitch: Find Functions That Take This Type",
+        "enablement": "stitch.projectCount > 0"
+      },
+      {
+        "command": "stitch.functions.findReturning",
+        "title": "Stitch: Find Functions That Return This Type",
+        "enablement": "stitch.projectCount > 0"
+      },
+      {
+        "command": "stitch.functions.findByType",
+        "title": "Stitch: Find Functions by Type…",
+        "enablement": "stitch.projectCount > 0"
+      },
+      {
         "command": "stitch.includedFiles.revealInExplorerView",
         "title": "Reveal in Explorer View"
       },
@@ -625,6 +640,12 @@
           ],
           "default": null,
           "description": "Variables with this prefix will be skipped in autocomplete suggestions, unless those variables are within the same scope or file as the active editor."
+        },
+        "stitch.editing.autocomplete.rankByExpectedType": {
+          "title": "Rank autocomplete by expected type",
+          "type": "boolean",
+          "default": true,
+          "description": "In a function call's arguments, list first the suggestions whose type matches the parameter's type (e.g. sprites for a sprite parameter)."
         },
         "stitch.editing.workspaceSymbols.includeInstanceVariables": {
           "title": "Include instance variables in workspace symbols",
@@ -1220,6 +1241,9 @@
         },
         {
           "command": "stitch.clean"
+        },
+        {
+          "command": "stitch.functions.findByType"
         }
       ],
       "editor/context": [
@@ -1237,6 +1261,16 @@
           "command": "stitch.types.copyAsJsdocSelf",
           "when": "resourceExtname == .gml",
           "group": "1_stitch@3"
+        },
+        {
+          "command": "stitch.functions.findTaking",
+          "when": "resourceExtname == .gml",
+          "group": "1_stitch@4"
+        },
+        {
+          "command": "stitch.functions.findReturning",
+          "when": "resourceExtname == .gml",
+          "group": "1_stitch@5"
         }
       ]
     },

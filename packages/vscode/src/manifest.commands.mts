@@ -489,6 +489,30 @@ export const commands = {
       group: '1_stitch@3',
     },
   },
+  'stitch.functions.findTaking': {
+    command: 'stitch.functions.findTaking',
+    title: 'Stitch: Find Functions That Take This Type',
+    enablement: when.hasProjects,
+    [$showInEditorContextMenu]: {
+      when: when.resourceIsGml,
+      group: '1_stitch@4',
+    },
+  },
+  'stitch.functions.findReturning': {
+    command: 'stitch.functions.findReturning',
+    title: 'Stitch: Find Functions That Return This Type',
+    enablement: when.hasProjects,
+    [$showInEditorContextMenu]: {
+      when: when.resourceIsGml,
+      group: '1_stitch@5',
+    },
+  },
+  'stitch.functions.findByType': {
+    command: 'stitch.functions.findByType',
+    title: 'Stitch: Find Functions by Type…',
+    enablement: when.hasProjects,
+    [$showInPalette]: true,
+  },
 
   //#region Included Files
   'stitch.includedFiles.revealInExplorerView': {

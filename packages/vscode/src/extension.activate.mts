@@ -6,6 +6,10 @@ import {
   createCopyAsJsdocTypeCallback,
   createCopyAsTypeCallback,
 } from './extension.copyType.mjs';
+import {
+  createFindFunctionsAtCursorCallback,
+  createFindFunctionsByTypeCallback,
+} from './extension.findFunctions.mjs';
 import { StitchYyFormatProvider } from './extension.formatting.mjs';
 import { registerGroups } from './extension.groups.mjs';
 import { StitchLauncherProvider } from './extension.launcher.mjs';
@@ -127,6 +131,18 @@ export async function activateStitchExtension(
       }
     }),
     registerCommand('stitch.types.copy', createCopyAsTypeCallback(workspace)),
+    registerCommand(
+      'stitch.functions.findTaking',
+      createFindFunctionsAtCursorCallback(workspace, 'takes'),
+    ),
+    registerCommand(
+      'stitch.functions.findReturning',
+      createFindFunctionsAtCursorCallback(workspace, 'returns'),
+    ),
+    registerCommand(
+      'stitch.functions.findByType',
+      createFindFunctionsByTypeCallback(workspace),
+    ),
     registerCommand(
       'stitch.types.copyAsJsdocSelf',
       createCopyAsJsdocSelfCallback(workspace),
