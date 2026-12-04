@@ -17,6 +17,8 @@ import {
   type Location,
   type SymbolEntry,
 } from '@bscotch/gml-parser';
+import { existsSync } from 'node:fs';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
   jsonOption,
@@ -463,6 +465,125 @@ const createObject: Command = {
   },
 };
 
+/** Every file in an asset's folder, its yy file first */
+async function assetFiles(asset: Asset): Promise<string[]> {
+  const entries = await fs.readdir(asset.dir, {
+    recursive: true,
+    withFileTypes: true,
+  });
+  const files = entries
+    .filter((e) => e.isFile())
+    .map((e) => path.join(e.parentPath, e.name))
+    .sort();
+  return [
+    asset.yyPath,
+    ...files.filter((f) => path.resolve(f) !== path.resolve(asset.yyPath)),
+  ];
+}
+
+const assetPathDescription =
+  'The asset path is the folder in the asset tree, then the name: `Folder/Sub/name`. Missing folders are created.';
+
+/** A command that creates an asset from a file, e.g. `create sprite` */
+function createFromFile(
+  kind: 'sprite' | 'sound',
+  fileDescription: string,
+  example: string,
+  create: (
+    project: GameMakerProject,
+    assetPath: string,
+    file: string,
+  ) => Promise<Asset>,
+): Command {
+  return {
+    name: `create ${kind}`,
+    args: '<asset path>',
+    summary: `Create a ${kind} asset from ${fileDescription}, and print its files.`,
+    description: assetPathDescription,
+    options: {
+      from: {
+        type: 'string',
+        placeholder: '<file>',
+        description: `The ${fileDescription} (relative to the working directory).`,
+      },
+      ...jsonOption,
+      ...projectOption,
+    },
+    examples: [example],
+    async run({ positionals, values }) {
+      const [assetPath] = positionals;
+      if (!assetPath) throw new CliError(`Give the asset path of the ${kind}.`);
+      if (!values.from) throw new CliError(`Give the file to use with --from.`);
+      const file = path.resolve(values.from as string);
+      if (!existsSync(file))
+        throw new CliError(`${values.from} does not exist.`);
+      await changeProject(values, async (project) => {
+        const asset = await create(project, assetPath, file);
+        reportCreated(project, values.json, {
+          asset: asset.name,
+          files: await assetFiles(asset),
+        });
+      });
+    },
+  };
+}
+
+const createSprite = createFromFile(
+  'sprite',
+  'a PNG image',
+  'stitch create sprite Enemies/sp_bat --from art/bat.png',
+  (project, assetPath, file) => project.createSprite(assetPath, file),
+);
+
+const createSound = createFromFile(
+  'sound',
+  'an audio file',
+  'stitch create sound Audio/snd_jump --from audio/jump.wav',
+  (project, assetPath, file) => project.createSound(assetPath, file),
+);
+
+const createRoom: Command = {
+  name: 'create room',
+  args: '<asset path>',
+  summary:
+    'Create an empty room (last in the room order), and print its files.',
+  description: assetPathDescription,
+  options: { ...jsonOption, ...projectOption },
+  examples: ['stitch create room Levels/rm_level_2'],
+  async run({ positionals, values }) {
+    const [assetPath] = positionals;
+    if (!assetPath) throw new CliError('Give the asset path of the room.');
+    await changeProject(values, async (project) => {
+      const asset = await project.createRoom(assetPath);
+      reportCreated(project, values.json, {
+        asset: asset.name,
+        files: await assetFiles(asset),
+      });
+    });
+  },
+};
+
+const createShader: Command = {
+  name: 'create shader',
+  args: '<asset path>',
+  summary:
+    "Create a shader with GameMaker's default (pass-through) vertex and fragment shaders, and print its files.",
+  description: assetPathDescription,
+  options: { ...jsonOption, ...projectOption },
+  examples: ['stitch create shader Shaders/sh_outline'],
+  async run({ positionals, values }) {
+    const [assetPath] = positionals;
+    if (!assetPath) throw new CliError('Give the asset path of the shader.');
+    await changeProject(values, async (project) => {
+      const asset = await project.createShader(assetPath);
+      reportCreated(project, values.json, {
+        asset: asset.name,
+        files: await assetFiles(asset),
+      });
+    });
+  },
+};
+
 const addEvent: Command = {
   name: 'object add-event',
   args: '<object> <events...>',
@@ -553,6 +674,10 @@ export const projectCommands: Command[] = [
   events,
   createScript,
   createObject,
+  createSprite,
+  createSound,
+  createRoom,
+  createShader,
   addEvent,
   removeEvent,
   setParent,

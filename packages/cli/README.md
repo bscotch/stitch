@@ -6,7 +6,7 @@ Command-line tools for GameMaker projects and GML (GameMaker Language) code:
 - Check a project's GML for problems (the same ones the [Stitch VSCode extension](https://marketplace.visualstudio.com/items?itemName=bscotch.bscotch-stitch-vscode) shows), e.g. in build scripts or continuous integration servers.
 - Format GML files.
 - Describe a project's functions, constructors and objects (including objects' events and inherited variables).
-- Create scripts, objects and object events safely, without editing `.yy`/`.yyp` files by hand.
+- Create scripts, objects, object events, sprites (from PNGs), sounds (from audio files), rooms and shaders safely, without editing `.yy`/`.yyp` files by hand.
 - Rename assets, functions, macros, enums, variables and more, along with every reference to them in code and in `.yy` files.
 - Delete assets (after checking what uses them, including in code), move assets, and manage asset-tree folders.
 - Run the GML language server for any LSP-capable editor.
@@ -95,13 +95,17 @@ stitch events
 # Create a Script called `Inventory` within the `Systems` group
 stitch create script Systems/Inventory
 stitch create object Enemies/o_bat --parent o_enemy --event Step --event "Draw GUI"
+stitch create sprite Enemies/sp_bat --from art/bat.png
+stitch create sound Audio/sfx_jump --from audio/jump.wav
+stitch create room Levels/rm_level_2
+stitch create shader Shaders/sh_outline
 stitch object add-event o_bat "Alarm 0" Collision_o_wall
 stitch object set-parent o_bat o_enemy
 stitch object set-sprite o_bat sp_bat
 stitch object remove-event o_bat "Alarm 0"
 ```
 
-Commands that create assets print the paths of the GML files they create. Asset paths are the asset-tree folder followed by the name. Missing folders are created.
+Commands that create assets print the paths of the files they create (for scripts and objects, their GML files). New sprites and sounds must follow the naming rules in the project's `stitch.config.json`, if it has any. Asset paths are the asset-tree folder followed by the name. Missing folders are created.
 
 ### Deleting and moving
 

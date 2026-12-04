@@ -647,7 +647,7 @@ export class GameMakerProject extends ProjectState {
     const { name, folder } = this.parseNewAssetPath(assetPath);
     assert(
       isValidSpriteName(name, this.config),
-      `Sprite name "${name}" does not match the allowed patterns`,
+      `Sprite name "${name}" does not match the allowed patterns (newSpriteRules.allowedNames in stitch.config.json): ${this.config.newSpriteRules?.allowedNames?.join(', ')}`,
     );
     const { width, height } = await getPngSize(fromImage);
     return await this.createAsset('sprites', name, async (tx, dir) => {
@@ -681,7 +681,7 @@ export class GameMakerProject extends ProjectState {
     const { name, folder } = this.parseNewAssetPath(assetPath);
     assert(
       isValidSoundName(name, this.config),
-      `Sound name "${name}" does not match the allowed patterns`,
+      `Sound name "${name}" does not match the allowed patterns (newSoundRules.allowedNames in stitch.config.json): ${this.config.newSoundRules?.allowedNames?.join(', ')}`,
     );
     const defaults = getDefaultsForNewSound(name, this.config);
     return await this.createAsset('sounds', name, async (tx, dir) => {
