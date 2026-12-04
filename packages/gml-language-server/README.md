@@ -1,7 +1,6 @@
 # @bscotch/gml-language-server
 
-A [Language Server Protocol](https://microsoft.github.io/language-server-protocol/) server for GML (GameMaker Language). It provides editor features for a GameMaker project, built on [`@bscotch/gml-parser`](../parser/), [`@bscotch/gml-formatter`](../gml-formatter/) and [`@bscotch/gamemaker-project`](../gamemaker-project/).
-
+A [Language Server Protocol](https://microsoft.github.io/language-server-protocol/) server for GML (GameMaker Language). It provides editor features for a GameMaker project, built on [`@bscotch/gml-parser`](https://www.npmjs.com/package/@bscotch/gml-parser), [`@bscotch/gml-formatter`](https://www.npmjs.com/package/@bscotch/gml-formatter) and [`@bscotch/gamemaker-project`](https://www.npmjs.com/package/@bscotch/gamemaker-project), and used by
 
 ## Usage
 
@@ -20,23 +19,26 @@ import { createConnection, ProposedFeatures } from 'vscode-languageserver/node';
 startServer(createConnection(ProposedFeatures.all));
 ```
 
-The client must pass the project's `.yyp` path in `initializationOptions` (see `GmlServerInitializationOptions` in [`src/protocol.ts`](./src/protocol.ts)):
+All `initializationOptions` are optional:
 
 ```json
 {
   "yypPath": "/path/to/project/project.yyp",
   "specs": ["/path/to/runtime/GmlSpec.xml"],
+  "watchFiles": true,
   "settings": { "format": { "preset": "bscotch" } }
 }
 ```
 
-`specs` lists the `GmlSpec.xml` files that define GameMaker's built-in functions and constants. Usually these come from the project's runtime. Without them, the server uses the spec bundled with `@bscotch/gml-parser`.
+- `yypPath` is the project to load. Without it, the server loads the project that the workspace folder is in, or else the only project inside the workspace folder. (It fails if there are several to choose from.)
+- `specs` lists the `GmlSpec.xml` files that define GameMaker's built-in functions and constants. Usually these come from the project's runtime. Without them, the server asks its host (see `GmlServerHost`) to find them, and otherwise uses the spec bundled with `@bscotch/gml-parser` (which might not match your project!).
+- `watchFiles` makes the server watch the project's files itself. By default it only does this if the client doesn't advertise support for `workspace/didChangeWatchedFiles`. Clients that edit files without telling the server (like command-line tools or custom scripts) need this.
 
-Settings can be changed later with `workspace/didChangeConfiguration`, sending the same `GmlServerSettings` object as `settings`.
+Settings can be changed on a running server with `workspace/didChangeConfiguration`, sending the same `GmlServerSettings` object as `settings`.
 
 ## Features
 
-- **Diagnostics** for every GML file in the project, kept up to date as files change. They include project-wide ones like unused functions. The optional checks (`missingDocs`, `mixedOperators`, `argumentEvaluationOrder`) and the severity of `argumentTypes` are set in the settings. So are asset-tree folders whose files get no diagnostics (`suppressGroups`).
+- **Diagnostics** for every GML file in the project, kept up to date as files change. They include project-wide ones like unused functions. The optional checks (`missingDocs`, `mixedOperators`, `argumentEvaluationOrder`) and the severities of `argumentTypes` and `deprecated` (uses of deprecated functions, tagged so editors can strike them through) are set in the settings. So are asset-tree folders whose files get no diagnostics (`suppressGroups`).
 - **Hover:** signatures, types, descriptions, struct and enum members, and frame previews for sprites.
 - **Completion:**
   - symbols in scope, and members after a `.`;
@@ -52,18 +54,18 @@ Settings can be changed later with `workspace/didChangeConfiguration`, sending t
 
 ### Stitch messages
 
-| Message | Direction | Purpose |
-| --- | --- | --- |
-| `stitch/status` | server → client | Loading progress: `loading`, `ready` (with file count and time), or `error`. |
-| `stitch/symbolInfo` | client → server | Describe the symbol at a position (its kind, whether it's built-in, its asset kind and type). Clients use this for commands like "copy type" or "edit sprite". |
-| `stitch/activeDocument` | client → server | Which document is in the active editor (`uri: null` for none). Only its local variables are included in workspace symbols. |
-| `stitch/globalNames` | client → server | The names of the project's global symbols (not built-ins). |
-| `stitch/codeDependencies` | client → server | The dependencies between the project's assets found in its code (including unsaved changes), or `null` if the project isn't loaded. |
-| `stitch/assetRenameEdits` | client → server | The code edits that rename every reference to an asset, as a `WorkspaceEdit`. The client renames the asset's files itself. |
+| Message                   | Direction       | Purpose                                                                                                                                                        |
+| ------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stitch/status`           | server → client | Loading progress: `loading`, `ready` (with file count and time), or `error`.                                                                                   |
+| `stitch/symbolInfo`       | client → server | Describe the symbol at a position (its kind, whether it's built-in, its asset kind and type). Clients use this for commands like "copy type" or "edit sprite". |
+| `stitch/activeDocument`   | client → server | Which document is in the active editor (`uri: null` for none). Only its local variables are included in workspace symbols.                                     |
+| `stitch/globalNames`      | client → server | The names of the project's global symbols (not built-ins).                                                                                                     |
+| `stitch/codeDependencies` | client → server | The dependencies between the project's assets found in its code (including unsaved changes), or `null` if the project isn't loaded.                            |
+| `stitch/assetRenameEdits` | client → server | The code edits that rename every reference to an asset, as a `WorkspaceEdit`. The client renames the asset's files itself.                                     |
 
 ## Design
 
-- **The server never writes to the project.** It keeps a read-only `GameMakerProject` that follows file changes. Clients forward their file watcher's events with `workspace/didChangeWatchedFiles`. Changing the project (creating, renaming or deleting assets, and so on) is the client's job. That keeps one writer per project, while the server always sees what's on disk.
+- **The server never writes to the project.** It keeps a read-only `GameMakerProject` that follows file changes. Clients forward their file watcher's events with `workspace/didChangeWatchedFiles`. Changing the project (creating, renaming or deleting assets, and so on) is the client's job. That prevents multiple servers from clobbering each other's outputs.
 - **Open documents override disk.** An open document's text is analyzed instead of its file. When it closes, the file on disk is used again.
 - **Requests see up-to-date results.** Edits are re-analyzed shortly after they happen, and any request on a file with pending edits brings the analysis up to date first. Diagnostics for changed and open files are published right away, and every other file's diagnostics are re-checked once edits settle. Only diagnostics that actually changed are sent.
 

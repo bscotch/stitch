@@ -2,6 +2,7 @@
  * The language server: LSP handlers, document syncing, and scheduling of
  * analysis and diagnostics for one GameMaker project.
  */
+import { resolveProject } from '@bscotch/gamemaker-project';
 import { ids, listCodeDependencies } from '@bscotch/gml-parser';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import {
@@ -54,10 +55,25 @@ import { pathToUri, uriToPath } from './uri.ts';
 /** How long to wait after the last change before re-checking every file's diagnostics */
 const FULL_DIAGNOSTICS_DELAY = 750;
 
+/** Ways for the program hosting the server to fill in what clients don't provide */
+export interface GmlServerHost {
+  /**
+   * Find the `GmlSpec.xml` files for a project, when the client doesn't
+   * provide any. (E.g. by finding the project's runtime.) Return none to
+   * use the spec bundled with the server.
+   */
+  findSpecs?: (yypPath: string) => Promise<string[]>;
+}
+
 export class GmlLanguageServer {
   readonly connection: Connection;
   readonly documents = new TextDocuments(TextDocument);
   protected options: GmlServerInitializationOptions | undefined;
+  /** Where to look for the project, if the client doesn't say which to load */
+  protected rootDir: string | undefined;
+  /** Whether to watch the project's files (instead of relying on the client) */
+  protected watchFiles = false;
+  protected stopWatching: (() => void) | undefined;
   protected settings: GmlServerSettings = {};
   protected session: ProjectSession | undefined;
   /** Resolves once the project has loaded (to undefined if it couldn't be) */
@@ -71,8 +87,11 @@ export class GmlLanguageServer {
   protected activeUri: string | null = null;
   protected disposed = false;
 
-  constructor(connection: Connection) {
+  readonly host: GmlServerHost;
+
+  constructor(connection: Connection, host: GmlServerHost = {}) {
     this.connection = connection;
+    this.host = host;
     this.documents.listen(connection);
     this.registerHandlers();
   }
@@ -80,16 +99,19 @@ export class GmlLanguageServer {
   //#region Lifecycle
 
   protected initialize(params: InitializeParams): InitializeResult {
-    const options = params.initializationOptions as
-      GmlServerInitializationOptions | undefined;
-    if (!options?.yypPath) {
-      throw new ResponseError(
-        ErrorCodes.InvalidParams,
-        'The `yypPath` initialization option is required.',
-      );
-    }
+    const options = (params.initializationOptions ??
+      {}) as GmlServerInitializationOptions;
+    const root =
+      params.workspaceFolders?.[0]?.uri ?? params.rootUri ?? undefined;
+    this.rootDir =
+      (root && uriToPath(root)) || params.rootPath || process.cwd();
     this.options = options;
     this.settings = options.settings ?? {};
+    // Clients that can't send file changes (or don't say they can) need the
+    // server to watch for them.
+    this.watchFiles =
+      options.watchFiles ??
+      !params.capabilities.workspace?.didChangeWatchedFiles;
     this.canRefreshSemanticTokens =
       !!params.capabilities.workspace?.semanticTokens?.refreshSupport;
     return {
@@ -126,21 +148,16 @@ export class GmlLanguageServer {
     const options = this.options!;
     this.status({ state: 'loading', message: 'Loading project...' });
     const started = Date.now();
-    this.loading = ProjectSession.open(options.yypPath, {
-      specs: options.specs,
-      autoDeclareGlobalsPrefixes:
-        this.settings.diagnostics?.autoDeclaredGlobalsPrefixes,
-      openText: (file) => this.openText(file),
-      onError: (err) => this.connection.console.warn(String(err.message)),
-      onDirty: () => this.scheduleUpdate(),
-    }).then(
+    this.loading = this.openSession(options).then(
       (session) => {
         if (this.disposed) {
           session.dispose();
           return undefined;
         }
         this.session?.dispose();
+        this.stopWatching?.();
         this.session = session;
+        if (this.watchFiles) this.stopWatching = session.project.watch();
         this.status({
           state: 'ready',
           files: session.fileIds.length,
@@ -161,8 +178,35 @@ export class GmlLanguageServer {
     return this.loading;
   }
 
+  protected async openSession(
+    options: GmlServerInitializationOptions,
+  ): Promise<ProjectSession> {
+    const yypPath = options.yypPath || (await resolveProject(this.rootDir!));
+    let specs = options.specs;
+    if (!specs?.length && this.host.findSpecs) {
+      specs = await this.host.findSpecs(yypPath).catch((err: Error) => {
+        this.connection.console.warn(
+          `Could not find the project's GmlSpec files: ${err.message}`,
+        );
+        return undefined;
+      });
+    }
+    this.connection.console.info(
+      `Loading ${yypPath} using ${specs?.length ? specs.join(', ') : 'the bundled GmlSpec'}`,
+    );
+    return await ProjectSession.open(yypPath, {
+      specs,
+      autoDeclareGlobalsPrefixes:
+        this.settings.diagnostics?.autoDeclaredGlobalsPrefixes,
+      openText: (file) => this.openText(file),
+      onError: (err) => this.connection.console.warn(String(err.message)),
+      onDirty: () => this.scheduleUpdate(),
+    });
+  }
+
   dispose() {
     this.disposed = true;
+    this.stopWatching?.();
     clearTimeout(this.updateTimer);
     clearTimeout(this.fullDiagnosticsTimer);
     this.session?.dispose();
@@ -493,8 +537,11 @@ export class GmlLanguageServer {
 }
 
 /** Start a language server on a connection */
-export function startServer(connection: Connection): GmlLanguageServer {
-  const server = new GmlLanguageServer(connection);
+export function startServer(
+  connection: Connection,
+  host?: GmlServerHost,
+): GmlLanguageServer {
+  const server = new GmlLanguageServer(connection, host);
   connection.listen();
   return server;
 }

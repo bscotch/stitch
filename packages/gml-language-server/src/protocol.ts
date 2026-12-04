@@ -28,6 +28,8 @@ export interface GmlServerSettings {
     argumentEvaluationOrder?: DiagnosticLevel;
     /** Arguments whose types clearly don't match. @default 'warning' */
     argumentTypes?: DiagnosticLevel;
+    /** Uses of deprecated functions, variables and constants. @default 'hint' */
+    deprecated?: DiagnosticLevel;
   };
   format?: {
     /** @default 'bscotch' */
@@ -57,8 +59,19 @@ export interface GmlServerSettings {
 
 /** The `initializationOptions` the server expects */
 export interface GmlServerInitializationOptions {
-  /** Absolute path to the project's `.yyp` file */
-  yypPath: string;
+  /**
+   * Absolute path to the project's `.yyp` file. If not given, the server
+   * loads the project that the workspace folder is in, or else the only
+   * project inside it.
+   */
+  yypPath?: string;
+  /**
+   * Whether the server should watch the project's files for changes. Set
+   * this if the client doesn't send `workspace/didChangeWatchedFiles`
+   * notifications for the project's files (`.yyp`, `.yy` and `.gml`).
+   * @default true if the client doesn't advertise support for them
+   */
+  watchFiles?: boolean;
   /**
    * `GmlSpec.xml` files to load built-in functions, variables and constants
    * from. Defaults to the spec bundled with the server.

@@ -100,6 +100,7 @@ export function diagnosticOptions(
     mixedOperators: d.mixedOperators ?? 'off',
     argumentEvaluationOrder: d.argumentEvaluationOrder ?? 'off',
     argumentTypes: d.argumentTypes ?? 'warning',
+    deprecated: d.deprecated ?? 'hint',
   };
 }
 
@@ -134,7 +135,11 @@ export function diagnostics(
     source: 'stitch',
     message: d.message,
     tags:
-      d.code === 'unused-function' ? [DiagnosticTag.Unnecessary] : undefined,
+      d.code === 'unused-function'
+        ? [DiagnosticTag.Unnecessary]
+        : d.code === 'deprecated'
+          ? [DiagnosticTag.Deprecated]
+          : undefined,
   }));
 }
 

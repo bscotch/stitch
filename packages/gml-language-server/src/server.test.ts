@@ -32,7 +32,11 @@ import {
   type StatusParams,
   type SymbolInfo,
 } from './protocol.ts';
-import { startServer, type GmlLanguageServer } from './server.ts';
+import {
+  startServer,
+  type GmlLanguageServer,
+  type GmlServerHost,
+} from './server.ts';
 import { pathToUri } from './uri.ts';
 
 const sampleProject = path.resolve(
@@ -65,13 +69,26 @@ interface TestClient {
   ): { line: number; character: number };
 }
 
-async function startClient(): Promise<TestClient> {
+interface StartOptions {
+  /** Initialization options other than the default `yypPath` and settings */
+  init?: Partial<GmlServerInitializationOptions>;
+  /** Don't send a `yypPath`, so that the server must find the project */
+  findProject?: boolean;
+  /** Client capabilities for `workspace` (besides semantic tokens) */
+  workspace?: Record<string, unknown>;
+  host?: GmlServerHost;
+}
+
+async function startClient(options: StartOptions = {}): Promise<TestClient> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'gml-ls-'));
   await fs.cp(sampleProject, dir, { recursive: true });
 
   const toServer = new PassThrough();
   const toClient = new PassThrough();
-  const server = startServer(createConnection(toServer, toClient));
+  const server = startServer(
+    createConnection(toServer, toClient),
+    options.host,
+  );
   const connection = createProtocolConnection(
     new StreamMessageReader(toClient),
     new StreamMessageWriter(toServer),
@@ -146,13 +163,22 @@ async function startClient(): Promise<TestClient> {
   };
 
   const initializationOptions: GmlServerInitializationOptions = {
-    yypPath: path.join(dir, 'project.yyp'),
+    yypPath: options.findProject ? undefined : path.join(dir, 'project.yyp'),
     settings: { diagnostics: { suppressGroups: [] } },
+    ...options.init,
   };
   await connection.sendRequest('initialize', {
     processId: null,
     rootUri: pathToUri(dir),
-    capabilities: { workspace: { semanticTokens: { refreshSupport: true } } },
+    capabilities: {
+      workspace: {
+        semanticTokens: { refreshSupport: true },
+        ...(options.workspace ?? {
+          // (Like VS Code)
+          didChangeWatchedFiles: { dynamicRegistration: true },
+        }),
+      },
+    },
     initializationOptions,
   });
   await connection.sendNotification('initialized', {});
@@ -536,6 +562,54 @@ describe('GmlLanguageServer', function () {
     );
     await client.waitForDiagnostics(file, (p) =>
       p.diagnostics.some((d) => d.code === 'missing-docs'),
+    );
+  });
+});
+
+describe('GmlLanguageServer, for clients without project support', function () {
+  let client: TestClient;
+  const specRequests: string[] = [];
+
+  before(async function () {
+    // No yypPath, and no file watching by the client
+    client = await startClient({
+      findProject: true,
+      workspace: {},
+      host: {
+        findSpecs: (yypPath) => {
+          specRequests.push(yypPath);
+          return Promise.resolve([]);
+        },
+      },
+    });
+    await client.waitForStatus('ready');
+  });
+
+  after(async function () {
+    client.connection.dispose();
+    client.server.dispose();
+    await fs.rm(client.dir, { recursive: true, force: true });
+  });
+
+  it('finds the project in the workspace folder', async function () {
+    assert.deepEqual(specRequests, [path.join(client.dir, 'project.yyp')]);
+    const symbols: SymbolInformation[] = await client.connection.sendRequest(
+      'workspace/symbol',
+      { query: 'Script1' },
+    );
+    assert.ok(symbols.length > 0);
+  });
+
+  it('watches the project files itself', async function () {
+    const file = 'scripts/Reactions/Reactions.gml';
+    await fs.writeFile(
+      path.join(client.dir, file),
+      'function watched_new_function() {}\n',
+    );
+    await client.waitForDiagnostics(file, (p) =>
+      p.diagnostics.some((d) =>
+        String(d.message).includes('watched_new_function'),
+      ),
     );
   });
 });
