@@ -4,11 +4,9 @@
  */
 import { classifyYypPaths } from '@bscotch/gamemaker-project';
 import {
-  findRuntime,
-  getIdeVersionDetails,
+  findGmlSpecs as findRuntimeGmlSpecs,
   type LauncherOptions,
 } from '@bscotch/stitch-launcher';
-import fs from 'node:fs/promises';
 import path from 'node:path';
 import vscode from 'vscode';
 import { stitchConfig } from './config.mjs';
@@ -66,37 +64,6 @@ export async function chooseWorkspaceProject(): Promise<
   return chosen?.uri;
 }
 
-async function isFile(file: string) {
-  try {
-    return (await fs.stat(file)).isFile();
-  } catch {
-    return false;
-  }
-}
-
-/** Find `GmlSpec.xml` files in a folder, up to a few levels deep */
-async function findSpecFiles(dir: string, maxDepth = 3): Promise<string[]> {
-  const found: string[] = [];
-  const visit = async (current: string, depth: number) => {
-    let entries: import('node:fs').Dirent[];
-    try {
-      entries = await fs.readdir(current, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      const full = path.join(current, entry.name);
-      if (entry.isFile() && entry.name.toLowerCase() === 'gmlspec.xml') {
-        found.push(full);
-      } else if (entry.isDirectory() && depth < maxDepth) {
-        await visit(full, depth + 1);
-      }
-    }
-  };
-  await visit(dir, 0);
-  return found;
-}
-
 /**
  * Find the `GmlSpec.xml` files for a project's runtime, in this order:
  *
@@ -115,59 +82,17 @@ export async function findGmlSpecs(options: {
   runtimeVersion?: string;
   launcher: LauncherOptions;
 }): Promise<string[]> {
-  let runtimeVersion = options.runtimeVersion;
-  const getRuntimeVersion = async () => {
-    if (runtimeVersion) return runtimeVersion;
-    try {
-      runtimeVersion = (
-        await getIdeVersionDetails(options.ideVersion, options.launcher)
-      ).runtimeVersion;
-    } catch (err) {
-      logger.warn(
-        `Could not look up the runtime for GameMaker v${options.ideVersion}`,
-        err,
-      );
-    }
-    return runtimeVersion;
-  };
-
-  // Configured locations
-  const configured: string[] = [];
-  for (const entry of stitchConfig.gmlSpecPaths) {
-    const location = path.resolve(options.projectDir, entry);
-    if (await isFile(location)) {
-      configured.push(location);
-      continue;
-    }
-    // A folder of runtimes?
-    const version = await getRuntimeVersion();
-    const runtimeDir = version
-      ? path.join(location, `runtime-${version}`)
-      : undefined;
-    const inRuntime = runtimeDir ? await findSpecFiles(runtimeDir) : [];
-    configured.push(
-      ...(inRuntime.length ? inRuntime : await findSpecFiles(location)),
-    );
+  const found = await findRuntimeGmlSpecs(
+    {
+      projectDir: options.projectDir,
+      ideVersion: options.ideVersion,
+      runtimeVersion: options.runtimeVersion,
+      searchPaths: stitchConfig.gmlSpecPaths,
+    },
+    options.launcher,
+  );
+  if (found.source === 'searchPaths') {
+    logger.info('Using GmlSpec files from settings', found.specs);
   }
-  if (configured.length) {
-    logger.info('Using GmlSpec files from settings', configured);
-    return configured;
-  }
-
-  // The installed runtime
-  const version = await getRuntimeVersion();
-  if (!version) return [];
-  const runtime = await findRuntime(version, options.launcher).catch((err) => {
-    logger.warn('Could not look up installed runtimes', err);
-    return undefined;
-  });
-  if (!runtime) {
-    logger.warn(`Runtime ${version} is not installed.`);
-    return [];
-  }
-  const specs = await findSpecFiles(runtime.directory);
-  if (!specs.length) {
-    logger.warn(`No GmlSpec.xml files found in ${runtime.directory}`);
-  }
-  return specs;
+  return found.specs;
 }

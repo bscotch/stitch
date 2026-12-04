@@ -218,6 +218,7 @@ class StitchConfig {
           'off',
         ),
         argumentTypes: this.diagnosticLevel('argumentTypes', 'warning'),
+        deprecated: this.diagnosticLevel('deprecated', 'hint'),
       },
       format: { preset: this.gmlFormatPreset },
       completion: { ignoredPrefix: this.autocompleteIgnoredPrefix },

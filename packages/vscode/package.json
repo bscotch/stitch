@@ -439,6 +439,19 @@
           ],
           "default": "warning"
         },
+        "stitch.diagnostics.deprecated": {
+          "title": "Deprecated functions and variables",
+          "description": "Report uses of deprecated built-in functions, variables and constants, and of project symbols marked with `@deprecated`. As a hint, they're shown with a strikethrough.",
+          "type": "string",
+          "enum": [
+            "off",
+            "hint",
+            "info",
+            "warning",
+            "error"
+          ],
+          "default": "hint"
+        },
         "stitch.diagnostics.missingDocs": {
           "title": "Missing documentation",
           "description": "Report global functions, constructors, enums, macros and global variables that have no doc comment.",
