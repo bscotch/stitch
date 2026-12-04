@@ -25,9 +25,11 @@ import {
   activeDocumentNotification,
   assetRenameEditsRequest,
   codeDependenciesRequest,
+  findFunctionsRequest,
   globalNamesRequest,
   statusNotification,
   symbolInfoRequest,
+  type FunctionInfo,
   type GmlServerInitializationOptions,
   type StatusParams,
   type SymbolInfo,
@@ -342,6 +344,46 @@ describe('GmlLanguageServer', function () {
     });
   });
 
+  it('ranks completions by the expected argument type', async function () {
+    const file = 'scripts/Script1/Script1.gml';
+    const text = script1Text + '\ndraw_sprite();';
+    await client.connection.sendNotification('textDocument/didChange', {
+      textDocument: { uri: client.uri(file), version: 2 },
+      contentChanges: [{ text }],
+    });
+    const sortTexts = async () => {
+      const items = (await client.connection.sendRequest(
+        'textDocument/completion',
+        {
+          textDocument: { uri: client.uri(file) },
+          position: client.positionIn(text, 'draw_sprite(', 0, 12),
+          context: { triggerKind: 1 },
+        },
+      )) as CompletionItem[] | null;
+      return new Map(items?.map((i) => [i.label, i.sortText]));
+    };
+    const ranked = await sortTexts();
+    assert.match(ranked.get('sp_new')!, /^0/, 'Sprites first');
+    assert.match(ranked.get('o_child1')!, /^1/);
+
+    await client.connection.sendNotification(
+      'workspace/didChangeConfiguration',
+      { settings: { completion: { rankByExpectedType: false } } },
+    );
+    const unranked = await sortTexts();
+    assert.equal(unranked.get('sp_new')!.length, 'sp_new'.length + 1);
+
+    // Restore
+    await client.connection.sendNotification(
+      'workspace/didChangeConfiguration',
+      { settings: {} },
+    );
+    await client.connection.sendNotification('textDocument/didChange', {
+      textDocument: { uri: client.uri(file), version: 3 },
+      contentChanges: [{ text: script1Text }],
+    });
+  });
+
   it('provides signature help', async function () {
     const text = 'global_function(1, );';
     const file = 'scripts/Complicated/Complicated.gml';
@@ -452,6 +494,7 @@ describe('GmlLanguageServer', function () {
     assert.equal(info?.name, 'GlobalConstructor');
     assert.equal(info?.native, false);
     assert.equal(info?.constructs, 'Struct.GlobalConstructor');
+    assert.equal(info?.returns, 'Struct.GlobalConstructor');
 
     const asset: SymbolInfo | null = await client.connection.sendRequest(
       symbolInfoRequest,
@@ -459,6 +502,23 @@ describe('GmlLanguageServer', function () {
     );
     assert.equal(asset?.kind, 'asset');
     assert.equal(asset?.assetKind, 'objects');
+  });
+
+  it('finds functions by type', async function () {
+    const project: FunctionInfo[] = await client.connection.sendRequest(
+      findFunctionsRequest,
+      { returns: 'Struct.Future' },
+    );
+    const ok = project.find((f) => f.name === 'future_ok');
+    assert.ok(ok?.location?.uri.endsWith('Futures.gml'));
+    assert.ok(project.every((f) => !f.native));
+
+    const all: FunctionInfo[] = await client.connection.sendRequest(
+      findFunctionsRequest,
+      { takes: ['Asset.GMSprite'], includeNative: true },
+    );
+    const draw = all.find((f) => f.name === 'draw_sprite');
+    assert.ok(draw?.native && !draw.location);
   });
 
   it("lists the project's global names", async function () {

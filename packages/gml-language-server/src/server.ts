@@ -32,11 +32,13 @@ import {
   symbolInfo,
   typeDefinition,
   workspaceSymbols,
+  findFunctions,
 } from './features.ts';
 import {
   activeDocumentNotification,
   assetRenameEditsRequest,
   codeDependenciesRequest,
+  findFunctionsRequest,
   globalNamesRequest,
   semanticTokenModifiers,
   semanticTokenTypes,
@@ -44,6 +46,7 @@ import {
   symbolInfoRequest,
   type ActiveDocumentParams,
   type AssetRenameEditsParams,
+  type FindFunctionsParams,
   type GmlServerInitializationOptions,
   type GmlServerSettings,
   type StatusParams,
@@ -498,6 +501,14 @@ export class GmlLanguageServer {
       },
     );
     connection.onRequest(globalNamesRequest, () => this.globalNames());
+    connection.onRequest(
+      findFunctionsRequest,
+      async (params: FindFunctionsParams) => {
+        const session = await this.ready();
+        if (!session) return [];
+        return findFunctions(session, params ?? {});
+      },
+    );
     connection.onRequest(codeDependenciesRequest, async () => {
       const session = await this.ready();
       if (!session) return null;

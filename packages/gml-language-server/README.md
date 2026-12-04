@@ -43,7 +43,8 @@ Settings can be changed on a running server with `workspace/didChangeConfigurati
 - **Completion:**
   - symbols in scope, and members after a `.`;
   - new members inside a struct literal;
-  - doc-comment tags after `@`, and type names inside `{}`.
+  - doc-comment tags after `@`, and type names inside `{}`;
+  - in a call's arguments, symbols whose type matches the parameter's come first (`completion.rankByExpectedType`, on by default).
 - **Signature help.**
 - **Go to definition and type definition.**
   - `event_inherited()` goes to the same event in the nearest ancestor that has it.
@@ -60,6 +61,7 @@ Settings can be changed on a running server with `workspace/didChangeConfigurati
 | `stitch/symbolInfo`       | client → server | Describe the symbol at a position (its kind, whether it's built-in, its asset kind and type). Clients use this for commands like "copy type" or "edit sprite". |
 | `stitch/activeDocument`   | client → server | Which document is in the active editor (`uri: null` for none). Only its local variables are included in workspace symbols.                                     |
 | `stitch/globalNames`      | client → server | The names of the project's global symbols (not built-ins).                                                                                                     |
+| `stitch/findFunctions`    | client → server | Global functions and constructors (optionally built-ins too) whose parameter or return types match type patterns, with signatures, summaries and locations.    |
 | `stitch/codeDependencies` | client → server | The dependencies between the project's assets found in its code (including unsaved changes), or `null` if the project isn't loaded.                            |
 | `stitch/assetRenameEdits` | client → server | The code edits that rename every reference to an asset, as a `WorkspaceEdit`. The client renames the asset's files itself.                                     |
 

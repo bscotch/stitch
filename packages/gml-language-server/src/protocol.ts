@@ -41,6 +41,12 @@ export interface GmlServerSettings {
      * declared in the same file.
      */
     ignoredPrefix?: string | null;
+    /**
+     * In a function call's arguments, list first the symbols whose type
+     * matches the parameter's type (e.g. sprites for a sprite parameter).
+     * @default true
+     */
+    rankByExpectedType?: boolean;
   };
   workspaceSymbols?: {
     /** Include object, constructor and mixin variables. @default true */
@@ -112,6 +118,8 @@ export interface SymbolInfo {
   type: string;
   /** For constructors, the type of the struct they create (e.g. `Struct.Foo`) */
   constructs?: string;
+  /** For functions and constructors, what calling them returns */
+  returns?: string;
   deprecated?: boolean;
 }
 
@@ -152,6 +160,44 @@ export const globalNamesRequest = 'stitch/globalNames';
  * if the project isn't loaded.
  */
 export const codeDependenciesRequest = 'stitch/codeDependencies';
+
+/**
+ * Client → server request: the global functions and constructors whose
+ * parameter and return types mention the given types. A type is a pattern:
+ * it matches more specific types (`Asset` matches `Asset.GMSprite`), ignores
+ * type arguments (`Array` matches `Array<Real>`), also matches the items of
+ * arrays, and can use `*` wildcards (`Id.Ds*`). Untyped parameters never
+ * match.
+ *
+ * Returns `FunctionInfo[]`, the project's own first, then by name.
+ */
+export const findFunctionsRequest = 'stitch/findFunctions';
+export interface FindFunctionsParams {
+  /** Each must match the type of at least one parameter */
+  takes?: string[];
+  /** Must match the return type */
+  returns?: string;
+  /** Include built-in functions. @default false */
+  includeNative?: boolean;
+}
+export interface FunctionInfo {
+  name: string;
+  kind: 'function' | 'constructor';
+  /** e.g. `add(p: Struct.Point): Real` */
+  signature: string;
+  /** The first sentence of its description */
+  summary?: string;
+  native: boolean;
+  deprecated?: boolean;
+  /** Where it's declared, for project functions (an LSP `Location`) */
+  location?: {
+    uri: string;
+    range: {
+      start: { line: number; character: number };
+      end: { line: number; character: number };
+    };
+  };
+}
 
 //#endregion
 

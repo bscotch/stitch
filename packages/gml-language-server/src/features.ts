@@ -6,8 +6,11 @@
 import type { Asset } from '@bscotch/gamemaker-project';
 import {
   fileDiagnostics,
+  formatType,
   formatUnion,
   ids,
+  summarizeSpecDescription,
+  typeMatchesPattern,
   type DiagnosticOptions,
   type FunctionEntry,
   type Location as GmlLocation,
@@ -38,6 +41,8 @@ import {
   semanticTokenModifiers,
   semanticTokenTypes,
   type DiagnosticLevel,
+  type FindFunctionsParams,
+  type FunctionInfo,
   type GmlServerSettings,
   type SymbolInfo,
 } from './protocol.ts';
@@ -452,6 +457,41 @@ function sortGroup(symbol: SymbolEntry): number {
   return 2;
 }
 
+const uninformativeKinds = new Set(['Any', 'Unknown', 'Mixed', 'Undefined']);
+
+/**
+ * Type patterns for the parameter whose argument is at an offset, if it's
+ * typed: e.g. `Asset.GMSprite`, or `Array` for `Array<ArgumentIdentity>`.
+ */
+function expectedTypePatterns(
+  session: ProjectSession,
+  fileId: string,
+  offset: number,
+): string[] {
+  const { queries } = session;
+  const arg = queries.argumentAt(fileId, offset);
+  const param = arg ? queries.parameterFor(arg) : undefined;
+  if (!param) return [];
+  const patterns = param.type
+    .filter((t) => !t.generic && !uninformativeKinds.has(t.kind))
+    .map((t) => formatType(t).replace(/<.*$/s, ''));
+  return [...new Set(patterns)];
+}
+
+/** Whether a completion candidate's type (or a function's return type) fits */
+function fitsExpectedType(
+  session: ProjectSession,
+  symbol: SymbolEntry,
+  patterns: string[],
+): boolean {
+  const types = [formatUnion(symbol.type)];
+  const fn = session.analyzer.table.getFunction(symbol.fn);
+  if (fn) types.push(session.queries.functionTypes(fn).returns);
+  return types.some((type) =>
+    patterns.some((p) => typeMatchesPattern(type, p, { arrayItems: false })),
+  );
+}
+
 export function completions(
   session: ProjectSession,
   fileId: string,
@@ -486,6 +526,10 @@ export function completions(
     queries.structMembersAt(fileId, offset) ??
     queries.symbolsInScopeAt(fileId, offset);
   const ignoredPrefix = settings.completion?.ignoredPrefix;
+  const expected =
+    settings.completion?.rankByExpectedType === false
+      ? []
+      : expectedTypePatterns(session, fileId, offset);
   const items: CompletionItem[] = [];
   for (const symbol of symbols) {
     if (!symbol.name) continue;
@@ -502,7 +546,13 @@ export function completions(
       label: symbol.name,
       kind: completionKind(session, symbol),
       detail: completionDetail(symbol),
-      sortText: `${sortGroup(symbol)}${symbol.name.toLowerCase()}`,
+      sortText: `${
+        expected.length
+          ? fitsExpectedType(session, symbol, expected)
+            ? '0'
+            : '1'
+          : ''
+      }${sortGroup(symbol)}${symbol.name.toLowerCase()}`,
       tags: symbol.deprecated ? [1 /* Deprecated */] : undefined,
     });
   }
@@ -760,6 +810,36 @@ export function workspaceSymbols(
 
 //#endregion
 
+//#region Finding functions by type
+
+export function findFunctions(
+  session: ProjectSession,
+  params: FindFunctionsParams,
+): FunctionInfo[] {
+  const { table } = session.analyzer;
+  const found = session.queries
+    .findFunctions(params)
+    .sort((a, b) => Number(!!a.native) - Number(!!b.native));
+  const infos: FunctionInfo[] = [];
+  for (const symbol of found) {
+    const fn = table.getFunction(symbol.fn);
+    if (!fn) continue;
+    infos.push({
+      name: symbol.name,
+      kind: symbol.kind === 'constructor' ? 'constructor' : 'function',
+      signature: table.formatSignature(fn, { keyword: false }),
+      summary:
+        summarizeSpecDescription(table.descriptionOf(symbol)) || undefined,
+      native: !!symbol.native,
+      deprecated: symbol.deprecated || undefined,
+      location: symbol.def ? toLocation(session, symbol.def) : undefined,
+    });
+  }
+  return infos;
+}
+
+//#endregion
+
 //#region Symbol info
 
 export function symbolInfo(
@@ -780,6 +860,7 @@ export function symbolInfo(
     assetKind: symbol.assetKind,
     type: formatUnion(symbol.type) || 'Any',
     constructs,
+    returns: fn ? queries.functionTypes(fn).returns : undefined,
     deprecated: symbol.deprecated || undefined,
   };
 }
