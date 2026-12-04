@@ -529,7 +529,9 @@ export class GmlLanguageServer {
       async (params: AssetRenameEditsParams) => {
         const session = await this.ready();
         if (!session) return { changes: {} };
-        return assetRenameEdits(session, params.name, params.newName);
+        return this.asRenameResult(() =>
+          assetRenameEdits(session, params.name, params.newName),
+        );
       },
     );
   }

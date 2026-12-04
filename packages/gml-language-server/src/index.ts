@@ -11,7 +11,14 @@ export {
   diagnostics as sessionDiagnostics,
   isDiagnosticLevel,
   isSuppressed,
+  RenameError,
 } from './features.ts';
+export {
+  renameAsset,
+  renameSymbol,
+  type RenameOptions,
+  type RenameResult,
+} from './refactor.ts';
 export {
   GmlLanguageServer,
   startServer,

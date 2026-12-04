@@ -152,7 +152,8 @@ export interface SymbolInfo {
  * asset. Ask *before* renaming the asset's files, and apply the edits before
  * or after the rename (they only touch code that refers to the asset).
  *
- * Returns an LSP `WorkspaceEdit`.
+ * Returns an LSP `WorkspaceEdit`. Fails (with `InvalidRequest`) if the new
+ * name is invalid or already used by a global symbol.
  */
 export const assetRenameEditsRequest = 'stitch/assetRenameEdits';
 export interface AssetRenameEditsParams {

@@ -19,7 +19,12 @@ export {
 } from './groups.ts';
 export * from './import.ts';
 export * from './objectEvents.ts';
-export { GameMakerProject, type DeleteAssetResult } from './project.ts';
+export {
+  GameMakerProject,
+  type DeleteAssetResult,
+  type FileEdit,
+  type RenameAssetOptions,
+} from './project.ts';
 export type {
   AssetChange,
   GameMakerProjectOptions,
@@ -28,7 +33,11 @@ export type {
 } from './project.state.ts';
 export { listReferencedPaths, referencesPath, replaceRefs } from './refs.ts';
 export * from './spine.ts';
-export { ProjectTransaction, type ParentRef } from './transaction.ts';
+export {
+  ProjectTransaction,
+  type ParentRef,
+  type TextFileEdit,
+} from './transaction.ts';
 export {
   folderPathToPosix,
   folderPathToYy,

@@ -1,47 +1,15 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { after, before, describe, it } from 'node:test';
-import { promisify } from 'node:util';
-
-const cliPath = path.join(import.meta.dirname, 'cli.ts');
-const sampleProject = path.resolve(
-  import.meta.dirname,
-  '../../parser/samples/project',
-);
-
-interface Run {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-async function stitch(cwd: string, ...args: string[]): Promise<Run> {
-  try {
-    const { stdout, stderr } = await promisify(execFile)(
-      process.execPath,
-      [cliPath, ...args],
-      { cwd },
-    );
-    return { code: 0, stdout, stderr };
-  } catch (err) {
-    const e = err as { code: number; stdout: string; stderr: string };
-    return { code: e.code, stdout: e.stdout, stderr: e.stderr };
-  }
-}
+import { before, describe, it } from 'node:test';
+import { copySampleProject, stitch } from './test.lib.ts';
 
 describe('stitch CLI', function () {
   let dir: string;
 
   before(async function () {
-    dir = await fs.mkdtemp(path.join(os.tmpdir(), 'stitch-cli-'));
-    await fs.cp(sampleProject, dir, { recursive: true });
-  });
-
-  after(async function () {
-    await fs.rm(dir, { recursive: true, force: true });
+    dir = await copySampleProject();
   });
 
   it('shows help', async function () {

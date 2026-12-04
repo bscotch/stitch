@@ -645,6 +645,25 @@ describe('GmlLanguageServer', function () {
     );
   });
 
+  it('refuses asset renames to names already in use', async function () {
+    await assert.rejects(
+      () =>
+        client.connection.sendRequest(assetRenameEditsRequest, {
+          name: 'o_parent',
+          newName: 'o_child1',
+        }),
+      /already exists/,
+    );
+    await assert.rejects(
+      () =>
+        client.connection.sendRequest(assetRenameEditsRequest, {
+          name: 'o_parent',
+          newName: 'not valid',
+        }),
+      /not a valid name/,
+    );
+  });
+
   it('updates diagnostics as documents change', async function () {
     const file = 'scripts/Recovery/Recovery.gml';
     await client.open(file, 'var x = undeclared_thing_123;');

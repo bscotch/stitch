@@ -5,6 +5,7 @@ import { formatCommand } from './format.ts';
 import { functionsCommand } from './functions.ts';
 import { lspCommand } from './lsp.ts';
 import { projectCommands } from './project.ts';
+import { renameCommand } from './rename.ts';
 
 /** Every `stitch` command, in the order they're listed in help */
 export const commands: Command[] = [
@@ -12,6 +13,7 @@ export const commands: Command[] = [
   checkCommand,
   formatCommand,
   ...projectCommands,
+  renameCommand,
   functionsCommand,
   lspCommand,
 ];

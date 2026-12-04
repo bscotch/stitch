@@ -311,16 +311,13 @@ export function prepareRename(
   const ref = session.queries.referenceAt(fileId, offset);
   const symbol = session.queries.symbolOf(ref);
   if (!ref) throw new RenameError('There is no symbol here to rename.');
-  if (symbol?.native) {
-    throw new RenameError('Built-in symbols cannot be renamed.');
-  }
-  if (symbol?.kind === 'asset') {
+  if (symbol?.kind === 'asset' && !symbol.native) {
     throw new RenameError('Rename assets from the Stitch asset tree.');
   }
-  if (ref.keyword) {
-    throw new RenameError('`self` and `other` cannot be renamed.');
-  }
-  throw new RenameError('This symbol cannot be renamed.');
+  throw new RenameError(
+    session.queries.renameBlocker(symbol, ref) ??
+      'This symbol cannot be renamed.',
+  );
 }
 
 function toWorkspaceEdit(
@@ -359,19 +356,23 @@ export function rename(
   }
 }
 
-/** The code edits for renaming an asset (its files are renamed separately) */
+/**
+ * The code edits for renaming an asset (its files are renamed separately).
+ * Throws a {@link RenameError} if the new name is invalid or already used.
+ */
 export function assetRenameEdits(
   session: ProjectSession,
   name: string,
   newName: string,
 ): WorkspaceEdit {
-  const symbol = session.analyzer.table.findMember(ids.globalShape, name);
-  if (!symbol || symbol.kind !== 'asset') return { changes: {} };
-  const edits = session.queries
-    .referencesTo(symbol.id)
-    .filter((ref) => !ref.keyword)
-    .map((ref) => ({ ...ref, newText: newName }));
-  return toWorkspaceEdit(session, edits);
+  try {
+    return toWorkspaceEdit(
+      session,
+      session.queries.assetRenameEdits(name, newName),
+    );
+  } catch (err) {
+    throw new RenameError((err as Error).message);
+  }
 }
 
 //#endregion

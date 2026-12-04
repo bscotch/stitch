@@ -211,7 +211,7 @@ const symbol: Command = {
   name: 'symbol',
   args: '<names...>',
   summary:
-    'Describe global symbols: functions, constructors, macros, enums, assets and built-ins.',
+    'Describe global symbols (functions, constructors, macros, enums, assets and built-ins), or their members (`Owner.member`).',
   description: [
     'Shows signatures, types, docs, where each is defined, and how often',
     "it's referenced. For objects: their parents, children, events (with",
@@ -219,7 +219,11 @@ const symbol: Command = {
     'constructors: the members of the structs they create.',
   ].join('\n'),
   options: { ...jsonOption, ...projectOption, ...specOption },
-  examples: ['stitch symbol o_player', 'stitch symbol Inventory array_push'],
+  examples: [
+    'stitch symbol o_player',
+    'stitch symbol Inventory array_push',
+    'stitch symbol o_player.hp Direction.up',
+  ],
   async run({ positionals, values }) {
     if (!positionals.length) throw new CliError('Give the names to describe.');
     const yypPath = await findProject(projectValue(values));
@@ -239,7 +243,10 @@ const symbol: Command = {
       const sections: string[] = [];
       let missing = 0;
       for (const name of positionals) {
-        const found = byName.get(name) ?? byLowerName.get(name.toLowerCase());
+        const found =
+          byName.get(name) ??
+          byLowerName.get(name.toLowerCase()) ??
+          (name.includes('.') ? session.queries.symbolByPath(name) : undefined);
         if (found) {
           const report = describeSymbol(session, found);
           reports.push(report);

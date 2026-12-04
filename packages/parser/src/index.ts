@@ -33,6 +33,7 @@ export {
   type SemanticToken,
   type SemanticTokenModifier,
   type SemanticTokenType,
+  type RenameCandidate,
   type TextEdit,
   type WorkspaceSymbol,
 } from './queries.ts';

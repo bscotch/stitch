@@ -67,6 +67,17 @@ export interface TextEdit {
   start: number;
   end: number;
   newText: string;
+  /** The text being replaced */
+  oldText?: string;
+}
+
+export interface RenameCandidate {
+  /** Undefined for undeclared variables */
+  symbol: SymbolEntry | undefined;
+  /** The symbol's first reference in the searched range */
+  ref: Reference;
+  /** Why it can't be renamed, if it can't be */
+  blocker?: string;
 }
 
 export interface WorkspaceSymbol {
@@ -86,6 +97,13 @@ const reservedNames = new Set(
     'constructor and or not xor mod div begin end then'
   ).split(' '),
 );
+
+/** Throws if a name can't be used as the new name of a symbol */
+function assertValidNewName(newName: string) {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(newName) || reservedNames.has(newName)) {
+    throw new Error(`"${newName}" is not a valid name.`);
+  }
+}
 
 /** The innermost item containing an offset (inclusive of its end) */
 function innermost<T extends { start: number; end: number }>(
@@ -427,42 +445,135 @@ export class GmlQueries {
   ): { start: number; end: number; symbol: SymbolEntry } | undefined {
     const ref = this.referenceAt(fileId, offset);
     const symbol = this.symbolOf(ref);
-    if (
-      !ref ||
-      ref.keyword ||
-      !symbol ||
-      symbol.native ||
-      symbol.kind === 'asset'
-    ) {
-      return undefined;
-    }
-    if (reservedNames.has(symbol.name) || !symbol.def) return undefined;
+    if (!ref || !symbol || this.renameBlocker(symbol, ref)) return undefined;
     return { start: ref.start, end: ref.end, symbol };
+  }
+
+  /**
+   * Why a symbol (referred to by `ref`, if given) can't be renamed, or
+   * `undefined` if it can be.
+   */
+  renameBlocker(
+    symbol: SymbolEntry | undefined,
+    ref?: Pick<Reference, 'keyword' | 'implicit'>,
+  ): string | undefined {
+    if (!symbol || ref?.implicit) {
+      return 'Undeclared variables cannot be renamed.';
+    }
+    if (symbol.native) return 'Built-in symbols cannot be renamed.';
+    if (symbol.kind === 'asset') {
+      return 'Assets are renamed along with their files.';
+    }
+    if (ref?.keyword) return '`self` and `other` cannot be renamed.';
+    if (symbol.def && /\.yy$/i.test(symbol.def.file)) {
+      // (Declared in a yy file, which would also need to change)
+      return 'Variables defined in the object editor cannot be renamed here.';
+    }
+    if (reservedNames.has(symbol.name) || !symbol.def) {
+      return 'This symbol cannot be renamed.';
+    }
+    return undefined;
   }
 
   /** The edits that rename the symbol at an offset. Throws if it can't be renamed. */
   renameEdits(fileId: string, offset: number, newName: string): TextEdit[] {
     const target = this.canRename(fileId, offset);
     if (!target) throw new Error('This symbol cannot be renamed.');
-    if (
-      !/^[A-Za-z_][A-Za-z0-9_]*$/.test(newName) ||
-      reservedNames.has(newName)
-    ) {
-      throw new Error(`"${newName}" is not a valid name.`);
-    }
-    const clash = this.table.findMember(target.symbol.owner, newName);
-    if (clash && clash.id !== target.symbol.id) {
+    return this.symbolRenameEdits(target.symbol, newName);
+  }
+
+  /** The edits that rename a symbol. Throws if it can't be renamed. */
+  symbolRenameEdits(symbol: SymbolEntry, newName: string): TextEdit[] {
+    const blocker = this.renameBlocker(symbol);
+    if (blocker) throw new Error(blocker);
+    assertValidNewName(newName);
+    const clash = this.table.findMember(symbol.owner, newName);
+    if (clash && clash.id !== symbol.id) {
       throw new Error(`"${newName}" already exists.`);
     }
+    return this.editsForReferences(symbol, newName);
+  }
+
+  /**
+   * The code edits for renaming an asset. (Its files must be renamed
+   * separately, e.g. with `GameMakerProject.renameAsset`.) Throws if the new
+   * name is invalid, or already used by a global symbol. Assets that code
+   * can't refer to by name (scripts, extensions) need no edits.
+   */
+  assetRenameEdits(name: string, newName: string): TextEdit[] {
+    assertValidNewName(newName);
+    const symbol = this.table.findMember(ids.globalShape, name);
+    if (symbol?.kind !== 'asset') return [];
+    const clash = this.table.findMember(ids.globalShape, newName);
+    if (clash && clash.id !== symbol.id) {
+      throw new Error(`"${newName}" already exists.`);
+    }
+    return this.editsForReferences(symbol, newName);
+  }
+
+  protected editsForReferences(
+    symbol: SymbolEntry,
+    newName: string,
+  ): TextEdit[] {
     // (`self`/`other` refer to the symbol, but not by name)
-    return this.referencesTo(target.symbol.id)
+    return this.referencesTo(symbol.id)
       .filter((r) => !r.keyword)
       .map((r) => ({
         file: r.file,
         start: r.start,
         end: r.end,
         newText: newName,
+        oldText: symbol.name,
       }));
+  }
+
+  /**
+   * Find a symbol by its name (`name`, `global.name`) or as the member of
+   * one (`Enum.Member`, `o_object.variable`, `Constructor.member`). Members
+   * include inherited ones.
+   */
+  symbolByPath(path: string): SymbolEntry | undefined {
+    const parts = path.split('.');
+    if (parts[0] === 'global' && parts.length > 1) parts.shift();
+    let symbol = this.table.findMember(ids.globalShape, parts[0]);
+    for (const part of parts.slice(1)) {
+      const shape = symbol && this.shapeNamedBy(symbol);
+      symbol = shape ? this.table.findMember(shape, part) : undefined;
+    }
+    return symbol;
+  }
+
+  /** The shape whose members are reached via a symbol's name, if any */
+  protected shapeNamedBy(symbol: SymbolEntry): string | undefined {
+    if (symbol.kind === 'constructor') {
+      return this.table.getFunction(symbol.fn)?.constructs;
+    }
+    return symbol.shape;
+  }
+
+  /**
+   * The symbols named `name` that a file refers to (within a range, if
+   * given), each with its first reference, and why it can't be renamed if
+   * it can't be. For finding a local variable by name, e.g. to rename it.
+   */
+  renameCandidates(
+    fileId: string,
+    name: string,
+    range?: { start: number; end: number },
+  ): RenameCandidate[] {
+    const found = new Map<string, RenameCandidate>();
+    for (const ref of this.analyzer.getAnalysis(fileId)?.refs ?? []) {
+      if (range && (ref.end < range.start || ref.start > range.end)) continue;
+      if (found.has(ref.symbol)) continue;
+      const symbol = this.symbolOf(ref);
+      if ((symbol?.name ?? ref.symbol.split('/').at(-1)) !== name) continue;
+      found.set(ref.symbol, {
+        symbol,
+        ref,
+        blocker: this.renameBlocker(symbol, ref),
+      });
+    }
+    return [...found.values()];
   }
 
   //#endregion

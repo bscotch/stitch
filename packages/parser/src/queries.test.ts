@@ -70,7 +70,10 @@ describe('Queries', function () {
       alias?.text.some((t) => t.includes('@param* `x` - The x position')),
     );
 
-    const own = p.queries.hover('scripts/Use', p.at('scripts/Use', 'add_alias'));
+    const own = p.queries.hover(
+      'scripts/Use',
+      p.at('scripts/Use', 'add_alias'),
+    );
     assert.equal(own?.text[0], 'My own docs');
   });
 
@@ -148,6 +151,137 @@ describe('Queries', function () {
       undefined,
     );
     assert.equal(p.queries.canRename(file, p.at(file, 'o_thing)')), undefined);
+  });
+
+  it('renames macros, enums and enum members', async function () {
+    const p = await analyzeFiles({
+      'scripts/Lib': '#macro LIMIT 10\nenum Dir { up, down }',
+      'scripts/Use': 'var a = LIMIT;\nvar b = Dir.up;\nvar c = Dir.down;',
+    });
+    const texts = (edits: { file: string; start: number; end: number }[]) =>
+      edits.map((e) => p.analyzer.getFile(e.file)!.text.slice(e.start, e.end));
+    const macro = p.queries.renameEdits(
+      'scripts/Use',
+      p.at('scripts/Use', 'LIMIT'),
+      'MAX',
+    );
+    assert.deepEqual(texts(macro), ['LIMIT', 'LIMIT']);
+    const member = p.queries.symbolByPath('Dir.up')!;
+    assert.equal(member.kind, 'enumMember');
+    const memberEdits = p.queries.symbolRenameEdits(member, 'north');
+    assert.deepEqual(texts(memberEdits), ['up', 'up']);
+    assert.ok(memberEdits.every((e) => e.oldText === 'up'));
+    // Clashes are within the enum
+    assert.throws(
+      () => p.queries.symbolRenameEdits(member, 'down'),
+      /already exists/,
+    );
+    assert.equal(
+      p.queries.symbolRenameEdits(p.queries.symbolByPath('Dir')!, 'Way').length,
+      3,
+    );
+  });
+
+  it('finds symbols by path', async function () {
+    const p = await analyzeFiles(
+      {
+        'scripts/Lib': lib,
+        'objects/o_parent/Create_0': 'hp = 10;',
+        'objects/o_child/Create_0': 'event_inherited();\nspeed_bonus = hp;',
+      },
+      { assets: [{ name: 'o_child', kind: 'objects', parent: 'o_parent' }] },
+    );
+    assert.equal(p.queries.symbolByPath('add')?.kind, 'function');
+    assert.equal(p.queries.symbolByPath('global.add')?.kind, 'function');
+    assert.equal(p.queries.symbolByPath('Point.x')?.name, 'x');
+    const inherited = p.queries.symbolByPath('o_child.hp');
+    assert.equal(inherited?.owner, 'obj:o_parent');
+    assert.equal(
+      p.queries.symbolByPath('o_child.speed_bonus')?.name,
+      'speed_bonus',
+    );
+    assert.equal(p.queries.symbolByPath('o_child.nope'), undefined);
+    assert.equal(p.queries.symbolByPath('nope.x'), undefined);
+  });
+
+  it('computes asset rename edits, checking the new name', async function () {
+    const p = await analyzeFiles({
+      'objects/o_thing/Create_0': 'instance_create_depth(0, 0, 0, o_thing);',
+      'scripts/Lib': 'function make() { return o_thing; }',
+    });
+    const edits = p.queries.assetRenameEdits('o_thing', 'o_item');
+    assert.equal(edits.length, 2);
+    assert.ok(edits.every((e) => e.oldText === 'o_thing'));
+    // (e.g. scripts, which code doesn't refer to by name)
+    assert.deepEqual(p.queries.assetRenameEdits('Lib', 'Library'), []);
+    assert.throws(
+      () => p.queries.assetRenameEdits('o_thing', 'make'),
+      /already exists/,
+    );
+    assert.throws(
+      () => p.queries.assetRenameEdits('o_thing', 'draw_sprite'),
+      /already exists/,
+    );
+    assert.throws(
+      () => p.queries.assetRenameEdits('o_thing', 'not valid'),
+      /not a valid name/,
+    );
+  });
+
+  it('finds rename candidates in a file by name', async function () {
+    const file = 'scripts/Lib';
+    const p = await analyzeFiles({
+      [file]: [
+        'function a() { var n = 1; return n; }',
+        'function b(n) { return n + 1; }',
+        'function c() { return show_debug_message; }',
+      ].join('\n'),
+    });
+    const all = p.queries.renameCandidates(file, 'n');
+    assert.equal(all.length, 2);
+    assert.deepEqual(
+      all.map((c) => [c.symbol?.local, c.symbol?.kind]),
+      [
+        [true, 'variable'],
+        [true, 'parameter'],
+      ],
+    );
+    const lineTwo = p.at(file, 'function b');
+    const one = p.queries.renameCandidates(file, 'n', {
+      start: lineTwo,
+      end: p.at(file, 'function c') - 1,
+    });
+    assert.equal(one.length, 1);
+    assert.equal(one[0].symbol?.kind, 'parameter');
+    assert.equal(one[0].blocker, undefined);
+    const native = p.queries.renameCandidates(file, 'show_debug_message');
+    assert.match(native[0].blocker!, /Built-in/);
+  });
+
+  it('refuses to rename variables defined in the object editor', async function () {
+    const p = await analyzeFiles(
+      { 'objects/o_thing/Step_0': 'hp -= 1;' },
+      {
+        assets: [
+          {
+            name: 'o_thing',
+            kind: 'objects',
+            variables: [
+              { name: 'hp', varType: 0, file: 'objects/o_thing/o_thing.yy' },
+            ],
+          },
+        ],
+      },
+    );
+    const hp = p.queries.symbolByPath('o_thing.hp')!;
+    assert.match(p.queries.renameBlocker(hp)!, /object editor/);
+    assert.equal(
+      p.queries.canRename(
+        'objects/o_thing/Step_0',
+        p.at('objects/o_thing/Step_0', 'hp'),
+      ),
+      undefined,
+    );
   });
 
   it('produces semantic tokens', async function () {

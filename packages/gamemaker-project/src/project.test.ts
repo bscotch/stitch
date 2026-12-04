@@ -333,6 +333,105 @@ describe('GameMakerProject', function () {
       assert.equal(await fs.readFile(project.yypPath, 'utf8'), before);
       assert.ok(!(await exists(path.join(project.dir, 'scripts/Partial'))));
     });
+
+    it('makes file edits along with the rename', async function () {
+      const project = await openSandbox();
+      const script = project.requireAsset('Script1', 'scripts');
+      const other = project.requireAsset('Jsdocs', 'scripts');
+      const ownText = await fs.readFile(script.gmlFiles[0], 'utf8');
+      const otherText = await fs.readFile(other.gmlFiles[0], 'utf8');
+      await project.renameAsset('Script1', 'Renamed', {
+        fileEdits: [
+          // (Its own file, by its path before the rename)
+          {
+            file: 'scripts/Script1/Script1.gml',
+            start: 0,
+            end: 3,
+            newText: '// ',
+            oldText: '///',
+          },
+          { file: other.gmlFiles[0], start: 0, end: 0, newText: '// Hi\n' },
+        ],
+      });
+      const renamed = project.requireAsset('Renamed', 'scripts');
+      assert.equal(
+        await fs.readFile(renamed.gmlFiles[0], 'utf8'),
+        `// ${ownText.slice(3)}`,
+      );
+      assert.equal(
+        await fs.readFile(other.gmlFiles[0], 'utf8'),
+        `// Hi\n${otherText}`,
+      );
+      await assertMatchesDisk(project, assert);
+    });
+
+    it('undoes file edits if the rename fails', async function () {
+      const project = await openSandbox();
+      const other = project.requireAsset('Jsdocs', 'scripts');
+      const otherText = await fs.readFile(other.gmlFiles[0], 'utf8');
+      await assert.rejects(
+        () =>
+          project.renameAsset('Script1', 'Jsdocs', {
+            fileEdits: [
+              { file: other.gmlFiles[0], start: 0, end: 0, newText: 'x' },
+            ],
+          }),
+        /already exists/,
+      );
+      // Rejected before editing, but a failed edit also undoes earlier ones
+      await assert.rejects(
+        () =>
+          project.renameAsset('Script1', 'Renamed', {
+            fileEdits: [
+              { file: other.gmlFiles[0], start: 0, end: 0, newText: 'x' },
+              {
+                file: 'scripts/Script1/Script1.gml',
+                start: 0,
+                end: 3,
+                newText: '',
+                oldText: 'nope',
+              },
+            ],
+          }),
+        /has changed/,
+      );
+      assert.equal(await fs.readFile(other.gmlFiles[0], 'utf8'), otherText);
+      assert.ok(project.getAsset('Script1'));
+      assert.ok(!(await exists(path.join(project.dir, 'scripts/Renamed'))));
+      await assertMatchesDisk(project, assert);
+    });
+  });
+
+  describe('editing files', function () {
+    it('edits files all at once, or not at all', async function () {
+      const project = await openSandbox();
+      const file = project.requireAsset('Script1', 'scripts').gmlFiles[0];
+      const text = await fs.readFile(file, 'utf8');
+      const changed = await project.editFiles([
+        { file, start: 4, end: 4, newText: 'B' },
+        { file, start: 0, end: 3, newText: 'A' },
+      ]);
+      assert.deepEqual(changed, [file]);
+      assert.equal(
+        await fs.readFile(file, 'utf8'),
+        `A${text.slice(3, 4)}B${text.slice(4)}`,
+      );
+      const edited = await fs.readFile(file, 'utf8');
+      await assert.rejects(() =>
+        project.editFiles([
+          { file, start: 0, end: 1, newText: 'C' },
+          { file, start: 0, end: 2, newText: 'D' },
+        ]),
+      );
+      await assert.rejects(
+        () =>
+          project.editFiles([
+            { file: '../x.gml', start: 0, end: 0, newText: '' },
+          ]),
+        /not in the project/,
+      );
+      assert.equal(await fs.readFile(file, 'utf8'), edited);
+    });
   });
 
   describe('deleting assets', function () {

@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
-import { classifyYypPaths, listYypFiles, resolveProject } from './discovery.ts';
+import { classifyYypPaths, findProjects, resolveProject } from './discovery.ts';
 
 describe('classifyYypPaths', function () {
   const p = (...parts: string[]) => path.resolve('/work', ...parts);
@@ -64,7 +64,7 @@ describe('Finding projects', function () {
       '.git/Hidden/Hidden.yyp',
       'node_modules/pkg/Pkg/Pkg.yyp',
     ]);
-    assert.deepEqual(await listYypFiles(root), [
+    assert.deepEqual(await findProjects(root), [
       path.join(root, 'Game', 'Game.yyp'),
       path.join(root, 'tools', 'Server', 'Server.yyp'),
     ]);

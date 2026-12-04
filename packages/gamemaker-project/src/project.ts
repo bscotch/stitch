@@ -59,7 +59,11 @@ import {
 import { ProjectState, type GameMakerProjectOptions } from './project.state.ts';
 import { listReferencedPaths, referencesPath, replaceRefs } from './refs.ts';
 import { fshDefault, vshDefault } from './shaderDefaults.ts';
-import type { ParentRef, ProjectTransaction } from './transaction.ts';
+import type {
+  ParentRef,
+  ProjectTransaction,
+  TextFileEdit,
+} from './transaction.ts';
 import {
   assert,
   assertIsValidIdentifier,
@@ -75,6 +79,21 @@ import {
   splitPath,
   toPosix,
 } from './util.ts';
+
+/** A replacement of a range of one of the project's text files */
+export interface FileEdit extends TextFileEdit {
+  /** An absolute path, or a path relative to the project's folder */
+  file: string;
+}
+
+export interface RenameAssetOptions {
+  /**
+   * Edits to make to the project's files (e.g. to code that refers to the
+   * asset) as part of the rename: if either fails, neither happens. Paths are
+   * the files' paths *before* the rename.
+   */
+  fileEdits?: Iterable<FileEdit>;
+}
 
 export interface DeleteAssetResult {
   /**
@@ -154,6 +173,42 @@ export class GameMakerProject extends ProjectState {
         );
       });
     });
+  }
+
+  // --- Files ---
+
+  /**
+   * Replace ranges of the project's text files (e.g. GML code), all or
+   * nothing. Edits may give the text they expect to replace
+   * ({@link FileEdit.oldText}), so that edits based on outdated
+   * information fail instead of corrupting the file.
+   * @returns The absolute paths of the files that changed
+   */
+  async editFiles(edits: Iterable<FileEdit>): Promise<string[]> {
+    return await this.transaction((tx) => this.applyFileEdits(tx, edits));
+  }
+
+  protected async applyFileEdits(
+    tx: ProjectTransaction,
+    edits: Iterable<FileEdit>,
+  ): Promise<string[]> {
+    const byFile = new Map<string, { file: string; edits: FileEdit[] }>();
+    for (const edit of edits) {
+      const file = path.resolve(this.dir, edit.file);
+      const relative = path.relative(this.dir, file);
+      assert(
+        relative && !relative.startsWith('..') && !path.isAbsolute(relative),
+        `"${edit.file}" is not in the project`,
+      );
+      let entry = byFile.get(key(file));
+      if (!entry) byFile.set(key(file), (entry = { file, edits: [] }));
+      entry.edits.push(edit);
+    }
+    const changed: string[] = [];
+    for (const { file, edits } of byFile.values()) {
+      if (await tx.editText(file, edits)) changed.push(file);
+    }
+    return changed;
   }
 
   // --- Folders ---
@@ -739,13 +794,16 @@ export class GameMakerProject extends ProjectState {
    * files (parent objects, object sprites, room instances, collision events,
    * the room order, ...).
    *
-   * GML code is not updated: that's the job of a code-aware layer.
+   * GML code is not updated: that's the job of a code-aware layer, which
+   * can pass the edits it needs as {@link RenameAssetOptions.fileEdits} so
+   * that they're made along with the rename.
    *
    * The asset is replaced by a new {@link Asset}, which is returned.
    */
   async renameAsset<K extends AssetKind>(
     from: AssetRef<K>,
     to: string,
+    options: RenameAssetOptions = {},
   ): Promise<Asset<K>> {
     const asset = this.requireAsset(from);
     assertIsValidIdentifier(to);
@@ -764,6 +822,8 @@ export class GameMakerProject extends ProjectState {
         yyp.resources.some((r) => key(r.id.name) === key(asset.name)),
         `Asset "${asset.name}" is not listed in the yyp`,
       );
+      // (Before the asset's files are copied, so its own files are included)
+      if (options.fileEdits) await this.applyFileEdits(tx, options.fileEdits);
       const renamer = fileRenamer(asset.name, to);
       const yy = structuredClone(await tx.yy(asset)) as Record<string, any>;
       const newDir = path.join(path.dirname(asset.dir), to);

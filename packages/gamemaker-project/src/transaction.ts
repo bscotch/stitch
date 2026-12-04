@@ -30,6 +30,15 @@ export interface TransactionHost {
   recordSelfWrite(file: string, content: string | Buffer | null): void;
 }
 
+/** A replacement of a range of a text file */
+export interface TextFileEdit {
+  start: number;
+  end: number;
+  newText: string;
+  /** If given, the text the range must currently hold */
+  oldText?: string;
+}
+
 interface StagedYy {
   path: string;
   kind: AssetKind;
@@ -149,6 +158,48 @@ export class ProjectTransaction {
     await fs.writeFile(file, content);
     this.host.recordSelfWrite(file, content);
     this.touched.add(file);
+  }
+
+  /**
+   * Replace ranges of a text file now. The original text is restored if the
+   * transaction fails. Offsets are UTF-16 offsets into the file's text, as
+   * read with `utf8` encoding (including any BOM). Throws if edits overlap,
+   * are out of range, or if an edit's {@link TextFileEdit.oldText} doesn't
+   * match the file (e.g. because it changed since the offsets were found).
+   * @returns Whether the file changed
+   */
+  async editText(
+    file: string,
+    edits: readonly TextFileEdit[],
+  ): Promise<boolean> {
+    const original = await fs.readFile(file, 'utf8');
+    const sorted = [...edits].sort((a, b) => b.start - a.start);
+    let text = original;
+    let limit = original.length;
+    for (const edit of sorted) {
+      if (edit.start < 0 || edit.end < edit.start || edit.end > limit) {
+        throw new Error(
+          `Edit ${edit.start}-${edit.end} of ${file} is out of range or overlaps another edit`,
+        );
+      }
+      if (
+        edit.oldText !== undefined &&
+        original.slice(edit.start, edit.end) !== edit.oldText
+      ) {
+        throw new Error(
+          `${file} has changed: expected "${edit.oldText}" at offset ${edit.start}`,
+        );
+      }
+      text = text.slice(0, edit.start) + edit.newText + text.slice(edit.end);
+      limit = edit.start;
+    }
+    if (text === original) return false;
+    this.onRollback(async () => {
+      await fs.writeFile(file, original);
+      this.host.recordSelfWrite(file, original);
+    });
+    await this.writeFile(file, text);
+    return true;
   }
 
   /** Copy a file now */

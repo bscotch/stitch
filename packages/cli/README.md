@@ -7,6 +7,7 @@ Command-line tools for GameMaker projects and GML (GameMaker Language) code:
 - Format GML files.
 - Describe a project's functions, constructors and objects (including objects' events and inherited variables).
 - Create scripts, objects and object events safely, without editing `.yy`/`.yyp` files by hand.
+- Rename assets, functions, macros, enums, variables and more, along with every reference to them in code and in `.yy` files.
 - Run the GML language server for any LSP-capable editor.
 
 ```sh
@@ -98,6 +99,26 @@ stitch object set-parent o_bat o_enemy
 ```
 
 Commands that create assets print the paths of the GML files they create. Asset paths are the asset-tree folder followed by the name. Missing folders are created.
+
+### Renaming
+
+```sh
+# Assets: their files, references in other assets, and code that uses them
+stitch rename o_enemy o_foe
+# Functions, constructors, macros, enums and global variables
+stitch rename take_damage apply_damage
+# Members: enum members, instance variables (including inherited ones),
+# and the members of structs made by a constructor
+stitch rename Direction.up north
+stitch rename o_player.hp health
+# Anything else (local variables, parameters, ...): the symbol used in a
+# file, optionally on a given line (and column)
+stitch rename i index --in scripts/Inventory/Inventory.gml:42
+# See what would change, without changing anything
+stitch rename o_enemy o_foe --dry-run
+```
+
+`rename` prints each changed reference as `file:line:column`. It changes everything or nothing: if the new name is invalid or already used, or if the code changed since it was analyzed, nothing is changed. When a name is ambiguous in a file, `--in` lists the symbols it could mean, so you can add a line number. Built-ins, and variables defined in GameMaker's object editor, can't be renamed.
 
 > [!TIP]
 > The GameMaker IDE notices changes made outside it but sometimes gets wonky when there are a LOT of them: close the project in the IDE first if you're making lots of changes with the CLI.
