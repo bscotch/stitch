@@ -641,11 +641,54 @@
           "default": null,
           "description": "Variables with this prefix will be skipped in autocomplete suggestions, unless those variables are within the same scope or file as the active editor."
         },
-        "stitch.editing.autocomplete.rankByExpectedType": {
-          "title": "Rank autocomplete by expected type",
-          "type": "boolean",
-          "default": true,
-          "description": "In a function call's arguments, list first the suggestions whose type matches the parameter's type (e.g. sprites for a sprite parameter)."
+        "stitch.editing.autocomplete.ranking.expectedType": {
+          "title": "Autocomplete ranking: expected type",
+          "type": "number",
+          "minimum": 0,
+          "default": 4,
+          "markdownDescription": "In a function call's arguments, how much to favor suggestions whose type matches the parameter's type (e.g. sprites for a sprite parameter). Set to 0 to turn off."
+        },
+        "stitch.editing.autocomplete.ranking.scope": {
+          "title": "Autocomplete ranking: scope",
+          "type": "number",
+          "minimum": 0,
+          "default": 2,
+          "markdownDescription": "How much to favor suggestions from closer scopes: local variables and parameters first, then instance variables, then project globals, then built-ins. Set to 0 to turn off."
+        },
+        "stitch.editing.autocomplete.ranking.nearby": {
+          "title": "Autocomplete ranking: nearby",
+          "type": "number",
+          "minimum": 0,
+          "default": 2,
+          "markdownDescription": "How much to favor suggestions declared or used in the lines just above the cursor. Set to 0 to turn off."
+        },
+        "stitch.editing.autocomplete.ranking.nearbyLines": {
+          "title": "Autocomplete ranking: nearby lines",
+          "type": "number",
+          "minimum": 0,
+          "default": 15,
+          "markdownDescription": "How many lines above the cursor count as nearby, for `#stitch.editing.autocomplete.ranking.nearby#`."
+        },
+        "stitch.editing.autocomplete.ranking.sameFile": {
+          "title": "Autocomplete ranking: same file",
+          "type": "number",
+          "minimum": 0,
+          "default": 1,
+          "markdownDescription": "How much to favor suggestions declared in the same file (e.g. the same Script). Set to 0 to turn off."
+        },
+        "stitch.editing.autocomplete.ranking.recentEdit": {
+          "title": "Autocomplete ranking: recently edited",
+          "type": "number",
+          "minimum": 0,
+          "default": 1,
+          "markdownDescription": "How much to favor suggestions declared in other files you edited recently. Set to 0 to turn off."
+        },
+        "stitch.editing.autocomplete.ranking.recentEditMinutes": {
+          "title": "Autocomplete ranking: recent edit minutes",
+          "type": "number",
+          "minimum": 0,
+          "default": 10,
+          "markdownDescription": "How many minutes an edit counts as recent, for `#stitch.editing.autocomplete.ranking.recentEdit#`."
         },
         "stitch.editing.workspaceSymbols.includeInstanceVariables": {
           "title": "Include instance variables in workspace symbols",

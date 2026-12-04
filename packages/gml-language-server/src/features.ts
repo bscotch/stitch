@@ -43,6 +43,7 @@ import {
   type DiagnosticLevel,
   type FindFunctionsParams,
   type FunctionInfo,
+  type CompletionRanking,
   type GmlServerSettings,
   type SymbolInfo,
 } from './protocol.ts';
@@ -492,12 +493,68 @@ function fitsExpectedType(
   );
 }
 
+const rankDigits = 8;
+const maxRank = 10 ** rankDigits - 1;
+
+/** A fixed-width prefix that sorts higher scores first */
+function rankText(score: number): string {
+  const rank = Math.min(
+    maxRank,
+    Math.max(0, maxRank - Math.round(score * 1000)),
+  );
+  return String(rank).padStart(rankDigits, '0');
+}
+
+const defaultRanking: Required<CompletionRanking> = {
+  expectedType: 4,
+  scope: 2,
+  nearby: 2,
+  nearbyLines: 15,
+  sameFile: 1,
+  recentEdit: 1,
+  recentEditMinutes: 10,
+};
+
+export interface CompletionContext {
+  /** When each file was last edited in the editor (ms since epoch), by id */
+  recentEdits?: ReadonlyMap<string, number>;
+  /** The current time (ms since epoch). @default Date.now() */
+  now?: number;
+}
+
+/**
+ * For each symbol declared or referenced in the lines just above an offset
+ * (or earlier on its line), how near: from 1 on the same line down toward 0
+ */
+function nearbySymbols(
+  session: ProjectSession,
+  fileId: string,
+  offset: number,
+  maxLines: number,
+): Map<string, number> {
+  const nearby = new Map<string, number>();
+  const refs = session.analyzer.getAnalysis(fileId)?.refs;
+  if (!refs || maxLines <= 0) return nearby;
+  const lines = linesOf(session, fileId);
+  const cursorLine = lines.positionAt(offset).line;
+  for (const ref of refs) {
+    // (Not whatever is being typed at the cursor)
+    if (ref.end >= offset || ref.implicit) continue;
+    const distance = cursorLine - lines.positionAt(ref.start).line;
+    if (distance > maxLines) continue;
+    const score = 1 - distance / (maxLines + 1);
+    if (score > (nearby.get(ref.symbol) ?? 0)) nearby.set(ref.symbol, score);
+  }
+  return nearby;
+}
+
 export function completions(
   session: ProjectSession,
   fileId: string,
   offset: number,
   triggerCharacter: string | undefined,
   settings: GmlServerSettings,
+  context: CompletionContext = {},
 ): CompletionItem[] | null {
   const { queries } = session;
   const doc = queries.docCommentAt(fileId, offset);
@@ -526,10 +583,43 @@ export function completions(
     queries.structMembersAt(fileId, offset) ??
     queries.symbolsInScopeAt(fileId, offset);
   const ignoredPrefix = settings.completion?.ignoredPrefix;
-  const expected =
-    settings.completion?.rankByExpectedType === false
-      ? []
-      : expectedTypePatterns(session, fileId, offset);
+  const weights = { ...defaultRanking };
+  for (const [key, value] of Object.entries(
+    settings.completion?.ranking ?? {},
+  )) {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      weights[key as keyof CompletionRanking] = value;
+    }
+  }
+  const expected = weights.expectedType
+    ? expectedTypePatterns(session, fileId, offset)
+    : [];
+  const nearby = weights.nearby
+    ? nearbySymbols(session, fileId, offset, weights.nearbyLines)
+    : new Map<string, number>();
+  const now = context.now ?? Date.now();
+  const recentWindow = weights.recentEditMinutes * 60_000;
+  const recency = (file: string | undefined): number => {
+    if (!file || file === fileId || recentWindow <= 0) return 0;
+    const editedAt = context.recentEdits?.get(file);
+    if (editedAt === undefined) return 0;
+    return Math.max(0, 1 - (now - editedAt) / recentWindow);
+  };
+  const scoreOf = (symbol: SymbolEntry): number => {
+    let score = 0;
+    if (expected.length && fitsExpectedType(session, symbol, expected)) {
+      score += weights.expectedType;
+    }
+    if (weights.scope) score += (weights.scope * (3 - sortGroup(symbol))) / 3;
+    if (weights.sameFile && symbol.def?.file === fileId) {
+      score += weights.sameFile;
+    }
+    score += weights.nearby * (nearby.get(symbol.id) ?? 0);
+    if (weights.recentEdit) {
+      score += weights.recentEdit * recency(symbol.def?.file);
+    }
+    return score;
+  };
   const items: CompletionItem[] = [];
   for (const symbol of symbols) {
     if (!symbol.name) continue;
@@ -546,13 +636,7 @@ export function completions(
       label: symbol.name,
       kind: completionKind(session, symbol),
       detail: completionDetail(symbol),
-      sortText: `${
-        expected.length
-          ? fitsExpectedType(session, symbol, expected)
-            ? '0'
-            : '1'
-          : ''
-      }${sortGroup(symbol)}${symbol.name.toLowerCase()}`,
+      sortText: `${rankText(scoreOf(symbol))}${symbol.name.toLowerCase()}`,
       tags: symbol.deprecated ? [1 /* Deprecated */] : undefined,
     });
   }

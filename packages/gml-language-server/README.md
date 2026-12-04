@@ -44,7 +44,12 @@ Settings can be changed on a running server with `workspace/didChangeConfigurati
   - symbols in scope, and members after a `.`;
   - new members inside a struct literal;
   - doc-comment tags after `@`, and type names inside `{}`;
-  - in a call's arguments, symbols whose type matches the parameter's come first (`completion.rankByExpectedType`, on by default).
+  - completions that match what's typed equally well are ordered by a weighted score (`completion.ranking`). Each signal has a weight, and a weight of 0 turns it off:
+    - `expectedType` (4): in a call's arguments, symbols whose type matches the parameter's;
+    - `scope` (2): locals and parameters, then instance variables, then project globals, then built-ins;
+    - `nearby` (2): symbols declared or used within the `nearbyLines` (15) lines above the cursor, more for closer lines;
+    - `sameFile` (1): symbols declared in the same file, such as the same Script;
+    - `recentEdit` (1): symbols declared in other files edited in the last `recentEditMinutes` (10) minutes.
 - **Signature help.**
 - **Go to definition and type definition.**
   - `event_inherited()` goes to the same event in the nearest ancestor that has it.

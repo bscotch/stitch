@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
-import { after, before, describe, it } from 'node:test';
+import { after, afterEach, before, describe, it } from 'node:test';
 import {
   CompletionItemKind,
   createConnection,
@@ -344,43 +344,126 @@ describe('GmlLanguageServer', function () {
     });
   });
 
-  it('ranks completions by the expected argument type', async function () {
+  describe('completion ranking', function () {
     const file = 'scripts/Script1/Script1.gml';
-    const text = script1Text + '\ndraw_sprite();';
-    await client.connection.sendNotification('textDocument/didChange', {
-      textDocument: { uri: client.uri(file), version: 2 },
-      contentChanges: [{ text }],
-    });
-    const sortTexts = async () => {
+    const weightNames = [
+      'expectedType',
+      'scope',
+      'nearby',
+      'sameFile',
+      'recentEdit',
+    ] as const;
+
+    /** Set the ranking settings, with only the given weights left on */
+    const onlyWeights = async (weights: Record<string, number>) => {
+      const ranking: Record<string, number> = {};
+      for (const name of weightNames) ranking[name] = weights[name] ?? 0;
+      await client.connection.sendNotification(
+        'workspace/didChangeConfiguration',
+        { settings: { completion: { ranking } } },
+      );
+    };
+
+    /** Edit Script1, and get completion sort texts at a spot in the edit */
+    const sortTexts = async (
+      text: string,
+      needle: string,
+      delta = needle.length,
+    ) => {
+      await client.connection.sendNotification('textDocument/didChange', {
+        textDocument: { uri: client.uri(file), version: 2 },
+        contentChanges: [{ text }],
+      });
       const items = (await client.connection.sendRequest(
         'textDocument/completion',
         {
           textDocument: { uri: client.uri(file) },
-          position: client.positionIn(text, 'draw_sprite(', 0, 12),
+          position: client.positionIn(text, needle, 0, delta),
           context: { triggerKind: 1 },
         },
       )) as CompletionItem[] | null;
-      return new Map(items?.map((i) => [i.label, i.sortText]));
+      assert.ok(items?.length);
+      return new Map(items.map((i) => [i.label, i.sortText!]));
     };
-    const ranked = await sortTexts();
-    assert.match(ranked.get('sp_new')!, /^0/, 'Sprites first');
-    assert.match(ranked.get('o_child1')!, /^1/);
 
-    await client.connection.sendNotification(
-      'workspace/didChangeConfiguration',
-      { settings: { completion: { rankByExpectedType: false } } },
-    );
-    const unranked = await sortTexts();
-    assert.equal(unranked.get('sp_new')!.length, 'sp_new'.length + 1);
+    /** Whether `a` is listed before `b` */
+    const listedBefore = (texts: Map<string, string>, a: string, b: string) => {
+      assert.ok(texts.has(a), `${a} is listed`);
+      assert.ok(texts.has(b), `${b} is listed`);
+      return texts.get(a)! < texts.get(b)!;
+    };
 
-    // Restore
-    await client.connection.sendNotification(
-      'workspace/didChangeConfiguration',
-      { settings: {} },
-    );
-    await client.connection.sendNotification('textDocument/didChange', {
-      textDocument: { uri: client.uri(file), version: 3 },
-      contentChanges: [{ text: script1Text }],
+    afterEach(async function () {
+      await client.connection.sendNotification(
+        'workspace/didChangeConfiguration',
+        { settings: {} },
+      );
+      await client.connection.sendNotification('textDocument/didChange', {
+        textDocument: { uri: client.uri(file), version: 3 },
+        contentChanges: [{ text: script1Text }],
+      });
+    });
+
+    it('ranks by the expected argument type', async function () {
+      const text = script1Text + '\ndraw_sprite();';
+      // With the default weights
+      const ranked = await sortTexts(text, 'draw_sprite(');
+      assert.ok(listedBefore(ranked, 'sp_new', 'o_child1'), 'Sprites first');
+
+      await onlyWeights({});
+      const unranked = await sortTexts(text, 'draw_sprite(');
+      assert.ok(listedBefore(unranked, 'o_child1', 'sp_new'), 'Alphabetical');
+    });
+
+    it('ranks by scope', async function () {
+      const text = script1Text + '\nvar zz_local = 1;\nshow_debug_message();';
+      await onlyWeights({ scope: 1 });
+      const texts = await sortTexts(text, 'show_debug_message(');
+      assert.ok(listedBefore(texts, 'zz_local', 'global_function'));
+      assert.ok(
+        listedBefore(texts, 'global_function', 'abs'),
+        'Built-ins last',
+      );
+    });
+
+    it('ranks symbols used in the lines above', async function () {
+      const text =
+        script1Text +
+        '\nvar a_far = 1;' +
+        '\n'.repeat(30) +
+        'var z_near = 1;\n\nshow_debug_message();';
+      await onlyWeights({ nearby: 1 });
+      const texts = await sortTexts(text, 'show_debug_message(');
+      assert.ok(listedBefore(texts, 'z_near', 'a_far'));
+
+      await onlyWeights({});
+      const unranked = await sortTexts(text, 'show_debug_message(');
+      assert.ok(listedBefore(unranked, 'a_far', 'z_near'));
+    });
+
+    it('ranks symbols declared in the same file', async function () {
+      const text = script1Text + '\nshow_debug_message();';
+      await onlyWeights({ sameFile: 1 });
+      const texts = await sortTexts(text, 'show_debug_message(');
+      // (Script1 vs Complicated)
+      assert.ok(listedBefore(texts, 'global_function', 'assert'));
+    });
+
+    it('ranks symbols declared in recently edited files', async function () {
+      const futures = 'scripts/Futures/Futures.gml';
+      const futuresText = await client.open(futures);
+      await client.connection.sendNotification('textDocument/didChange', {
+        textDocument: { uri: client.uri(futures), version: 2 },
+        contentChanges: [{ text: futuresText + '\n' }],
+      });
+      await onlyWeights({ recentEdit: 1 });
+      const text = script1Text + '\nshow_debug_message();';
+      const texts = await sortTexts(text, 'show_debug_message(');
+      // (Futures vs Complicated)
+      assert.ok(listedBefore(texts, 'future_all', 'assert'));
+      await client.connection.sendNotification('textDocument/didClose', {
+        textDocument: { uri: client.uri(futures) },
+      });
     });
   });
 

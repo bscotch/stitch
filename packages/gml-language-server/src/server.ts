@@ -78,6 +78,10 @@ export class GmlLanguageServer {
   protected watchFiles = false;
   protected stopWatching: (() => void) | undefined;
   protected settings: GmlServerSettings = {};
+  /** When each file was last edited in the editor (ms since epoch), by id */
+  protected recentEdits = new Map<string, number>();
+  /** Documents just opened, whose next content change isn't an edit */
+  protected justOpened = new Set<string>();
   protected session: ProjectSession | undefined;
   /** Resolves once the project has loaded (to undefined if it couldn't be) */
   protected loading: Promise<ProjectSession | undefined> | undefined;
@@ -386,9 +390,14 @@ export class GmlLanguageServer {
     });
 
     // Keep up with the editor's documents and the file system
+    documents.onDidOpen((e) => this.justOpened.add(e.document.uri));
     documents.onDidChangeContent((e) => {
       const file = uriToPath(e.document.uri);
       if (file) this.session?.markDirty(file);
+      // (Opening a document also counts as a content change)
+      if (this.justOpened.delete(e.document.uri)) return;
+      const fileId = file ? this.session?.fileIdOf(file) : undefined;
+      if (fileId) this.recentEdits.set(fileId, Date.now());
     });
     documents.onDidClose((e) => {
       const file = uriToPath(e.document.uri);
@@ -439,6 +448,7 @@ export class GmlLanguageServer {
             offset,
             params.context?.triggerCharacter,
             this.settings,
+            { recentEdits: this.recentEdits },
           ),
         token,
       ),

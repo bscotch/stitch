@@ -1,4 +1,5 @@
 import type {
+  CompletionRanking,
   DiagnosticLevel,
   FormatPreset,
   GmlServerSettings,
@@ -106,11 +107,23 @@ class StitchConfig {
   get autocompleteIgnoredPrefix() {
     return this.config.get<string | null>('editing.autocomplete.ignoredPrefix');
   }
-  get autocompleteRankByExpectedType() {
-    return this.config.get<boolean>(
-      'editing.autocomplete.rankByExpectedType',
-      true,
-    );
+  get autocompleteRanking(): CompletionRanking {
+    const ranking: CompletionRanking = {};
+    for (const key of [
+      'expectedType',
+      'scope',
+      'nearby',
+      'nearbyLines',
+      'sameFile',
+      'recentEdit',
+      'recentEditMinutes',
+    ] as const) {
+      const value = this.config.get<number>(
+        `editing.autocomplete.ranking.${key}`,
+      );
+      if (typeof value === 'number') ranking[key] = value;
+    }
+    return ranking;
   }
   get symbolsIncludeInstanceVars() {
     return (
@@ -229,7 +242,7 @@ class StitchConfig {
       format: { preset: this.gmlFormatPreset },
       completion: {
         ignoredPrefix: this.autocompleteIgnoredPrefix,
-        rankByExpectedType: this.autocompleteRankByExpectedType,
+        ranking: this.autocompleteRanking,
       },
       workspaceSymbols: {
         includeInstanceVariables: this.symbolsIncludeInstanceVars,

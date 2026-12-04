@@ -29,7 +29,15 @@ There are a lot of ways you can support this project:
 
 Stitch provides Intellisense (auto-complete, hovertext, function signature helpers, go-to-definition, find-references, etc) for all built-in and user-defined symbols.
 
-Inside a function call's arguments, auto-complete lists first the suggestions whose type matches the parameter's type, e.g. your sprites first for `draw_sprite(`. Turn this off with the `stitch.editing.autocomplete.rankByExpectedType` setting.
+Auto-complete lists first the suggestions you're most likely to want. Among suggestions that match what you've typed equally well, it favors:
+
+- inside a function call's arguments, suggestions whose type matches the parameter's type, e.g. your sprites first for `draw_sprite(`;
+- closer scopes: local variables and parameters, then instance variables, then project globals, then built-ins;
+- symbols declared or used in the lines just above the cursor;
+- symbols declared in the same file, such as the same Script;
+- symbols declared in other files you edited in the last few minutes.
+
+Change how much each of these counts, or turn any of them off by setting it to 0, with the `stitch.editing.autocomplete.ranking.*` settings. VS Code can also favor suggestions you picked recently (`editor.suggestSelection: "recentlyUsedByPrefix"`) and words that appear near the cursor (`editor.suggest.localityBonus`).
 
 ### 📛 Renaming
 

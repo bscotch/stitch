@@ -10,6 +10,34 @@ export type DiagnosticLevel = 'error' | 'warning' | 'info' | 'hint' | 'off';
 
 export type FormatPreset = 'standard' | 'bscotch';
 
+/**
+ * Weights of the signals that order completions. Each signal scores a
+ * completion from 0 to 1, and completions with higher weighted totals come
+ * first. A weight of 0 turns its signal off.
+ */
+export interface CompletionRanking {
+  /**
+   * In a function call's arguments, symbols whose type matches the
+   * parameter's type (e.g. sprites for a sprite parameter). @default 4
+   */
+  expectedType?: number;
+  /**
+   * How close the symbol's scope is: locals and parameters, then instance
+   * variables, then project globals, then built-ins. @default 2
+   */
+  scope?: number;
+  /** Symbols declared or referenced in the lines just above. @default 2 */
+  nearby?: number;
+  /** How many lines above count as nearby. @default 15 */
+  nearbyLines?: number;
+  /** Symbols declared in the same file (e.g. the same Script). @default 1 */
+  sameFile?: number;
+  /** Symbols declared in other files edited recently. @default 1 */
+  recentEdit?: number;
+  /** How many minutes an edit counts as recent. @default 10 */
+  recentEditMinutes?: number;
+}
+
 /** Settings that change how the server behaves. All are optional. */
 export interface GmlServerSettings {
   diagnostics?: {
@@ -41,12 +69,8 @@ export interface GmlServerSettings {
      * declared in the same file.
      */
     ignoredPrefix?: string | null;
-    /**
-     * In a function call's arguments, list first the symbols whose type
-     * matches the parameter's type (e.g. sprites for a sprite parameter).
-     * @default true
-     */
-    rankByExpectedType?: boolean;
+    /** How completions are ordered when they match what's typed equally well */
+    ranking?: CompletionRanking;
   };
   workspaceSymbols?: {
     /** Include object, constructor and mixin variables. @default true */
