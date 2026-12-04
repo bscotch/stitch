@@ -8,6 +8,7 @@ Command-line tools for GameMaker projects and GML (GameMaker Language) code:
 - Describe a project's functions, constructors and objects (including objects' events and inherited variables).
 - Create scripts, objects and object events safely, without editing `.yy`/`.yyp` files by hand.
 - Rename assets, functions, macros, enums, variables and more, along with every reference to them in code and in `.yy` files.
+- Delete assets (after checking what uses them, including in code), move assets, and manage asset-tree folders.
 - Run the GML language server for any LSP-capable editor.
 
 ```sh
@@ -96,9 +97,30 @@ stitch create script Systems/Inventory
 stitch create object Enemies/o_bat --parent o_enemy --event Step --event "Draw GUI"
 stitch object add-event o_bat "Alarm 0" Collision_o_wall
 stitch object set-parent o_bat o_enemy
+stitch object set-sprite o_bat sp_bat
+stitch object remove-event o_bat "Alarm 0"
 ```
 
 Commands that create assets print the paths of the GML files they create. Asset paths are the asset-tree folder followed by the name. Missing folders are created.
+
+### Deleting and moving
+
+```sh
+# What uses these assets (in code, as a parent, in rooms, ...)?
+stitch delete o_old_enemy sp_old_enemy --dry-run
+# Delete them: refused if anything still uses them, unless --force is given
+stitch delete o_old_enemy sp_old_enemy
+# Delete an asset-tree folder, with its subfolders and all of their assets
+stitch delete --folder Prototypes/Unused
+# Move assets to a folder (created if needed)
+stitch move o_bat o_rat Enemies/Small
+stitch folder create Gameplay/Enemies
+# Rename or move a folder, with everything in it
+stitch folder rename Enemies Gameplay/Enemies
+stitch folder delete Old/Empty  # (only if it has no assets)
+```
+
+`delete` lists what uses the assets being deleted, with `file:line` for code. With `--force`, references in `.yy` files are cleaned up where that's safe (objects lose a deleted parent or sprite, rooms lose instances of a deleted object), and the code that still refers to the deleted assets is listed for you to fix.
 
 ### Renaming
 

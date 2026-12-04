@@ -4,6 +4,7 @@ import { docsCommands } from './docs.ts';
 import { formatCommand } from './format.ts';
 import { functionsCommand } from './functions.ts';
 import { lspCommand } from './lsp.ts';
+import { organizeCommands } from './organize.ts';
 import { projectCommands } from './project.ts';
 import { renameCommand } from './rename.ts';
 
@@ -14,6 +15,7 @@ export const commands: Command[] = [
   formatCommand,
   ...projectCommands,
   renameCommand,
+  ...organizeCommands,
   functionsCommand,
   lspCommand,
 ];

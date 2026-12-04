@@ -1,7 +1,7 @@
 /**
  * Commands that inspect and change a project's assets: `stitch symbol`,
  * `stitch assets`, `stitch events`, `stitch create ...` and
- * `stitch object ...`.
+ * `stitch object ...`. (See `organize.ts` for deleting and moving assets.)
  */
 import {
   GameMakerProjectError,
@@ -32,12 +32,12 @@ import {
   openProject,
 } from '../context.ts';
 
-const projectValue = (values: Record<string, unknown>) => ({
+export const projectValue = (values: Record<string, unknown>) => ({
   project: values.project as string | undefined,
 });
 
 /** A project-relative POSIX path */
-function rel(project: GameMakerProject, file: string): string {
+export function rel(project: GameMakerProject, file: string): string {
   return path.relative(project.dir, file).split(path.sep).join('/');
 }
 
@@ -379,7 +379,7 @@ function reportCreated(
   for (const file of created.files) console.log(rel(project, file));
 }
 
-async function changeProject<T>(
+export async function changeProject<T>(
   values: Record<string, unknown>,
   change: (project: GameMakerProject) => Promise<T>,
 ): Promise<T> {
@@ -501,6 +501,50 @@ const setParent: Command = {
   },
 };
 
+const removeEvent: Command = {
+  name: 'object remove-event',
+  args: '<object> <events...>',
+  summary: 'Remove events from an object, deleting their files.',
+  description:
+    'Events are given by label (`Step`, `Draw GUI`, `Collision (o_wall)`) or file name (`Step_0`, `Collision_o_wall`). See `stitch events`.',
+  options: { ...projectOption },
+  examples: ['stitch object remove-event o_player "Alarm 0" Draw_64'],
+  async run({ positionals, values }) {
+    const [object, ...eventNames] = positionals;
+    if (!object || !eventNames.length) {
+      throw new CliError('Give the object, then the events to remove.');
+    }
+    await changeProject(values, async (project) => {
+      const asset = project.requireAsset(object, 'objects');
+      for (const event of eventNames) {
+        const before = asset.listEvents().length;
+        await project.deleteObjectEvent(asset, event);
+        if (asset.listEvents().length === before) {
+          const events = asset.listEvents().map((e) => e.event.label);
+          throw new CliError(
+            `${asset.name} has no "${event}" event. Its events: ${events.join(', ') || '(none)'}.`,
+          );
+        }
+      }
+    });
+  },
+};
+
+const setSprite: Command = {
+  name: 'object set-sprite',
+  args: '<object> [<sprite>]',
+  summary: "Set an object's sprite (or remove it, if no sprite is given).",
+  options: { ...projectOption },
+  examples: ['stitch object set-sprite o_bat sp_bat'],
+  async run({ positionals, values }) {
+    const [object, sprite] = positionals;
+    if (!object) throw new CliError('Give the object.');
+    await changeProject(values, (project) =>
+      project.setObjectSprite(object, sprite),
+    );
+  },
+};
+
 //#endregion
 
 export const projectCommands: Command[] = [
@@ -510,5 +554,7 @@ export const projectCommands: Command[] = [
   createScript,
   createObject,
   addEvent,
+  removeEvent,
   setParent,
+  setSprite,
 ];
