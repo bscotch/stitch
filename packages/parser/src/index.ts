@@ -28,6 +28,7 @@ export {
 } from './project.ts';
 export {
   GmlQueries,
+  type FindFunctionsOptions,
   type HoverInfo,
   type SemanticToken,
   type SemanticTokenModifier,
@@ -36,6 +37,7 @@ export {
   type WorkspaceSymbol,
 } from './queries.ts';
 export * from './spec.ts';
+export * from './specReference.ts';
 export * from './symbols.ts';
 export { ProjectTable, type ChangeSet, type FileProvides } from './table.ts';
 export * from './types.ts';

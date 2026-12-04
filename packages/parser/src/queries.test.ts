@@ -39,6 +39,18 @@ describe('Queries', function () {
     );
   });
 
+  it('finds functions by parameter and return types', async function () {
+    const p = await analyzeFiles({ 'scripts/Lib': lib, 'scripts/Use': use });
+    const names = (options: object) =>
+      p.queries.findFunctions(options).map((s) => s.name);
+    assert.deepEqual(names({ takes: ['Struct.Point'] }), ['add']);
+    assert.deepEqual(names({ returns: 'Struct' }), ['Point']);
+    assert.deepEqual(names({ takes: ['Real'], returns: 'Real' }), []);
+    // Project functions only, unless asked
+    assert.deepEqual(names({}), ['add', 'Point']);
+    assert.ok(names({ includeNative: true, takes: ['Array'] }).length > 10);
+  });
+
   it('gives function-valued macros the function docs (#313)', async function () {
     const p = await analyzeFiles({
       'scripts/Lib': lib,

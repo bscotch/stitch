@@ -11,7 +11,7 @@
  * - A **function** entity holds a signature: parameters, return type,
  *   `self` context, and (for constructors) the shape it constructs.
  */
-import type { Type, TypeUnion } from './types.ts';
+import { formatUnion, type Type, type TypeUnion } from './types.ts';
 
 export type SymbolId = string;
 export type ShapeId = string;
@@ -230,6 +230,25 @@ export class SymbolTable {
       queue.push(...shape.parents);
     }
     return [...found.values()];
+  }
+
+  /**
+   * A function's signature, e.g. `function f(a: Real, b?: String): Bool`.
+   * Without the keyword: `f(a: Real, b?: String): Bool`.
+   */
+  formatSignature(
+    fn: FunctionEntry,
+    options: { keyword?: boolean } = {},
+  ): string {
+    const params = fn.params.map((id) => {
+      const p = this.getSymbol(id);
+      if (!p) return '?';
+      return `${p.name}${p.optional ? '?' : ''}: ${formatUnion(p.type)}`;
+    });
+    let text = `${options.keyword === false ? '' : 'function '}${fn.name ?? ''}(${params.join(', ')})`;
+    if (fn.isConstructor) text += ' constructor';
+    const returns = fn.isConstructor && fn.self ? [fn.self] : fn.returns;
+    return `${text}: ${returns.length ? formatUnion(returns) : 'Undefined'}`;
   }
 
   /** The chain of shapes a shape inherits from (excluding itself) */

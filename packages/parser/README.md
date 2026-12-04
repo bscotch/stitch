@@ -2,14 +2,6 @@
 
 Semantic analysis for GML (GameMaker Language): symbols, types, references and diagnostics for a GameMaker project's code, kept up to date incrementally as files change.
 
-> **Upgrading from v2?** Version 3 is a rewrite, with a different API. Its jobs are now split across packages:
-> - parsing GML into a lossless syntax tree: [`@bscotch/gml-syntax`](../gml-syntax/);
-> - reading and changing project files (assets, folders, events, ...): [`@bscotch/gamemaker-project`](../gamemaker-project/);
-> - formatting: [`@bscotch/gml-formatter`](../gml-formatter/);
-> - editor features over LSP: [`@bscotch/gml-language-server`](../gml-language-server/).
->
-> This package does what's left: semantic analysis. See [Compared with v2](#compared-with-v2) for behavior changes.
-
 ```ts
 import { GameMakerProject } from '@bscotch/gamemaker-project';
 import {
@@ -31,13 +23,20 @@ analyzer.setFile(file, newText);
 analyzer.analyze(); // Re-checks only what's affected
 ```
 
+> **Upgrading from v2?** Version 3 is a rewrite, with a different API. It has a similar use case to v2, but what used to be one package in v2 is now split over multiple:
+>
+> - parsing GML into a lossless syntax tree: [`@bscotch/gml-syntax`](https://www.npmjs.com/package/@bscotch/gml-syntax)
+> - reading and changing project files (assets, folders, events, ...): [`@bscotch/gamemaker-project`](https://www.npmjs.com/package/@bscotch/gamemaker-project)
+> - formatting: [`@bscotch/gml-formatter`](https://www.npmjs.com/package/@bscotch/gml-formatter)
+> - editor features over LSP: [`@bscotch/gml-language-server`](https://www.npmjs.com/package/@bscotch/gml-language-server)
+>
+> This package adds the semantic analysis layer on top of those (see [Compared with v2](#compared-with-v2)).
+
 ## How it works
 
-Analysis is built on the syntax trees from [`@bscotch/gml-syntax`](../gml-syntax/). It has four parts:
+Analysis is built on the syntax trees from [`@bscotch/gml-syntax`](https://www.npmjs.com/package/@bscotch/gml-syntax). It has four parts:
 
-1. **Natives** (`NativeTable`): the built-in functions, variables, constants, structs and enums, loaded from the runtime's `GmlSpec.xml` files. The base instance variables (`x`, `sprite_index`, ...) belong to a base shape that every object inherits from.
-
-   When a project's runtime can't be found, the spec bundled in `assets/GmlSpec.xml` is used instead. It comes from runtime 2026.1.0.28 (LTS 2026). To update it, copy `GmlSpec.xml` from the root of a newer runtime's folder. Newer spec files don't record their runtime version, so update this note too.
+1. **Natives** (`NativeTable`): the built-in functions, variables, constants, structs and enums, loaded from the runtime's `GmlSpec.xml` files (falling back to one that comes with Stitch if not found, which might not exactly match your project!). The base instance variables (`x`, `sprite_index`, ...) belong to a base shape that every object inherits from.
 2. **Declarations** (`declare`): a pure, per-file pass that finds what each file declares, without knowing anything else about the project:
    - global functions, constructors, enums, macros and globals;
    - likely instance variables;
@@ -108,7 +107,7 @@ These follow the GameMaker manual's pages on [structs](https://manual.gamemaker.
 Types follow GameMaker's Feather type system, with some extensions. Feather's type system isn't documented, so this is based on how Feather and the GmlSpec files use it.
 
 - Base types: `Any`, `Array`, `Asset`, `Bool`, `Constant`, `Function`, `Id`, `Pointer`, `Real`, `String`, `Struct` and `Undefined`.
-- Base types can have *specifiers* (named subtypes): `Id.Instance`, `Asset.GMObject`, `Asset.GMObject.o_player`, `Id.Instance.o_player`, `Struct.MyStruct`, ...
+- Base types can have _specifiers_ (named subtypes): `Id.Instance`, `Asset.GMObject`, `Asset.GMObject.o_player`, `Id.Instance.o_player`, `Struct.MyStruct`, ...
 - Container types can have item types: `Array<Real>`, `Id.DsMap<String>`, `Struct<Real>` (a struct whose values are all `Real`).
 - Unions: `Real|String`.
 - Stitch extensions:
@@ -172,6 +171,18 @@ On two large real projects, v2's diagnostics included many false positives. This
 - **Completion:** `symbolsInScopeAt`, `structMembersAt`, `docCommentAt`, `typeNames`.
 - **Signature help:** `argumentAt`, `parameterFor`, `formatSignature`.
 - **Tokens and symbols:** `semanticTokens`, `workspaceSymbols`.
+- **Finding functions by type:** `findFunctions({ takes, returns, includeNative })`, using the type patterns above, and `functionTypes` for a function's parameter and return types as text.
+
+## Built-in reference
+
+`specReference.ts` turns `GmlSpec.xml` files (read with `readGmlSpec`) into a searchable reference of GameMaker's built-in functions, variables, constants, enums and structs, for tools that look up built-ins (such as the `stitch docs` commands):
+
+- `referenceEntries(specs)` makes one entry per built-in, with its signature, a short summary, parameters, members and a group (e.g. `array`, `ds_list`, or a constant's type). It works from the same `NativeTable` the analysis uses (pass one in to reuse it), so it includes the natives the parser adds to the specs, and its types and signatures match hover info.
+- `searchReference(entries, query)` finds entries by words or by a name pattern (`array_*`), best matches first. `findReferenceEntries` finds them by exact name.
+- `formatEntryLine` and `formatEntryDetails` render entries as plain text.
+- `searchReference(entries, query, { takes, returns })` keeps only functions whose parameter and return types match those type patterns (see below).
+
+Type patterns (`typeMatchesPattern`) are matched against formatted types, member by member: `Array` matches `Array<Real>`, `Struct` matches `Struct.Foo`, `*` is a wildcard (`Id.Ds*`), and the items of a top-level array match too (`Asset.GMSprite` matches `Array<Asset.GMSprite>`). `Any` only matches `Any` and `*`, so untyped parameters never match a specific type.
 
 ## Performance
 

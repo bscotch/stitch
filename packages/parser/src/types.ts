@@ -207,6 +207,111 @@ export function isUntyped(types: TypeUnion | undefined): boolean {
   );
 }
 
+//#region Matching types by pattern
+
+/** A case-insensitive regex for a glob where `*` matches anything */
+export function globToRegex(glob: string, suffix = ''): RegExp {
+  const escaped = glob
+    .split('*')
+    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+    .join('.*');
+  return new RegExp(`^${escaped}${suffix}$`, 'i');
+}
+
+/** Split formatted union text on its top-level `|`s */
+export function splitUnionText(text: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let current = '';
+  for (const char of text) {
+    if (char === '<') depth++;
+    else if (char === '>') depth--;
+    if (char === '|' && !depth) {
+      parts.push(current.trim());
+      current = '';
+    } else current += char;
+  }
+  parts.push(current.trim());
+  return parts.filter(Boolean);
+}
+
+const uninformativeKinds = new Set(['any', 'unknown', 'mixed']);
+
+export interface TypePatternOptions {
+  /**
+   * Whether a pattern also matches the items of a top-level array, e.g.
+   * `Asset.GMSprite` matching `Array<Asset.GMSprite>`. @default true
+   */
+  arrayItems?: boolean;
+}
+
+/**
+ * Whether formatted type text (e.g. `Array<Real>|Undefined`) mentions a
+ * type pattern. A pattern is a type name, optionally with `*` wildcards,
+ * matched case-insensitively against each member of the union:
+ *
+ * - Without `<`, type arguments are ignored (`Array` matches `Array<Real>`)
+ *   and more specific names match too (`Struct` matches `Struct.Foo`,
+ *   `Asset` matches `Asset.GMSprite`).
+ * - Items of a top-level array are matched too, one level deep (see
+ *   {@link TypePatternOptions.arrayItems}).
+ * - `Any` and `Unknown` only match the patterns `Any` and `*`, so untyped
+ *   things never match a specific type.
+ */
+export function typeMatchesPattern(
+  typeText: string,
+  pattern: string,
+  options: TypePatternOptions = {},
+): boolean {
+  pattern = pattern.trim();
+  if (!pattern) return false;
+  const withArgs = pattern.includes('<');
+  const regex = globToRegex(pattern, withArgs ? '' : '(\\..*)?');
+  const wantsAny = pattern === '*' || pattern.toLowerCase() === 'any';
+  const matches = (member: string) => {
+    const base = member.replace(/<.*$/s, '');
+    if (!wantsAny && uninformativeKinds.has(base.toLowerCase())) return false;
+    return regex.test(member) || (!withArgs && regex.test(base));
+  };
+  return splitUnionText(typeText).some((member) => {
+    if (matches(member)) return true;
+    if (withArgs || options.arrayItems === false) return false;
+    const items = /^Array<(.*)>$/is.exec(member)?.[1];
+    return !!items && splitUnionText(items).some(matches);
+  });
+}
+
+/** Filters for finding functions by the types they take and return */
+export interface FunctionTypeFilter {
+  /** Each pattern must match the type of at least one parameter */
+  takes?: readonly string[];
+  /** A pattern the return type must match */
+  returns?: string;
+}
+
+/** Whether a filter has anything to filter by */
+export function hasFunctionTypeFilter(filter: FunctionTypeFilter): boolean {
+  return !!(filter.takes?.length || filter.returns?.trim());
+}
+
+/**
+ * Whether a function's parameter and return types (as formatted text)
+ * match a {@link FunctionTypeFilter}.
+ */
+export function functionMatchesTypes(
+  fn: { params: readonly string[]; returns: string },
+  filter: FunctionTypeFilter,
+): boolean {
+  if (filter.returns?.trim()) {
+    if (!typeMatchesPattern(fn.returns, filter.returns)) return false;
+  }
+  return (filter.takes ?? []).every((pattern) =>
+    fn.params.some((param) => typeMatchesPattern(param, pattern)),
+  );
+}
+
+//#endregion
+
 //#region Types from docs
 
 /** Resolves a dotted type name (`Struct.Foo`) to a type, if known */

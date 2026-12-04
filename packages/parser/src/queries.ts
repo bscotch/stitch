@@ -14,10 +14,17 @@ import {
 import {
   formatType,
   formatUnion,
+  functionMatchesTypes,
   normalizeKind,
   primitiveKinds,
+  type FunctionTypeFilter,
   type Type,
 } from './types.ts';
+
+export interface FindFunctionsOptions extends FunctionTypeFilter {
+  /** Include built-in functions. @default false */
+  includeNative?: boolean;
+}
 
 export type SemanticTokenType =
   | 'function'
@@ -209,15 +216,7 @@ export class GmlQueries {
 
   /** A function's signature, e.g. `function f(a: Real, b?: String): Bool` */
   formatSignature(fn: FunctionEntry): string {
-    const params = fn.params.map((id) => {
-      const p = this.table.getSymbol(id);
-      if (!p) return '?';
-      return `${p.name}${p.optional ? '?' : ''}: ${formatUnion(p.type)}`;
-    });
-    let text = `function ${fn.name ?? ''}(${params.join(', ')})`;
-    if (fn.isConstructor) text += ' constructor';
-    const returns = fn.isConstructor && fn.self ? [fn.self] : fn.returns;
-    return `${text}: ${returns.length ? formatUnion(returns) : 'Undefined'}`;
+    return this.table.formatSignature(fn);
   }
 
   /** The function a type refers to, if any */
@@ -330,6 +329,43 @@ export class GmlQueries {
       );
     if (members.length > 20) lines.push('  // ... and more!');
     return '```ts\n{\n' + lines.join('\n') + '\n}\n```';
+  }
+
+  //#endregion
+
+  //#region Finding functions by type
+
+  /**
+   * A function's parameter and return types, as formatted text (untyped
+   * ones are `Any`). A constructor returns what it constructs.
+   */
+  functionTypes(fn: FunctionEntry): { params: string[]; returns: string } {
+    const returns = fn.isConstructor && fn.self ? [fn.self] : fn.returns;
+    return {
+      params: fn.params.map((id) =>
+        formatUnion(this.table.getSymbol(id)?.type ?? []),
+      ),
+      returns: returns.length ? formatUnion(returns) : 'Undefined',
+    };
+  }
+
+  /**
+   * Global functions and constructors whose parameter and return types
+   * match a filter (see `typeMatchesPattern`), sorted by name. With an
+   * empty filter, every one of them.
+   */
+  findFunctions(options: FindFunctionsOptions = {}): SymbolEntry[] {
+    return this.table
+      .listMembers(ids.globalShape)
+      .filter((symbol) => {
+        if (symbol.native && !options.includeNative) return false;
+        if (symbol.kind !== 'function' && symbol.kind !== 'constructor') {
+          return false;
+        }
+        const fn = this.table.getFunction(symbol.fn);
+        return !!fn && functionMatchesTypes(this.functionTypes(fn), options);
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
   }
 
   //#endregion
