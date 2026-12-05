@@ -13,11 +13,18 @@ export function pathToUri(file: string): string {
   );
 }
 
-/** The path for a `file:` URI, or undefined for other schemes */
+/**
+ * The path for a `file:` URI, or undefined for other schemes. On Windows the
+ * drive letter is upper-cased (VS Code sends it lower-case), to match the
+ * paths Node gives (e.g. from `path.resolve` and `process.cwd`).
+ */
 export function uriToPath(uri: string): string | undefined {
   if (!uri.startsWith('file:')) return undefined;
   try {
-    return fileURLToPath(uri);
+    return fileURLToPath(uri).replace(
+      /^([a-z]):(?=[\\/])/,
+      (_, drive: string) => `${drive.toUpperCase()}:`,
+    );
   } catch {
     return undefined;
   }
