@@ -1,5 +1,11 @@
 # @bscotch/gml-language-server Changelog
 
+## 1.3.1 (2026-12-05)
+
+### Fixes
+
+- Resolved an issue with path separators causing a test failure on Windows.
+
 ## 1.3.0 (2026-12-05)
 
 ### Docs
