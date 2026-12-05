@@ -1,5 +1,11 @@
 # @bscotch/stitch-config Changelog
 
+## 0.10.0 (2026-12-04)
+
+### Features
+
+- Projects can now share diagnostic settings in a `diagnostics` section of their stitch.config.json (`suppressGroups`, `autoDeclaredGlobalsPrefixes`, and the levels of the optional checks). They're used by the language server, Stitch for VSCode and `stitch check`, so everyone on a project (and CI) gets the same diagnostics. Levels set in VSCode or with `stitch check --rule` take precedence, folder and prefix lists are combined, and changes to the file apply right away.
+
 ## 0.9.1 (2026-12-02)
 
 ### Fixes

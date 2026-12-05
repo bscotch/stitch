@@ -1,6 +1,6 @@
 {
   "name": "@bscotch/stitch-config",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "Schemas and utilities for the stitch.config.json file.",
   "keywords": [
     "stitch",

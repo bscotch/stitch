@@ -1,5 +1,17 @@
 # @bscotch/gml-parser Changelog
 
+## 3.1.0 (2026-12-05)
+
+### Docs
+
+- Updated docs to include new functionality.
+
+### Features
+
+- Improved handling of symbol and asset renaming.
+- Added a searchable reference of GameMaker's built-in functions, variables, constants, enums and structs (made from GmlSpec files), and ways to find functions by the types they take and return (e.g. every function that takes an array, or returns a sprite).
+- Diagnostics now include flagging of deprecated GameMaker symbols, to help you spot when you're using something that is no longer supported.
+
 ## 3.0.2 (2026-11-30)
 
 ### Fixes

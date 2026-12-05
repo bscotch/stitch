@@ -1,5 +1,17 @@
 # @bscotch/gamemaker-project Changelog
 
+## 1.4.0 (2026-12-05)
+
+### Docs
+
+- Updated docs to include new functionality.
+
+### Features
+
+- The `stitch` CLI can now create sprites from PNGs (`stitch create sprite <path> --from <png>`), sounds from audio files (`stitch create sound`), rooms (`stitch create room`) and shaders (`stitch create shader`). When a new sprite or sound's name breaks the project's naming rules, the error now says which rules (from stitch.config.json).
+- Improved handling of symbol and asset renaming.
+- Added methods for finding GameMaker project (.yyp) files given some path, allowing looking in either direction (upstream or downstream). Useful for tools that need to *discover* project locations.
+
 ## 1.3.1 (2026-12-02)
 
 ### Fixes

@@ -1,5 +1,11 @@
 # @bscotch/stitch-launcher Changelog
 
+## 3.2.0 (2026-12-04)
+
+### Features
+
+- The Launcher module now includes functions for finding GML Specification files (`GmlSpec.xml`) from various locations. Useful for tools that need to find the bst-available documentation of GameMaker's built-in symbols.
+
 ## 3.1.0 (2026-12-02)
 
 ### Docs

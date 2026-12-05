@@ -1,5 +1,19 @@
 # @bscotch/gml-language-server Changelog
 
+## 1.3.0 (2026-12-05)
+
+### Docs
+
+- Updated docs to include new functionality.
+
+### Features
+
+- Projects can now share diagnostic settings in a `diagnostics` section of their stitch.config.json (`suppressGroups`, `autoDeclaredGlobalsPrefixes`, and the levels of the optional checks). They're used by the language server, Stitch for VSCode and `stitch check`, so everyone on a project (and CI) gets the same diagnostics. Levels set in VSCode or with `stitch check --rule` take precedence, folder and prefix lists are combined, and changes to the file apply right away.
+- Improved handling of symbol and asset renaming.
+- Autocomplete now uses configurable weights to rank entries by additional contest information: whether or not the type is expected (e.g. for a function argument), by scope (e.g. local vars take priority over globals), by proximity, and by recently edited. They all have default weights that might be tweaked in future updates, and can each be disabled by setting their weights to 0.
+- The LSP can now find functions by the types they take and return (`stitch/findFunctions`), and lists completions whose type matches the expected argument first (e.g. sprites first in `draw_sprite()`).
+- The LSP now supports having its own file-watcher so that it can be run on its own (e.g. it doesn't need VSCode telling it what file have changed), and supports the new `deprecated` diagnostic.
+
 ## 1.2.0 (2026-12-01)
 
 ### Features

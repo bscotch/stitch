@@ -1,5 +1,14 @@
 # Stitch Changelog
 
+## 2.7.0 (2026-12-04)
+
+### Features
+
+- Projects can now share diagnostic settings in a `diagnostics` section of their stitch.config.json (`suppressGroups`, `autoDeclaredGlobalsPrefixes`, and the levels of the optional checks). They're used by the language server, Stitch for VSCode and `stitch check`, so everyone on a project (and CI) gets the same diagnostics. Levels set in VSCode or with `stitch check --rule` take precedence, folder and prefix lists are combined, and changes to the file apply right away.
+- Autocomplete now uses configurable weights to rank entries by additional contest information: whether or not the type is expected (e.g. for a function argument), by scope (e.g. local vars take priority over globals), by proximity, and by recently edited. They all have default weights that might be tweaked in future updates, and can each be disabled by setting their weights to 0.
+- Find functions by the types they work with: right-click a symbol for "Find Functions That Take/Return This Type", or run "Find Functions by Type…" from the command palette. Autocomplete now also lists suggestions that match the expected argument type first (e.g. your sprites first in `draw_sprite()`).
+- Added support for the new `deprecated` diagnostic
+
 ## 2.6.0 (2026-12-02)
 
 ### Docs
