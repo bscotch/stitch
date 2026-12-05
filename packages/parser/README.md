@@ -167,7 +167,8 @@ On two large real projects, v2's diagnostics included many false positives. This
 
 - **What's at a position:** `referenceAt`, `symbolOf`, and `hover` (a signature or type, the description, and struct or enum member listings).
 - **Navigation:** `definition`, `typeDefinition`, `references`.
-- **Rename:** `canRename` and `renameEdits`, across files and doc comments. Natives, assets and keywords can't be renamed.
+- **Finding symbols:** `symbolByPath` finds a global by name, or a member as `Owner.member` (an enum member, an object's instance variable including inherited ones, or a member of the structs a constructor makes). `renameCandidates` finds the symbols with a given name that a file refers to (optionally within a range), e.g. to pick out a local variable.
+- **Rename:** `canRename` and `renameEdits` (by position) and `symbolRenameEdits` (by symbol), across files and doc comments. `renameBlocker` says why a symbol can't be renamed: natives, assets, keywords and variables defined in the object editor can't be. `assetRenameEdits` gives the code edits for renaming an asset, after checking that the new name is valid and unused. (The asset's files are renamed separately, e.g. by `GameMakerProject.renameAsset`.) Edits include the text they replace (`oldText`).
 - **Completion:** `symbolsInScopeAt`, `structMembersAt`, `docCommentAt`, `typeNames`.
 - **Signature help:** `argumentAt`, `parameterFor`, `formatSignature`.
 - **Tokens and symbols:** `semanticTokens`, `workspaceSymbols`.

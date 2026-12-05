@@ -73,14 +73,15 @@ An `Asset` keeps its identity (`===`) while its data changes. Treat `asset.yy` a
 
 **Changes:**
 - Create: `createScript`, `createObject`, `createSprite`, `createSound`, `createRoom`, `createShader`, `duplicateAsset`
-- `renameAsset`, `deleteAsset`, `deleteAssets` (with `planDeletion` to find what's used by assets that aren't being deleted), `moveAsset`
+- `renameAsset` (optionally with `fileEdits`, such as the code edits for the rename, which are made along with it or not at all), `deleteAsset`, `deleteAssets` (with `planDeletion` to find what's used by assets that aren't being deleted), `moveAsset`
+- Text files: `editFiles` replaces ranges of files, all at once or not at all, failing if a range no longer holds the expected text
 - Folders: `createFolder`, `renameFolder`, `deleteFolder`
 - Objects: `setObjectParent`, `setObjectSprite`, `createObjectEvent`, `deleteObjectEvent`
 - Rooms: `addRoomInstance`, `removeRoomInstance`, `reorderRoomInstances`
 - Sprites: `addSpriteFrames`, `deleteSpriteFrames`, `reorderSpriteFrames`
 - Texture and audio groups: `listGroups`, `listGroupMismatches`, `applyGroupAssignments`, `setGroupAssignment` (see [below](#texture-and-audio-groups))
 - Settings: `setIdeVersion`, `syncIncludedFiles`
-- Anything else: `transaction(async (tx) => ...)`, using `tx.yyp()`, `tx.yy(asset)`, `tx.stageYy()`, `tx.writeFile()`, and so on.
+- Anything else: `transaction(async (tx) => ...)`, using `tx.yyp()`, `tx.yy(asset)`, `tx.stageYy()`, `tx.writeFile()`, `tx.editText()`, and so on.
 
 **Importing** from another project: `importAssets(source, target, options)`, or `planImport` for a dry run. Dependencies found in yy files are handled here. Code dependencies can be passed in through `options.dependencies`.
 

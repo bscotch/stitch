@@ -74,21 +74,30 @@ The server combines them with the client's settings: levels the client sets take
 
 ### Stitch messages
 
-| Message                   | Direction       | Purpose                                                                                                                                                        |
-| ------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stitch/status`           | server → client | Loading progress: `loading`, `ready` (with file count and time), or `error`.                                                                                   |
-| `stitch/symbolInfo`       | client → server | Describe the symbol at a position (its kind, whether it's built-in, its asset kind and type). Clients use this for commands like "copy type" or "edit sprite". |
-| `stitch/activeDocument`   | client → server | Which document is in the active editor (`uri: null` for none). Only its local variables are included in workspace symbols.                                     |
-| `stitch/globalNames`      | client → server | The names of the project's global symbols (not built-ins).                                                                                                     |
-| `stitch/findFunctions`    | client → server | Global functions and constructors (optionally built-ins too) whose parameter or return types match type patterns, with signatures, summaries and locations.    |
-| `stitch/codeDependencies` | client → server | The dependencies between the project's assets found in its code (including unsaved changes), or `null` if the project isn't loaded.                            |
-| `stitch/assetRenameEdits` | client → server | The code edits that rename every reference to an asset, as a `WorkspaceEdit`. The client renames the asset's files itself.                                     |
+| Message                   | Direction       | Purpose                                                                                                                                                               |
+| ------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stitch/status`           | server → client | Loading progress: `loading`, `ready` (with file count and time), or `error`.                                                                                          |
+| `stitch/symbolInfo`       | client → server | Describe the symbol at a position (its kind, whether it's built-in, its asset kind and type). Clients use this for commands like "copy type" or "edit sprite".        |
+| `stitch/activeDocument`   | client → server | Which document is in the active editor (`uri: null` for none). Only its local variables are included in workspace symbols.                                            |
+| `stitch/globalNames`      | client → server | The names of the project's global symbols (not built-ins).                                                                                                            |
+| `stitch/findFunctions`    | client → server | Global functions and constructors (optionally built-ins too) whose parameter or return types match type patterns, with signatures, summaries and locations.           |
+| `stitch/codeDependencies` | client → server | The dependencies between the project's assets found in its code (including unsaved changes), or `null` if the project isn't loaded.                                   |
+| `stitch/assetRenameEdits` | client → server | The code edits that rename every reference to an asset, as a `WorkspaceEdit`. The client renames the asset's files itself. Fails if the new name is invalid or taken. |
 
 ## Design
 
 - **The server never writes to the project.** It keeps a read-only `GameMakerProject` that follows file changes. Clients forward their file watcher's events with `workspace/didChangeWatchedFiles`. Changing the project (creating, renaming or deleting assets, and so on) is the client's job. That prevents multiple servers from clobbering each other's outputs.
 - **Open documents override disk.** An open document's text is analyzed instead of its file. When it closes, the file on disk is used again.
 - **Requests see up-to-date results.** Edits are re-analyzed shortly after they happen, and any request on a file with pending edits brings the analysis up to date first. Diagnostics for changed and open files are published right away, and every other file's diagnostics are re-checked once edits settle. Only diagnostics that actually changed are sent.
+
+## Using it as a library
+
+The server's parts can be used without a connection, e.g. by command-line tools (the `stitch` CLI uses them this way):
+
+- `ProjectSession.open(yypPath, options)` loads a project and analyzes its code, giving its `project`, `analyzer` and `queries`.
+- `sessionDiagnostics(session, fileId, settings)` gives a file's diagnostics, the same ones the server publishes.
+- `effectiveDiagnostics()` and `withProjectSettings()` combine a project's `stitch.config.json` diagnostic settings with a client's, the way the server does.
+- `renameAsset(session, name, newName)` and `renameSymbol(session, symbol, newName)` rename an asset or a symbol and every reference to it, writing the changes to disk all at once (or not at all). Unlike the server, these change the project, so they're for clients without an editor to apply edits for them. Both take `{ dryRun: true }` to only list the edits.
 
 ## Testing
 
