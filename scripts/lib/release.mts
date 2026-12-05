@@ -21,6 +21,54 @@ export interface ReleasePlan {
   alreadyPublished: { name: string; version: string }[];
 }
 
+export interface TaggedCommit {
+  commit: string;
+  tags: VersionTag[];
+}
+
+/**
+ * The version tags to release, given the bump commits (those with version
+ * tags) along the release branch, newest first.
+ *
+ * The newest bump is always released. Older bumps are too, back to the
+ * first one whose public packages are all on npm: an older bump may have
+ * failed to publish (e.g. its tests failed) and a newer one won't re-tag the
+ * packages it didn't change, but the newer packages may depend on them.
+ * (Private projects can't be checked, so a bump with only private projects
+ * doesn't end the search.) Tags for projects that no longer exist are
+ * ignored in older bumps.
+ *
+ * {@link planRelease} keeps only the highest tag for each project.
+ */
+export function pendingReleaseTags(
+  bumps: TaggedCommit[],
+  /** Projects as of the commit being released */
+  projects: Pick<Project, 'name' | 'private'>[],
+  registry: Pick<Registry, 'has'>,
+): { commits: string[]; tags: VersionTag[] } {
+  const [newest, ...older] = bumps;
+  if (!newest) return { commits: [], tags: [] };
+  const commits = [newest.commit];
+  const tags = [...newest.tags];
+  for (const bump of older) {
+    const existing = bump.tags.filter((t) =>
+      projects.some((p) => p.name === t.name),
+    );
+    const isPublic = (t: VersionTag) =>
+      projects.some((p) => p.name === t.name && !p.private);
+    const publicTags = existing.filter(isPublic);
+    if (
+      publicTags.length &&
+      publicTags.every((t) => registry.has(t.name, t.version))
+    ) {
+      break;
+    }
+    commits.push(bump.commit);
+    tags.push(...existing);
+  }
+  return { commits, tags };
+}
+
 /**
  * Decide what to publish given the version tags created by a release,
  * with the project manifests as they exist at the commit being released.

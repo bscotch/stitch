@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { project } from './fixtures.test-utils.mts';
 import { parseVersionTag, type VersionTag } from './git.mts';
-import { planRelease, pnpmFilters, type Registry } from './release.mts';
+import {
+  pendingReleaseTags,
+  planRelease,
+  pnpmFilters,
+  type Registry,
+} from './release.mts';
 
 function tags(...raw: string[]): VersionTag[] {
   return raw.map((t) => parseVersionTag(t)!);
@@ -107,5 +112,94 @@ describe('release planning', () => {
       '--filter=@bscotch/yy... --filter=@bscotch/gml-parser...',
     );
     assert.equal(pnpmFilters(['@bscotch/yy'], false), '--filter=@bscotch/yy');
+  });
+});
+
+describe('pending release tags', () => {
+  const bump = (commit: string, ...raw: string[]) => ({
+    commit,
+    tags: tags(...raw),
+  });
+
+  it('includes older bumps that were never published', () => {
+    // c3 is the newest bump; c2 failed to publish; c1 was published
+    const pending = pendingReleaseTags(
+      [
+        bump(
+          'c3',
+          '@bscotch/gml-parser@1.17.3',
+          'bscotch-stitch-vscode@1.81.1',
+        ),
+        bump('c2', '@bscotch/yy@2.8.0', '@bscotch/gml-parser@1.17.2'),
+        bump('c1', '@bscotch/yy@2.7.0'),
+      ],
+      projects,
+      fakeRegistry({ '@bscotch/yy': ['2.7.0'] }),
+    );
+    assert.deepEqual(pending.commits, ['c3', 'c2']);
+    const plan = planRelease(
+      pending.tags,
+      projects,
+      fakeRegistry({ '@bscotch/yy': ['2.7.0'] }),
+    );
+    // gml-parser@1.17.2 is superseded by 1.17.3
+    assert.deepEqual(plan.publish, [
+      { name: '@bscotch/yy', version: '2.8.0', dir: yy.dir },
+      { name: '@bscotch/gml-parser', version: '1.17.3', dir: parser.dir },
+    ]);
+  });
+
+  it('stops at the first older bump that was published', () => {
+    const pending = pendingReleaseTags(
+      [
+        bump('c3', '@bscotch/gml-parser@1.17.3'),
+        bump('c2', '@bscotch/yy@2.8.0'),
+        bump('c1', '@bscotch/yy@2.7.0'),
+      ],
+      projects,
+      fakeRegistry({ '@bscotch/yy': ['2.7.0', '2.8.0'] }),
+    );
+    assert.deepEqual(pending.commits, ['c3']);
+    assert.deepEqual(
+      pending.tags.map((t) => t.tag),
+      ['@bscotch/gml-parser@1.17.3'],
+    );
+  });
+
+  it('looks past bumps of only private projects', () => {
+    const pending = pendingReleaseTags(
+      [
+        bump('c3', '@bscotch/gml-parser@1.17.3'),
+        bump('c2', 'bscotch-stitch-vscode@1.81.0'),
+        bump('c1', '@bscotch/yy@2.8.0'),
+        bump('c0', '@bscotch/yy@2.7.0'),
+      ],
+      projects,
+      fakeRegistry({ '@bscotch/yy': ['2.7.0'] }),
+    );
+    assert.deepEqual(pending.commits, ['c3', 'c2', 'c1']);
+  });
+
+  it('ignores older tags for projects that no longer exist', () => {
+    const pending = pendingReleaseTags(
+      [
+        bump('c2', '@bscotch/gml-parser@1.17.3'),
+        bump('c1', '@bscotch/removed@1.0.0', '@bscotch/yy@2.8.0'),
+      ],
+      projects,
+      fakeRegistry({ '@bscotch/yy': ['2.8.0'] }),
+    );
+    assert.deepEqual(pending.commits, ['c2']);
+    assert.deepEqual(
+      pending.tags.map((t) => t.tag),
+      ['@bscotch/gml-parser@1.17.3'],
+    );
+  });
+
+  it('handles no bumps', () => {
+    assert.deepEqual(pendingReleaseTags([], projects, fakeRegistry({})), {
+      commits: [],
+      tags: [],
+    });
   });
 });

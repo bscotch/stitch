@@ -12,6 +12,9 @@
  * With `--ref`, the newest bump commit at or before `<commit-ish>` (along
  * first parents) is released, but using the code at `<commit-ish>`. That way
  * a failed release can be retried after pushing fixes, without re-bumping.
+ *
+ * Older bumps that never got published (e.g. because their tests failed) are
+ * released along with the newest one: see `pendingReleaseTags`.
  */
 import { appendFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -21,9 +24,15 @@ import {
   readFileAt,
   repoRoot,
   tagsPointingAt,
+  versionTagsByCommit,
   type VersionTag,
 } from './lib/git.mts';
-import { npmRegistry, planRelease, pnpmFilters } from './lib/release.mts';
+import {
+  npmRegistry,
+  pendingReleaseTags,
+  planRelease,
+  pnpmFilters,
+} from './lib/release.mts';
 import type { PackageManifest, Project } from './lib/workspace.mts';
 
 const { values: args } = parseArgs({
@@ -102,14 +111,12 @@ function summarize(markdown: string) {
 
 // Find the newest commit carrying version tags; that's what gets released.
 let releaseRef: string | undefined;
-let tags: VersionTag[] = [];
 for (const commit of listCandidateCommits()) {
   const found = tagsPointingAt(commit, root)
     .map(parseVersionTag)
     .filter((t): t is VersionTag => !!t);
   if (found.length) {
     releaseRef = commit;
-    tags = found;
     break;
   }
 }
@@ -134,7 +141,24 @@ const buildRef = args.ref
   ? git(['rev-parse', `${args.ref}^{commit}`], root)
   : releaseRef;
 
+const projects = loadProjectsAt(buildRef);
+
+// The bump commits along first parents, newest first, starting at releaseRef
+const tagsByCommit = versionTagsByCommit(releaseRef, root);
+const bumps = git(['rev-list', '--first-parent', releaseRef], root)
+  .split(/\r?\n/)
+  .filter((commit) => tagsByCommit.has(commit))
+  .map((commit) => ({ commit, tags: tagsByCommit.get(commit)! }));
+const { commits: bumpCommits, tags } = pendingReleaseTags(
+  bumps,
+  projects,
+  npmRegistry,
+);
+
 console.log(`Bump commit: ${releaseRef}`);
+for (const commit of bumpCommits.slice(1)) {
+  console.log(`Including unpublished older bump commit: ${commit}`);
+}
 if (buildRef !== releaseRef) console.log(`Building from: ${buildRef}`);
 console.log(`Tags: ${tags.map((t) => t.tag).join(', ')}`);
 
@@ -142,7 +166,7 @@ let plan;
 try {
   // Tags must still match the manifests at the build commit, so a retry from
   // a later commit can't publish anything the bump didn't version.
-  plan = planRelease(tags, loadProjectsAt(buildRef), npmRegistry);
+  plan = planRelease(tags, projects, npmRegistry);
 } catch (err) {
   console.error(`\n✖ ${(err as Error).message}`);
   summarize(
@@ -163,6 +187,14 @@ console.log(
 summarize(
   [
     `### Release ${releaseRef.slice(0, 8)}${buildRef !== releaseRef ? ` (built from ${buildRef.slice(0, 8)})` : ''}`,
+    ...(bumpCommits.length > 1
+      ? [
+          `**Including unpublished older bumps:** ${bumpCommits
+            .slice(1)
+            .map((c) => c.slice(0, 8))
+            .join(', ')}`,
+        ]
+      : []),
     `**Tagged:** ${plan.tagged.join(', ')}`,
     `**npm:** ${names.length ? plan.publish.map((p) => `\`${p.name}@${p.version}\``).join(', ') : 'nothing to publish'}`,
   ].join('\n\n'),

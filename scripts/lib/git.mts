@@ -106,6 +106,36 @@ export function listVersionTags(ref = 'HEAD', cwd?: string): VersionTag[] {
     .filter((t): t is VersionTag => !!t);
 }
 
+/**
+ * The `name@version` tags reachable from `ref`, grouped by the commit they
+ * point at.
+ */
+export function versionTagsByCommit(
+  ref = 'HEAD',
+  cwd?: string,
+): Map<string, VersionTag[]> {
+  // `%(*objectname)` is the commit an annotated tag points at (empty for
+  // lightweight tags, whose `%(objectname)` is the commit itself).
+  const raw = git(
+    [
+      'for-each-ref',
+      `--merged=${ref}`,
+      `--format=%(objectname) %(*objectname) %(refname:short)`,
+      'refs/tags',
+    ],
+    cwd,
+  );
+  const byCommit = new Map<string, VersionTag[]>();
+  for (const line of raw.split(/\r?\n/)) {
+    const [object, peeled, name] = line.trim().split(' ');
+    const tag = name ? parseVersionTag(name) : undefined;
+    if (!tag) continue;
+    const commit = peeled || object;
+    byCommit.set(commit, [...(byCommit.get(commit) ?? []), tag]);
+  }
+  return byCommit;
+}
+
 /** Tags pointing at the given commit-ish. */
 export function tagsPointingAt(ref: string, cwd?: string): string[] {
   return git(['tag', '--points-at', ref], cwd)

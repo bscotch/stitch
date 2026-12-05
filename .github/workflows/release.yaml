@@ -12,7 +12,8 @@
 # (on develop, leaving the ref blank). It releases the newest bump commit at
 # or before the ref, but tests, builds, and publishes the code at the ref.
 # Versions that are already published are skipped, so retry as often as
-# needed.
+# needed. Running `pnpm bump` again also works: older bumps that never got
+# published are released along with the newest one.
 name: Release
 
 on:
