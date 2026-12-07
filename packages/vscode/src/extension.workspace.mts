@@ -215,11 +215,16 @@ export class StitchWorkspace {
    * its language server, and the one used outside of projects)
    */
   async onSettingsChanged() {
-    await stitchConfig.reloadStitchConfig();
-    for (const project of this.projects) {
-      await project.gm.setConfigOverrides(stitchConfig.configOverrides);
-      sendSettings(project.client);
-    }
+    // (The new settings apply to each project right away. What's awaited is
+    // re-reading the config files, in case this is for a change to them.)
+    const overrides = stitchConfig.configOverrides;
+    await Promise.all([
+      stitchConfig.reloadStitchConfig(),
+      ...this.projects.map((project) => {
+        sendSettings(project.client);
+        return project.gm.setConfigOverrides(overrides);
+      }),
+    ]);
   }
 
   //#endregion

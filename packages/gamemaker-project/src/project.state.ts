@@ -1,10 +1,13 @@
 import {
-  loadStitchConfig,
+  readStitchConfigLayers,
+  resolveStitchConfig,
   stitchConfigFilename,
   stitchConfigSchema,
   stitchLocalConfigFilename,
   type StitchConfig,
   type StitchConfigInput,
+  type StitchConfigIssue,
+  type StitchConfigLayer,
 } from '@bscotch/stitch-config';
 import {
   Yy,
@@ -137,6 +140,11 @@ export class ProjectState {
   protected _config: StitchConfig = stitchConfigSchema.parse({});
   protected configHash = '';
   protected configOverrides: StitchConfigInput;
+  /** The content of the config files, as last read */
+  protected configFiles: {
+    layers: StitchConfigLayer[];
+    issues: StitchConfigIssue[];
+  } = { layers: [], issues: [] };
   protected readonly assetsByName = new Map<string, Asset>();
   protected readonly assetsByDir = new Map<string, Asset>();
   /** Resources listed in the yyp whose yy files could not be loaded */
@@ -226,11 +234,14 @@ export class ProjectState {
 
   /**
    * Replace the config values that take precedence over the config files
-   * (e.g. after the editor's settings change).
+   * (e.g. after the editor's settings change). They apply right away. The
+   * config files are then read again (the user's isn't watched), which is
+   * done once the returned promise resolves.
    */
-  async setConfigOverrides(overrides: StitchConfigInput): Promise<void> {
-    await this.queue.run(async () => {
-      this.configOverrides = overrides;
+  setConfigOverrides(overrides: StitchConfigInput): Promise<void> {
+    this.configOverrides = overrides;
+    if (this.resolveConfig()) this.emit([['configChanged', this._config]]);
+    return this.queue.run(async () => {
       if (await this.readConfig()) {
         this.emit([['configChanged', this._config]]);
       }
@@ -608,13 +619,26 @@ export class ProjectState {
     this.yypMetaHash = hash(Yy.stringify({ ...this._yyp, resources: [] }));
   }
 
-  /** Load the config. Returns whether it changed. */
+  /** Read the config files. Returns whether the config changed. */
   protected async readConfig(): Promise<boolean> {
-    const { config, issues } = await loadStitchConfig({
+    this.configFiles = await readStitchConfigLayers({
       projectDir: this.dir,
       userConfigDir: this.options.userConfigDir,
-      overrides: this.configOverrides,
     });
+    return this.resolveConfig();
+  }
+
+  /**
+   * Combine the config files (as last read) with the overrides. Returns
+   * whether the config changed.
+   */
+  protected resolveConfig(): boolean {
+    const resolved = resolveStitchConfig([
+      ...this.configFiles.layers,
+      { source: 'overrides', value: this.configOverrides },
+    ]);
+    const { config } = resolved;
+    const issues = [...this.configFiles.issues, ...resolved.issues];
     const h = hash(JSON.stringify([config, issues]));
     if (h === this.configHash) return false;
     this.configHash = h;

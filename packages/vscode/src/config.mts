@@ -1,9 +1,10 @@
 import {
   defaultStitchConfig,
-  loadStitchConfig,
+  readStitchConfigLayers,
   resolveStitchConfig,
   type StitchConfig,
   type StitchConfigInput,
+  type StitchConfigLayer,
 } from '@bscotch/stitch-config';
 import type { LauncherOptions } from '@bscotch/stitch-launcher';
 import vscode from 'vscode';
@@ -77,7 +78,8 @@ const configSettings: [setting: string, configPath: string[]][] = [
 
 class VscodeSettings {
   public context!: vscode.ExtensionContext;
-  protected _stitch: StitchConfig | undefined;
+  /** The user's Stitch config file, as last read */
+  protected userConfigLayers: StitchConfigLayer[] = [];
 
   get config() {
     return vscode.workspace.getConfiguration('stitch');
@@ -111,17 +113,17 @@ class VscodeSettings {
    * use the project's `config`.)
    */
   get stitch(): StitchConfig {
-    return (this._stitch ??= resolveStitchConfig([
+    return resolveStitchConfig([
+      ...this.userConfigLayers,
       { source: 'VSCode settings', value: this.configOverrides },
-    ]).config);
+    ]).config;
   }
 
-  /** Reload {@link stitch}: at startup, and when VSCode's settings change */
+  /** Read the user's Stitch config file: at startup, and when it changes */
   async reloadStitchConfig(): Promise<void> {
-    const { config, issues } = await loadStitchConfig({
-      overrides: this.configOverrides,
-    });
-    this._stitch = config;
+    const { layers, issues } = await readStitchConfigLayers();
+    this.userConfigLayers = layers;
+    issues.push(...resolveStitchConfig(layers).issues);
     for (const issue of issues) {
       logger.warn(`Invalid Stitch config (${issue.source}): ${issue.message}`);
     }

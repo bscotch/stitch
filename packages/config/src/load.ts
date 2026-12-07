@@ -99,11 +99,16 @@ export function resolveStitchConfig(
   };
 }
 
-/** Read the config files and combine them with any overrides */
-export async function loadStitchConfig(
-  options: StitchConfigLocations & { overrides?: StitchConfigInput } = {},
-): Promise<ResolvedStitchConfig> {
-  const paths = stitchConfigPaths(options);
+/**
+ * Read the config files that exist, lowest precedence first, without
+ * validating their content. Keep the layers to combine them again later
+ * (with `resolveStitchConfig()`) without re-reading the files, e.g. when only
+ * the overrides change.
+ */
+export async function readStitchConfigLayers(
+  locations: StitchConfigLocations = {},
+): Promise<{ layers: StitchConfigLayer[]; issues: StitchConfigIssue[] }> {
+  const paths = stitchConfigPaths(locations);
   const issues: StitchConfigIssue[] = [];
   const layers: StitchConfigLayer[] = [];
   for (const file of [paths.user, paths.project, paths.local]) {
@@ -116,6 +121,14 @@ export async function loadStitchConfig(
       issues.push({ source: file, message: (err as Error).message });
     }
   }
+  return { layers, issues };
+}
+
+/** Read the config files and combine them with any overrides */
+export async function loadStitchConfig(
+  options: StitchConfigLocations & { overrides?: StitchConfigInput } = {},
+): Promise<ResolvedStitchConfig> {
+  const { layers, issues } = await readStitchConfigLayers(options);
   if (options.overrides) {
     layers.push({ source: 'overrides', value: options.overrides });
   }

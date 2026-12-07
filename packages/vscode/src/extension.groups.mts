@@ -18,7 +18,6 @@ import {
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import vscode from 'vscode';
-import { stitchConfig } from './config.mjs';
 import type { StitchProject } from './extension.project.mjs';
 import type { StitchWorkspace } from './extension.workspace.mjs';
 import { registerCommand, showProgress, sortAlphaInsensitive } from './lib.mjs';
