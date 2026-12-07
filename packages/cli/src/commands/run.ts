@@ -103,7 +103,7 @@ async function runIgorCommand(
           const details = [
             prepared.target,
             prepared.compiler.toUpperCase(),
-            options.config,
+            prepared.config,
           ].filter(Boolean);
           console.error(
             `${command === 'Run' ? 'Building and running' : 'Building'} ${project.name} (${details.join(', ')}) with runtime ${prepared.runtime.version}...`,
