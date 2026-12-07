@@ -1,44 +1,98 @@
 import fsp from 'node:fs/promises';
 import { assert, joinPaths, parsePath } from './types/utility.ts';
 
-const platformNames = [
-  'amazonfire',
-  'android',
-  'html5',
-  'ios',
-  'linux',
-  'mac',
-  'operagx',
-  'ps4',
-  'switch',
-  'tvos',
-  'windows',
-  'windowsuap',
-  'xbone',
-  'xboxseriesxs',
-];
+export interface ProjectVersionUpdate {
+  /** Path to the options file that was changed */
+  file: string;
+  /** The name of the field (or XML element) that was changed */
+  field: string;
+  from: string;
+  to: string;
+}
 
 /**
- * Set the project version in all options files.
- * (Note that the Switch options files do not include the version
- *  -- that must be set outside of GameMaker in the *.nmeta file).
+ * Set the project version in all options files, returning the list
+ * of fields whose values changed. The following are set:
+ *
+ * - `option_<platform>_version` in each `options_<platform>.yy` file in the options folder
+ * - `option_<platform>_next_version` in the same files. (Only Opera GX has
+ *   one: it is the version used for the next GX.games upload, while
+ *   `option_operagx_version` is the last *uploaded* version. The separate
+ *   Opera GX mod versions are not changed.)
+ * - `<DisplayVersion>` in any Switch `*.nmeta` file in the options folder.
+ *   (`<ReleaseVersion>` is not changed, since it cannot be inferred from
+ *   the version string.)
+ *
  * Can use one of:
  *    + "0.0.0.0" syntax (exactly as GameMaker stores versions)
  *    + "0.0.0" syntax (semver without prereleases -- the 4th value will always be 0)
  *    + "0.0.0-rc.0" syntax (the 4th number will be the RC number)
  * The four numbers will appear in all cases as the string "major.minor.patch.candidate"
+ *
+ * Throws if no version field could be found in the project's options.
  */
 export async function setProjectVersion(
   yypPath: string,
   versionString: string,
-) {
+): Promise<ProjectVersionUpdate[]> {
   assert(
     yypPath.endsWith('.yyp'),
     'First argument must be a path to a .yyp file',
   );
-  const projectFolder = parsePath(yypPath).parent;
+  const version = normalizeVersionString(versionString);
+  // (The parent is undefined if the path is just a file name)
+  const projectFolder = parsePath(yypPath).parent ?? '.';
+  const optionsDir = joinPaths(projectFolder, 'options');
+  let optionsFiles: string[];
+  try {
+    optionsFiles = await listFiles(optionsDir, ['.yy', '.nmeta']);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new Error(`Options folder not found: ${optionsDir}`);
+    }
+    throw err;
+  }
+
+  const updates: ProjectVersionUpdate[] = [];
+  let fieldsFound = 0;
+  for (const file of optionsFiles) {
+    const { ext, filename } = parsePath(file);
+    let pattern: RegExp;
+    if (ext === '.yy') {
+      // The fields are named after the platform, which is also in the file
+      // name, e.g. "option_windows_version" in "options_windows.yy"
+      const platform = filename.match(/^options_(.+)\.yy$/)?.[1];
+      if (!platform) continue;
+      pattern = new RegExp(
+        `(?<pre>"(?<field>option_${escapeRegExp(platform)}(?:_next)?_version)"\\s*:\\s*")(?<value>[^"]*)`,
+        'g',
+      );
+    } else {
+      // Switch *.nmeta files use an XML format
+      pattern =
+        /(?<pre><(?<field>DisplayVersion)>)(?<value>[^<]*)(?=<\/DisplayVersion>)/g;
+    }
+    const content = await fsp.readFile(file, 'utf8');
+    const newContent = content.replace(pattern, (...args) => {
+      const { pre, field, value } = args.at(-1) as Record<string, string>;
+      fieldsFound++;
+      if (value !== version) {
+        updates.push({ file, field, from: value, to: version });
+      }
+      return `${pre}${version}`;
+    });
+    if (newContent !== content) {
+      await fsp.writeFile(file, newContent);
+    }
+  }
+  assert(fieldsFound, `No version fields found in the files in ${optionsDir}`);
+  return updates;
+}
+
+/** Convert a supported version string into GameMaker's "0.0.0.0" format. */
+function normalizeVersionString(versionString: string): string {
   const parts = versionString.match(
-    /^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)((\.(?<revision>\d+))|(-rc.(?<candidate>\d+)))?$/,
+    /^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(?:\.(?<revision>\d+)|-rc\.(?<candidate>\d+))?$/,
   );
   if (!parts) {
     throw new Error(`Version string ${versionString} is not a valid format.`);
@@ -46,42 +100,11 @@ export async function setProjectVersion(
   const { major, minor, patch, revision, candidate } = parts.groups as {
     [part: string]: string;
   };
-  const normalizedVersionString = [
-    major,
-    minor,
-    patch,
-    candidate || revision || '0',
-  ].join('.');
-  const optionsDir = joinPaths(projectFolder, 'options');
-  const optionsFiles = await listFiles(optionsDir, ['.yy', '.nmeta']);
-  for (const file of optionsFiles) {
-    // Load it, change the version, and save
-    const parsedPath = parsePath(file);
-    if (parsedPath.ext == '.yy') {
-      // Read the file and replace anything that looks like a version line with the provided version. A version line looks like "option_..._version":"x.y.z.w"
-      const content = await fsp.readFile(file, 'utf8');
-      const newContent = content.replace(
-        new RegExp(
-          `("option[^"]*(?:${platformNames.join('|')})_version":\\s*")[\\d.]+"`,
-        ),
-        `$1${normalizedVersionString}"`,
-      );
-      await fsp.writeFile(file, newContent);
-    }
-    // Switch *.nmeta file needs special treatment
-    else if (parsedPath.ext == '.nmeta') {
-      // Uses an XML-ish format
-      const switchSearchRegex = new RegExp(
-        `(?<pre><DisplayVersion>)(?<versionString>.*)(?<post></DisplayVersion>)`,
-      );
-      const content = await fsp.readFile(file, 'utf8');
-      const newContent = content.replace(
-        switchSearchRegex,
-        `$1${normalizedVersionString}$3`,
-      );
-      await fsp.writeFile(file, newContent);
-    }
-  }
+  return [major, minor, patch, candidate || revision || '0'].join('.');
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**

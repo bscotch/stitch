@@ -30,7 +30,13 @@ if (command === 'diff') {
     process.exit(1);
   }
   ok(newVersion, 'New version must be provided as the second argument');
-  await setProjectVersion(yypFile, newVersion);
+  const updates = await setProjectVersion(yypFile, newVersion);
+  for (const { file, field, from, to } of updates) {
+    console.log(`${file}: ${field} ${from} → ${to}`);
+  }
+  if (!updates.length) {
+    console.log('All version fields were already up to date.');
+  }
 } else {
   console.error(`Unknown command: ${command}`);
   console.error(`Available commands: diff, version`);

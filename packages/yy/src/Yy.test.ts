@@ -335,6 +335,110 @@ describe('Yy Files', function () {
     mkdirSync('samples-out/options', { recursive: true });
     await fs.cp('samples/options/', 'samples-out/options', { recursive: true });
 
-    await setProjectVersion(yypPath, '10.9.8.7');
+    const updates = await setProjectVersion(yypPath, '10.9.8.7');
+    const read = (path: string) => fs.readFile(path, 'utf8');
+    const changedFields = (original: string, updated: string) => {
+      const before = original.split('\n');
+      return updated
+        .split('\n')
+        .filter((line, i) => line !== before[i])
+        .map((line) => line.trim());
+    };
+
+    // Every platform's version field is set, and nothing else changes
+    const platforms = [
+      'android',
+      'html5',
+      'ios',
+      'linux',
+      'mac',
+      'tvos',
+      'windows',
+      'xboxseriesxs',
+    ];
+    for (const platform of platforms) {
+      const file = `options/${platform}/options_${platform}.yy`;
+      assert.deepEqual(
+        changedFields(
+          await read(`samples/${file}`),
+          await read(`samples-out/${file}`),
+        ),
+        [`"option_${platform}_version":"10.9.8.7",`],
+      );
+    }
+
+    // Opera GX has a "next version", which is the one used for uploads.
+    // The versions of its mod are left alone.
+    const operagx = 'options/operagx/options_operagx.yy';
+    assert.deepEqual(
+      changedFields(
+        await read(`samples/${operagx}`),
+        await read(`samples-out/${operagx}`),
+      ),
+      [
+        '"option_operagx_next_version":"10.9.8.7",',
+        '"option_operagx_version":"10.9.8.7",',
+      ],
+    );
+
+    // Switch only gets its display version set
+    const nmeta = 'options/switch/application.nmeta';
+    assert.deepEqual(
+      changedFields(
+        await read(`samples/${nmeta}`),
+        await read(`samples-out/${nmeta}`),
+      ),
+      ['<DisplayVersion>10.9.8.7</DisplayVersion>'],
+    );
+
+    // The changes are all reported
+    assert.equal(updates.length, platforms.length + 3);
+    assert.ok(updates.every((update) => update.to === '10.9.8.7'));
+    assert.deepEqual(
+      updates.find((update) => update.field === 'option_windows_version'),
+      {
+        file: 'samples-out/options/windows/options_windows.yy',
+        field: 'option_windows_version',
+        from: '100.0.895.0',
+        to: '10.9.8.7',
+      },
+    );
+
+    // Other version formats are normalized, and nothing is reported
+    // when the version is already set.
+    const version = async () =>
+      (await read('samples-out/options/linux/options_linux.yy')).match(
+        /"option_linux_version":"([^"]*)"/,
+      )?.[1];
+    assert.deepEqual(await setProjectVersion(yypPath, '10.9.8.7'), []);
+    await setProjectVersion(yypPath, '1.2.3');
+    assert.equal(await version(), '1.2.3.0');
+    await setProjectVersion(yypPath, '1.2.3-rc.4');
+    assert.equal(await version(), '1.2.3.4');
+    for (const invalid of ['1.2', '1.2.3-rcX4', '1.2.3-beta.1', 'v1.2.3']) {
+      await assert.rejects(setProjectVersion(yypPath, invalid), /valid format/);
+    }
+    assert.equal(await version(), '1.2.3.4');
+
+    // The path can be a bare file name
+    const cwd = process.cwd();
+    process.chdir('samples-out');
+    try {
+      await setProjectVersion('project.yyp', '2.0.0');
+    } finally {
+      process.chdir(cwd);
+    }
+    assert.equal(await version(), '2.0.0.0');
+
+    // A project without options cannot have its version set
+    await assert.rejects(
+      setProjectVersion('samples-out/does-not-exist/project.yyp', '1.0.0'),
+      /Options folder not found/,
+    );
+    mkdirSync('samples-out/no-versions/options', { recursive: true });
+    await assert.rejects(
+      setProjectVersion('samples-out/no-versions/project.yyp', '1.0.0'),
+      /No version fields found/,
+    );
   });
 });

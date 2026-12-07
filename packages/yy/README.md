@@ -91,3 +91,9 @@ Get a diff between two `.yy`/`.yyp`-like files:
 Set the projects version via all of its Options files, so that all platforms will be synced to a particular version:
 
 `yy version path/to/project.yyp 1.2.3.4`
+
+The version can be written as `1.2.3.4`, `1.2.3` (the same as `1.2.3.0`), or `1.2.3-rc.4` (the same as `1.2.3.4`). The command lists each field it changed:
+
+- `option_<platform>_version` in each platform's options file
+- `option_operagx_next_version`, which is the version GameMaker uses for the next GX.games upload (the Opera GX mod versions are not changed)
+- `<DisplayVersion>` in a Switch `*.nmeta` file in the options folder (`<ReleaseVersion>` is not changed)
