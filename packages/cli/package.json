@@ -45,6 +45,7 @@
     "@bscotch/stitch-launcher": "workspace:*"
   },
   "devDependencies": {
+    "@bscotch/yy": "workspace:*",
     "typescript": "6.0.3"
   },
   "publishConfig": {

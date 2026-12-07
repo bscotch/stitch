@@ -154,6 +154,31 @@ stitch rename o_enemy o_foe --dry-run
 > [!TIP]
 > The GameMaker IDE notices changes made outside it but sometimes gets wonky when there are a LOT of them: close the project in the IDE first if you're making lots of changes with the CLI.
 
+### Building and running
+
+```sh
+# Compile, printing any compile errors as file:line: message
+stitch build
+stitch build --compiler yyc --config Release
+# Build and run the game, printing its output, until it exits (or Ctrl-C)
+stitch run
+# Run it for 30 seconds (counted from when the game starts), then stop it
+stitch run --timeout 30
+# Only the summary, as JSON
+stitch run --timeout 20 --quiet --json
+```
+
+These use GameMaker's "Igor" runtime, using the version that best matches the project unless overridden with `--runtime <version>`. The runtime must be installed already: GameMaker installs it when it starts, so open the project in GameMaker once if the runtime isn't installed yet. Note that building for some targets requires authentication with a GameMaker account that has access to those targets; you'll also need to open up the GameMaker IDE to sign in once for those targets to work.
+
+Igor is inconsistent in how it numbers lines when reporting errors and in its exit codes across platforms. Stitch CLI tries to normalize these:
+
+- Stitch checks the project and overrides GameMaker's reported line number if it's incorrect
+- Stitch reads the error message when the game exits, mapping the message onto an overall fail/success state so that differences in exit codes don't matter
+
+`run` prints the game's output as it runs (`--verbose` prints all of Igor's output, and `--quiet` none).
+
+⚠ On macOS, Igor starts the game with `open`, so its output and runtime errors don't reach Stitch.
+
 ### Language server
 
 ```sh
