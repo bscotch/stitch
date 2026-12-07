@@ -1,5 +1,6 @@
 import type { GameMakerProject } from '@bscotch/gamemaker-project';
 import { loadStitchConfig, type StitchConfig } from '@bscotch/stitch-config';
+import { Yy } from '@bscotch/yy';
 import path from 'node:path';
 import { LauncherError } from '../errors.ts';
 import { normalizeVersion } from '../feed.ts';
@@ -29,6 +30,33 @@ export async function projectStitchConfig(
     projectDir: path.dirname(path.resolve(project)),
   });
   return config;
+}
+
+/**
+ * The names of a project's build configs, or `undefined` if they can't be
+ * read from its `.yyp` file.
+ */
+export async function projectConfigNames(
+  project: IgorProject,
+): Promise<string[] | undefined> {
+  if (typeof project !== 'string') return project.configs;
+  try {
+    const yyp = (await Yy.read(project)) as { configs?: unknown };
+    const names: string[] = [];
+    const visit = (config: unknown) => {
+      if (!config || typeof config !== 'object') return;
+      const { name, children } = config as {
+        name?: unknown;
+        children?: unknown;
+      };
+      if (typeof name === 'string') names.push(name);
+      if (Array.isArray(children)) children.forEach(visit);
+    };
+    visit(yyp.configs);
+    return names.length ? names : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**

@@ -5,7 +5,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, it } from 'node:test';
 import { put, sandboxedOs, testOptions, tmpDir } from '../../test/helpers.ts';
 import type { InstalledRuntime } from '../runtimes.ts';
-import { runIgor } from './run.ts';
+import { isLauncherError } from '../errors.ts';
+import { prepareIgorCommand, runIgor } from './run.ts';
 
 /**
  * A fake Igor (a shell script) that prints the output of a game that
@@ -88,6 +89,33 @@ describe('Running Igor', { skip }, () => {
     };
     return { ...fake, options, igor };
   }
+
+  it('builds the config from the Stitch config, checking that it exists', async () => {
+    const { options, igor, project } = await setup();
+    await put(
+      project,
+      '{"configs":{"children":[{"children":[],"name":"Dev",},],"name":"Default",},}',
+    );
+    const configFile = path.join(path.dirname(project), 'stitch.config.json');
+
+    await put(configFile, '{"run":{"config":"Dev"}}');
+    const prepared = await prepareIgorCommand(igor, options);
+    assert.equal(prepared.config, 'Dev');
+    assert.ok(prepared.args.includes('--config=Dev'), prepared.args.join(' '));
+    assert.equal(
+      (await prepareIgorCommand({ ...igor, config: 'Default' }, options))
+        .config,
+      'Default',
+    );
+
+    await put(configFile, '{"run":{"config":"Nope"}}');
+    await assert.rejects(prepareIgorCommand(igor, options), (err) => {
+      assert.ok(isLauncherError(err, 'INVALID_OPTION'));
+      assert.match(err.message, /no config named "Nope".*run\.config/);
+      assert.deepEqual(err.data.allowed, ['Default', 'Dev']);
+      return true;
+    });
+  });
 
   it('reports lines, errors and the exit code of the game', async () => {
     const { options, igor } = await setup();

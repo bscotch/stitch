@@ -1,3 +1,4 @@
+import type { StitchConfig } from '@bscotch/stitch-config';
 import { spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
@@ -43,6 +44,7 @@ import {
 } from './command.ts';
 import {
   findProjectRuntime,
+  projectConfigNames,
   projectStitchConfig,
   projectYypPath,
   type IgorProject,
@@ -82,6 +84,8 @@ export type PreparedIgorCommand = IgorCommand & {
   target: IgorWorker;
   command: IgorCommandName | (string & {});
   compiler: IgorCompiler;
+  /** The project config that gets built, if one was chosen (else Igor uses `Default`) */
+  config?: string;
   runtime: InstalledRuntime;
   cacheEntry: IgorCacheEntry;
 };
@@ -112,6 +116,30 @@ async function resolveRuntime(
 }
 
 /**
+ * The project config to build: the given one, else the `run.config` of the
+ * project's Stitch config. Throws an `INVALID_OPTION` error if the project
+ * doesn't have it (Igor's own failure doesn't say why).
+ */
+async function resolveProjectConfig(
+  igor: IgorOptions,
+  stitchConfig: StitchConfig,
+): Promise<string | undefined> {
+  const config = igor.config ?? stitchConfig.run.config ?? undefined;
+  if (!config) return undefined;
+  const names = await projectConfigNames(igor.project);
+  if (!names) return config;
+  const wanted = config.toLowerCase();
+  const found = names.find((name) => name.toLowerCase() === wanted);
+  if (found) return found;
+  const source = igor.config ? '' : " (the Stitch config's run.config)";
+  throw new LauncherError(
+    'INVALID_OPTION',
+    `The project has no config named "${config}"${source}. Its configs: ${names.join(', ')}.`,
+    { option: 'config', value: config, allowed: names },
+  );
+}
+
+/**
  * Resolve everything an Igor command needs: the runtime, the user dir, and
  * the project's Igor cache entry (wiping it on a runtime change and
  * pruning stale entries). Creates the output dirs. Use this to get a
@@ -132,6 +160,7 @@ export async function prepareIgorCommand(
   const command = igor.command ?? 'Run';
   const stitchConfig = await projectStitchConfig(igor.project);
   const compiler = igor.compiler ?? stitchConfig.run.compiler;
+  const config = await resolveProjectConfig(igor, stitchConfig);
 
   let userDir = igor.userDir;
   if (!userDir) {
@@ -165,7 +194,7 @@ export async function prepareIgorCommand(
       target,
       command,
       compiler,
-      config: igor.config ?? stitchConfig.run.config ?? undefined,
+      config,
       userDir,
       cacheDir: cache.cache,
       tempDir: cache.temp,
@@ -178,6 +207,7 @@ export async function prepareIgorCommand(
     target,
     command,
     compiler,
+    config,
     runtime,
     cacheEntry: cache.entry,
   };
