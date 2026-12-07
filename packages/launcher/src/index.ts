@@ -1,6 +1,7 @@
 /**
  * @file Public API of `@bscotch/stitch-launcher`: manage cached GameMaker
- * IDE versions, find installed runtimes, open projects, and run Igor.
+ * IDE versions, find installed runtimes, open projects, and build and run
+ * projects with Igor.
  */
 export {
   isLauncherError,
@@ -42,6 +43,30 @@ export {
   type IgorCacheMeta,
 } from './lib/igor/cache.ts';
 export * from './lib/igor/cliTypes.ts';
+export {
+  IgorLocationResolver,
+  type ResolvedLocation,
+} from './lib/igor/locations.ts';
+export {
+  findProjectRuntime,
+  projectYypPath,
+  type IgorProject,
+} from './lib/igor/projectRuntime.ts';
+export {
+  formatIgorRunReport,
+  summarizeIgorRun,
+  type IgorRunReport,
+  type LocatedCodeLocation,
+  type SummarizeIgorRunOptions,
+} from './lib/igor/report.ts';
+export {
+  igorCompilers,
+  igorRunOptionSpecs,
+  parseIgorRunOptions,
+  type IgorRunOptionName,
+  type IgorRunOptionSpec,
+  type ParsedIgorRunOptions,
+} from './lib/igor/runOptions.ts';
 export {
   prepareIgorCommand,
   runIgor,
@@ -121,12 +146,15 @@ export {
   type IdeVersionDetails,
 } from './lib/versions.ts';
 export {
+  assertSystemRequirements,
   buildInstallScript,
   checkSystemRequirements,
+  igorRequirementGroups,
   linuxRequirements,
   type RequirementDefinition,
   type RequirementGroup,
   type RequirementProbe,
   type SystemRequirement,
   type SystemRequirementsReport,
+  writeInstallScript,
 } from './lib/requirements.ts';

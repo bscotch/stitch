@@ -95,6 +95,9 @@ importers:
         specifier: workspace:*
         version: link:../launcher
     devDependencies:
+      '@bscotch/yy':
+        specifier: workspace:*
+        version: link:../yy
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -193,6 +196,9 @@ importers:
 
   packages/launcher:
     dependencies:
+      '@bscotch/gamemaker-project':
+        specifier: workspace:*
+        version: link:../gamemaker-project
       '@bscotch/gamemaker-releases':
         specifier: workspace:*
         version: link:../releases

@@ -39,6 +39,7 @@
     "watch": "tsc --build --watch"
   },
   "dependencies": {
+    "@bscotch/gamemaker-project": "workspace:*",
     "@bscotch/gamemaker-releases": "workspace:*",
     "@bscotch/yy": "workspace:*",
     "zod": "^4.6.7"

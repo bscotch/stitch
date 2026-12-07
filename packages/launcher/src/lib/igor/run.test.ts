@@ -21,6 +21,8 @@ async function fakeIgor(root: string) {
     [
       '#!/bin/sh',
       'echo "Igor complete."',
+      // (Building takes a while)
+      'if [ -n "$FAKE_IGOR_BUILD_SECONDS" ]; then sleep "$FAKE_IGOR_BUILD_SECONDS"; fi',
       'echo "Run_Start"',
       'if [ "$FAKE_IGOR" = "crash" ]; then',
       '  echo "ERROR!!! :: ##########################################"',
@@ -118,6 +120,28 @@ describe('Running Igor', { skip }, () => {
     const pid = await gamePid(pidFile);
     await sleep(100);
     assert.equal(isRunning(pid), false, 'The game was stopped');
+  });
+
+  it('stops Igor and the game once the game has run for a while', async () => {
+    const { options, igor, pidFile } = await setup();
+    process.env.FAKE_IGOR_BUILD_SECONDS = '1';
+    try {
+      const started = Date.now();
+      const result = await runIgor({ ...igor, gameTimeoutMs: 500 }, options);
+      const elapsed = Date.now() - started;
+      assert.equal(result.timedOut, true);
+      assert.equal(result.aborted, false);
+      assert.ok(
+        elapsed >= 1500,
+        `Counted from the game's start (${elapsed}ms)`,
+      );
+      assert.ok(elapsed < 10_000, 'Stops well before the game');
+      const pid = await gamePid(pidFile);
+      await sleep(100);
+      assert.equal(isRunning(pid), false, 'The game was stopped');
+    } finally {
+      delete process.env.FAKE_IGOR_BUILD_SECONDS;
+    }
   });
 
   it('stops Igor and the game when aborted', async () => {

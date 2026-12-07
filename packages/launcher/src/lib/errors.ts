@@ -1,3 +1,5 @@
+import type { SystemRequirement } from './requirements.ts';
+
 /**
  * About the external tool some OSes need to unpack GameMaker installers
  * (7-Zip, on Windows), when it's missing or unsuitable.
@@ -31,12 +33,32 @@ export interface LauncherErrorData {
     installable: string[];
   };
   IDE_NOT_FOUND: { ideVersion: string };
-  RUNTIME_NOT_FOUND: { runtimeVersion: string; runtimesDir?: string };
+  RUNTIME_NOT_FOUND: {
+    runtimeVersion: string;
+    runtimesDir?: string;
+    /** The IDE version whose runtime was looked for */
+    ideVersion?: string;
+  };
   DOWNLOAD_FAILED: { url: string };
   INSTALLER_INVALID: { installerPath: string };
   EXTRACT_FAILED: { installerPath: string };
   NOT_SUPPORTED: { os: string };
   FEED_UNAVAILABLE: { url: string };
+  /** An option (e.g. from a command line) has an invalid value */
+  INVALID_OPTION: {
+    option: string;
+    value: unknown;
+    /** The allowed values, if there's a fixed set */
+    allowed?: readonly string[];
+  };
+  /** The Igor worker (target) doesn't have the command */
+  IGOR_COMMAND_UNSUPPORTED: { target: string; command: string };
+  /** System packages and tools GameMaker needs are missing (Linux) */
+  REQUIREMENTS_MISSING: {
+    missing: SystemRequirement[];
+    /** A script that installs them (with sudo), if there is one */
+    installScript?: string;
+  };
   PRUNE_REQUIRES_CONFIRMATION: {
     /** Selected versions that can no longer be downloaded */
     notInstallable: string[];

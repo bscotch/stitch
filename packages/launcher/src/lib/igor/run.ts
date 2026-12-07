@@ -14,6 +14,10 @@ import {
   listInstalledRuntimes,
   type InstalledRuntime,
 } from '../runtimes.ts';
+import {
+  assertSystemRequirements,
+  igorRequirementGroups,
+} from '../requirements.ts';
 import { findActiveUserDir } from '../user.ts';
 import {
   igorCacheKey,
@@ -37,12 +41,20 @@ import {
   type IgorCommand,
   type IgorCompiler,
 } from './command.ts';
+import {
+  findProjectRuntime,
+  projectYypPath,
+  type IgorProject,
+} from './projectRuntime.ts';
 
 export interface IgorOptions {
-  /** Path to the project's `.yyp` file */
-  project: string;
-  /** An installed runtime, its version, or its dir */
-  runtime: InstalledRuntime | string;
+  /** The project: its `.yyp` file, or the opened project */
+  project: IgorProject;
+  /**
+   * An installed runtime, its version, or its dir.
+   * @default The project's (see {@link findProjectRuntime})
+   */
+  runtime?: InstalledRuntime | string;
   /** @default The current OS */
   target?: IgorWorker;
   /** @default "Run" */
@@ -65,6 +77,9 @@ export interface IgorOptions {
 }
 
 export type PreparedIgorCommand = IgorCommand & {
+  target: IgorWorker;
+  command: IgorCommandName | (string & {});
+  compiler: IgorCompiler;
   runtime: InstalledRuntime;
   cacheEntry: IgorCacheEntry;
 };
@@ -107,10 +122,13 @@ export async function prepareIgorCommand(
 ): Promise<PreparedIgorCommand> {
   const opts = resolveOptions(options);
   const p = opts.platform.path;
-  const runtime = await resolveRuntime(igor.runtime, opts);
-  const project = p.resolve(igor.project);
+  const runtime = igor.runtime
+    ? await resolveRuntime(igor.runtime, opts)
+    : await findProjectRuntime(igor.project, opts);
+  const project = p.resolve(projectYypPath(igor.project));
   const target = igor.target ?? defaultIgorTarget(opts.platform.os);
   const command = igor.command ?? 'Run';
+  const compiler = igor.compiler ?? 'vm';
 
   let userDir = igor.userDir;
   if (!userDir) {
@@ -143,7 +161,7 @@ export async function prepareIgorCommand(
       project,
       target,
       command,
-      compiler: igor.compiler ?? 'vm',
+      compiler,
       config: igor.config,
       userDir,
       cacheDir: cache.cache,
@@ -154,6 +172,9 @@ export async function prepareIgorCommand(
       verbose: igor.verbose ?? true,
       extra: igor.extra,
     }),
+    target,
+    command,
+    compiler,
     runtime,
     cacheEntry: cache.entry,
   };
@@ -176,13 +197,18 @@ export interface IgorResult {
   command: PreparedIgorCommand;
   /** Compile errors, runtime errors and the game's exit code, from the output */
   output: IgorOutputSummary;
-  /** Whether Igor (and the game) were stopped because `timeoutMs` passed */
+  /**
+   * Whether Igor (and the game) were stopped because `timeoutMs` or
+   * `gameTimeoutMs` passed
+   */
   timedOut: boolean;
   /** Whether Igor (and the game) were stopped by the `signal` */
   aborted: boolean;
 }
 
 export interface RunIgorOptions extends IgorOptions {
+  /** Called with the command once it's ready, just before Igor starts */
+  onStart?: (command: PreparedIgorCommand) => void;
   onStdout?: (chunk: string) => void;
   onStderr?: (chunk: string) => void;
   /** Called with each line of output (without its line ending) */
@@ -191,6 +217,17 @@ export interface RunIgorOptions extends IgorOptions {
   signal?: AbortSignal;
   /** Stops Igor, and the game it started, after this long */
   timeoutMs?: number;
+  /**
+   * Stops Igor and the game once the game has run for this long (counted
+   * from when it starts, since building can take a while)
+   */
+  gameTimeoutMs?: number;
+  /**
+   * Before running Igor, check that the system packages and tools it needs
+   * for this target are installed (Linux), throwing a
+   * `REQUIREMENTS_MISSING` error if they aren't.
+   */
+  checkRequirements?: boolean;
 }
 
 /**
@@ -202,7 +239,21 @@ export async function runIgor(
   options?: AnyLauncherOptions,
 ): Promise<IgorResult> {
   const opts = resolveOptions(options);
+  if (igor.checkRequirements) {
+    await assertSystemRequirements(
+      igorRequirementGroups(
+        {
+          target: igor.target ?? defaultIgorTarget(opts.platform.os),
+          command: igor.command ?? 'Run',
+          compiler: igor.compiler,
+        },
+        opts.platform.os,
+      ),
+      opts,
+    );
+  }
   const command = await prepareIgorCommand(igor, opts);
+  const project = projectYypPath(igor.project);
   igor.signal?.throwIfAborted();
   if (!(await exists(command.cmd))) {
     throw new LauncherError(
@@ -220,7 +271,11 @@ export async function runIgor(
     `${command.toShellString(opts.platform.os === 'windows' ? 'powershell' : 'posix')}\n\n`,
   );
 
-  const stoppable = !!igor.signal || igor.timeoutMs !== undefined;
+  igor.onStart?.(command);
+  const stoppable =
+    !!igor.signal ||
+    igor.timeoutMs !== undefined ||
+    igor.gameTimeoutMs !== undefined;
   const isWindows = opts.platform.os === 'windows';
   const parser = new IgorOutputParser();
 
@@ -236,22 +291,25 @@ export async function runIgor(
     });
     let stdout = '';
     let stderr = '';
-    let timedOut = false;
+    /** Describes the timeout that stopped Igor */
+    let timedOutAfter: string | undefined;
     let aborted = false;
     let stopping: Promise<void> | undefined;
 
     const stop = () => {
-      stopping ??= stopTree(child.pid, igor.project, opts).catch((err) =>
+      stopping ??= stopTree(child.pid, project, opts).catch((err) =>
         opts.logger.warn(`Could not stop Igor: ${err}`),
       );
     };
+    const startTimer = (ms: number, what = '') =>
+      setTimeout(() => {
+        timedOutAfter ??= `${ms}ms${what}`;
+        stop();
+      }, ms);
     const timer =
-      igor.timeoutMs !== undefined
-        ? setTimeout(() => {
-            timedOut = true;
-            stop();
-          }, igor.timeoutMs)
-        : undefined;
+      igor.timeoutMs !== undefined ? startTimer(igor.timeoutMs) : undefined;
+    let gameTimer: NodeJS.Timeout | undefined;
+    let closed = false;
     const onAbort = () => {
       aborted = true;
       stop();
@@ -265,6 +323,14 @@ export async function runIgor(
     const lines = (stream: 'stdout' | 'stderr', found: string[]) => {
       for (const line of found) {
         parser.push(line);
+        if (
+          parser.gameStarted &&
+          !gameTimer &&
+          !closed &&
+          igor.gameTimeoutMs !== undefined
+        ) {
+          gameTimer = startTimer(igor.gameTimeoutMs, ' of running the game');
+        }
         igor.onLine?.(line, stream);
       }
     };
@@ -282,6 +348,7 @@ export async function runIgor(
     });
     const cleanUp = () => {
       clearTimeout(timer);
+      clearTimeout(gameTimer);
       igor.signal?.removeEventListener('abort', onAbort);
     };
     child.once('error', (err) => {
@@ -290,12 +357,14 @@ export async function runIgor(
       reject(err);
     });
     child.once('close', async (exitCode, signal) => {
+      closed = true;
       cleanUp();
       lines('stdout', splitters.stdout.end());
       lines('stderr', splitters.stderr.end());
       await stopping;
+      const timedOut = timedOutAfter !== undefined;
       const ending = timedOut
-        ? `Stopped after ${igor.timeoutMs}ms`
+        ? `Stopped after ${timedOutAfter}`
         : aborted
           ? 'Stopped'
           : signal

@@ -9,10 +9,15 @@
  * (https://github.com/YoYoGames/GameMaker-Bugs/wiki/Ubuntu-GMS2), and
  * `ldd` on a built game. See NOTES.md.
  */
+import { writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { LauncherError } from './errors.ts';
 import { execFile } from './exec.ts';
 import { exists } from './fsUtil.ts';
 import { resolveOptions, type AnyLauncherOptions } from './options.ts';
 import { splitPath } from './platform/posix.ts';
+import { getPlatformLayer, type OsName } from './platform/index.ts';
 
 /**
  * What a requirement is needed for:
@@ -434,4 +439,60 @@ export async function checkSystemRequirements(
       : buildInstallScript(missing),
     note,
   };
+}
+
+/**
+ * The requirement groups an Igor command needs on an OS (default: the
+ * current one): only Linux builds for Linux have any.
+ */
+export function igorRequirementGroups(
+  igor: { target: string; command: string; compiler?: 'vm' | 'yyc' },
+  os: OsName = getPlatformLayer().os,
+): RequirementGroup[] {
+  if (os !== 'linux' || igor.target !== 'linux') return [];
+  const groups: RequirementGroup[] = [];
+  if (igor.command === 'Run') groups.push('run');
+  if (igor.compiler === 'yyc') groups.push('yyc');
+  return groups;
+}
+
+/**
+ * Throw a `REQUIREMENTS_MISSING` error if any of the system packages and
+ * tools that GameMaker needs (for these groups) are missing. If they can't
+ * be checked, logs a warning and carries on.
+ */
+export async function assertSystemRequirements(
+  groups: RequirementGroup[],
+  options?: AnyLauncherOptions,
+): Promise<void> {
+  if (!groups.length) return;
+  const opts = resolveOptions(options);
+  let report: SystemRequirementsReport;
+  try {
+    report = await checkSystemRequirements(groups, opts);
+  } catch (err) {
+    opts.logger.warn(`Could not check GameMaker's system requirements: ${err}`);
+    return;
+  }
+  if (report.note) opts.logger.warn(report.note);
+  if (!report.missing.length) return;
+  throw new LauncherError(
+    'REQUIREMENTS_MISSING',
+    [
+      "GameMaker needs these system packages and tools, which aren't installed:",
+      ...report.missing.map((r) => `  ${r.id}: ${r.description}`),
+    ].join('\n'),
+    { missing: report.missing, installScript: report.installScript },
+  );
+}
+
+/**
+ * Write an install script (from {@link checkSystemRequirements}) to a
+ * temporary file, so that it can be run with `bash <file>`.
+ * @returns The file's path
+ */
+export async function writeInstallScript(script: string): Promise<string> {
+  const file = join(tmpdir(), 'stitch-gamemaker-requirements.sh');
+  await writeFile(file, script, { mode: 0o755 });
+  return file;
 }

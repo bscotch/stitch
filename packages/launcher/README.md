@@ -77,26 +77,26 @@ await ide.waitForClose();
 
 ```ts
 import {
-  findRuntime,
-  getIdeVersionDetails,
+  formatIgorRunReport,
   runIgor,
+  summarizeIgorRun,
 } from '@bscotch/stitch-launcher';
 
-const { runtimeVersion } = await getIdeVersionDetails('2026.100.0.1199');
-const runtime = await findRuntime(runtimeVersion);
-if (!runtime)
-  throw new Error(
-    'Open the project in its IDE once, so the IDE installs its runtime',
-  );
-
 const result = await runIgor({
-  project: 'path/to/my-project.yyp',
-  runtime,
+  project: 'path/to/my-project.yyp', // Or an opened GameMakerProject
   command: 'PackageZip', // Default: 'Run'
   compiler: 'yyc', // Default: 'vm'
+  gameTimeoutMs: 30_000, // Stop the game once it has run this long
 });
-console.log(result.success, result.logFile);
+const report = await summarizeIgorRun(result);
+console.log(formatIgorRunReport(report));
 ```
+
+By default, `runIgor` uses the project's runtime (via `findProjectRuntime`), using the `runtimeVersion` in its `stitch.config.json`, otherwise the one paired with the GameMaker versions listed in its `.yyp` file. Runtimes aren't installed by Stitch: if the target runtime is missing missing you'll get an error and will need to open the project in its IDE to let GameMaker install the runtime.
+
+`summarizeIgorRun` decides whether the run succeeded (no errors, and for `Run`, the game started and exited with code 0, or was stopped). Given an opened `GameMakerProject`, it also finds the files and lines the errors are at.
+
+For command-line tools, `igorRunOptionSpecs` describes the options (target, compiler, config, runtime, timeout) and `parseIgorRunOptions` validates their values, turning them into `runIgor` options.
 
 Igor must be able to load the project, so the project must have been saved by an IDE that's compatible with the runtime. Use `prepareIgorCommand` to get the command without running it (e.g. to run it in a terminal).
 
