@@ -33,7 +33,8 @@
     "watch": "tsc --build --watch"
   },
   "dependencies": {
-    "@bscotch/gml-syntax": "workspace:*"
+    "@bscotch/gml-syntax": "workspace:*",
+    "@bscotch/stitch-config": "workspace:*"
   },
   "devDependencies": {
     "typescript": "6.0.3"

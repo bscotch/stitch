@@ -40,6 +40,7 @@
   "dependencies": {
     "@bscotch/gamemaker-project": "workspace:*",
     "@bscotch/gml-syntax": "workspace:*",
+    "@bscotch/stitch-config": "workspace:*",
     "fast-xml-parser": "^5.12.1",
     "zod": "^4.6.7"
   },

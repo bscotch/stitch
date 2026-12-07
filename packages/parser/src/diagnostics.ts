@@ -4,6 +4,10 @@
  * unused functions), plus purely syntactic style checks.
  */
 import { binaryPrecedence, walk, type Node } from '@bscotch/gml-syntax';
+import {
+  defaultStitchConfig,
+  type DiagnosticLevel,
+} from '@bscotch/stitch-config';
 import type { GmlAnalyzer } from './analyzer.ts';
 import type {
   Diagnostic,
@@ -13,36 +17,39 @@ import type {
 import { ids } from './symbols.ts';
 import { formatUnion, type Type, type TypeUnion } from './types.ts';
 
+/** The levels of the optional checks, when not given */
+const defaults = defaultStitchConfig.diagnostics;
+
 export interface DiagnosticOptions {
   /**
    * Flag expressions that mix operators of different precedence without
    * parentheses (e.g. `a || b && c`). GameMaker's operator precedence can
-   * vary by platform. @default 'off'
+   * vary by platform. (Default: the Stitch config's.)
    */
-  mixedOperators?: DiagnosticSeverity | 'off';
+  mixedOperators?: DiagnosticLevel;
   /**
    * Flag calls where more than one argument calls a function or has side
    * effects. GameMaker's argument evaluation order can vary by platform.
-   * @default 'off'
+   * (Default: the Stitch config's.)
    */
-  argumentEvaluationOrder?: DiagnosticSeverity | 'off';
+  argumentEvaluationOrder?: DiagnosticLevel;
   /** Undeclared variables with these prefixes are assumed to exist */
   autoDeclareGlobalsPrefixes?: string[];
   /**
    * Flag global functions, constructors, enums, macros and global variables
-   * that have no doc comment. @default 'off'
+   * that have no doc comment. (Default: the Stitch config's.)
    */
-  missingDocs?: DiagnosticSeverity | 'off';
+  missingDocs?: DiagnosticLevel;
   /**
    * Flag arguments whose type clearly doesn't match the parameter's (e.g. a
-   * string where a number is expected). @default 'warning'
+   * string where a number is expected). (Default: the Stitch config's.)
    */
-  argumentTypes?: DiagnosticSeverity | 'off';
+  argumentTypes?: DiagnosticLevel;
   /**
    * Flag uses of deprecated functions, variables and constants (built-in, or
-   * marked with `@deprecated`). @default 'hint'
+   * marked with `@deprecated`). (Default: the Stitch config's.)
    */
-  deprecated?: DiagnosticSeverity | 'off';
+  deprecated?: DiagnosticLevel;
 }
 
 export function fileDiagnostics(
@@ -101,7 +108,7 @@ export function fileDiagnostics(
   }
 
   // Uses of deprecated symbols (once per name, except declarations)
-  const deprecated = options.deprecated ?? 'hint';
+  const deprecated = options.deprecated ?? defaults.deprecated;
   if (deprecated !== 'off') {
     for (const ref of analysis.refs) {
       if (ref.implicit || ref.keyword) continue;
@@ -157,7 +164,7 @@ export function fileDiagnostics(
   }
 
   // Argument types
-  const argumentTypes = options.argumentTypes ?? 'warning';
+  const argumentTypes = options.argumentTypes ?? defaults.argumentTypes;
   if (argumentTypes !== 'off') {
     for (const call of analysis.calls) {
       const fn = table.getFunction(call.fn);
@@ -178,7 +185,7 @@ export function fileDiagnostics(
   }
 
   // Missing docs on global declarations in this file
-  const missingDocs = options.missingDocs ?? 'off';
+  const missingDocs = options.missingDocs ?? defaults.missingDocs;
   if (missingDocs !== 'off') {
     for (const symbol of analyzer.globalsDeclaredIn(fileId)) {
       if (
@@ -224,8 +231,9 @@ export function fileDiagnostics(
   }
 
   // Style checks for platform-dependent behavior
-  const mixed = options.mixedOperators ?? 'off';
-  const order = options.argumentEvaluationOrder ?? 'off';
+  const mixed = options.mixedOperators ?? defaults.mixedOperators;
+  const order =
+    options.argumentEvaluationOrder ?? defaults.argumentEvaluationOrder;
   if (mixed !== 'off' || order !== 'off') {
     walk(parsed.parsed.ast, (node) => {
       if (mixed !== 'off' && node.kind === 'BinaryExpression') {

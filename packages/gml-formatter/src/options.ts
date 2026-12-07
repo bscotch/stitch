@@ -1,3 +1,5 @@
+import type { FormatPreset } from '@bscotch/stitch-config';
+
 /**
  * Formatter options.
  *
@@ -83,7 +85,8 @@ export interface FormatOptions {
   functionParenSpace: 'none' | 'preserve';
 }
 
-export type PresetName = 'bscotch' | 'standard';
+/** The presets are the Stitch config's `format.preset` values */
+export type PresetName = FormatPreset;
 
 /**
  * Matches Butterscotch Shenanigans' hand-formatted code: normalizes only

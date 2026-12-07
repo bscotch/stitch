@@ -1,6 +1,7 @@
 /**
  * Data types produced by checking a file.
  */
+import type { DiagnosticLevel } from '@bscotch/stitch-config';
 import type {
   FunctionEntry,
   ShapeEntry,
@@ -12,7 +13,8 @@ import type {
 } from './symbols.ts';
 import type { Type, TypeUnion } from './types.ts';
 
-export type DiagnosticSeverity = 'error' | 'warning' | 'info' | 'hint';
+/** The Stitch config's diagnostic levels, other than `off` */
+export type DiagnosticSeverity = Exclude<DiagnosticLevel, 'off'>;
 
 export type DiagnosticCode =
   | 'syntax'
