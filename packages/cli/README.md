@@ -85,6 +85,9 @@ stitch format --check o_player Gameplay
 stitch symbol o_player
 # Get a function's signatures, docs, location of its # definition, reference counts
 stitch symbol Inventory array_push
+# Where something is used, as file:line:column with the line of code
+# (members are given as Owner.member)
+stitch symbol scr_damage o_player.hp Direction.up --refs
 # The project's functions and constructors (and built-ins) by type
 stitch functions --takes Asset.GMSprite
 stitch functions "inventory_*" --project-only  # ... or by name
@@ -104,6 +107,8 @@ stitch object set-parent o_bat o_enemy
 stitch object set-sprite o_bat sp_bat
 stitch object remove-event o_bat "Alarm 0"
 ```
+
+`symbol --refs` lists every reference, including JSDoc mentions and `self`/`other` keywords, as `file:line:column` (1-based) followed by the line of code. The declaration, assignments and keywords are marked. With `--json`, each report gets a `refs` array of `{file, line, column, text, declaration?, write?, keyword?}`.
 
 Commands that create assets print the paths of the files they create (for scripts and objects, their GML files). New sprites and sounds must follow the naming rules in the project's `stitch.config.json`, if it has any. Asset paths are the asset-tree folder followed by the name. Missing folders are created.
 

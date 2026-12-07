@@ -54,8 +54,26 @@ interface SymbolReport {
   /** `file:line` */
   definedAt?: string;
   references: number;
+  /** Where it's referenced (with `--refs`) */
+  refs?: RefReport[];
   object?: ObjectReport;
   members?: MemberReport[];
+}
+
+interface RefReport {
+  /** Project-relative */
+  file: string;
+  /** 1-based. Absent for references in `.yy` files. */
+  line?: number;
+  column?: number;
+  /** The trimmed source line */
+  text?: string;
+  /** This is the symbol's declaration */
+  declaration?: boolean;
+  /** Assigns to the symbol */
+  write?: boolean;
+  /** A `self` or `other` that refers to the symbol */
+  keyword?: boolean;
 }
 
 interface MemberReport {
@@ -82,6 +100,84 @@ export function locate(session: ProjectSession, loc: Location | undefined) {
   // (Variables defined in the object editor are declared in yy files)
   if (!lines) return loc.file;
   return `${loc.file}:${lines.positionAt(loc.start).line + 1}`;
+}
+
+/** The 1-based line and column of an offset in a project GML file */
+export function locatePosition(
+  session: ProjectSession,
+  file: string,
+  offset: number,
+) {
+  const lines = session.analyzer.getFile(file)?.lines;
+  const pos = lines?.positionAt(offset) ?? { line: 0, character: 0 };
+  return { file, line: pos.line + 1, column: pos.character + 1 };
+}
+
+/** `file:line:column` (1-based) of an offset in a project GML file */
+export function locateString(
+  session: ProjectSession,
+  file: string,
+  offset: number,
+) {
+  const p = locatePosition(session, file, offset);
+  return `${p.file}:${p.line}:${p.column}`;
+}
+
+/** Every reference to a symbol, in file then offset order */
+function referenceReports(
+  session: ProjectSession,
+  symbol: SymbolEntry,
+): RefReport[] {
+  const refs = [...session.queries.referencesTo(symbol.id)].sort(
+    (a, b) => a.file.localeCompare(b.file) || a.start - b.start,
+  );
+  return refs.map((ref) => {
+    const report: RefReport = { file: ref.file };
+    const parsed = session.analyzer.getFile(ref.file);
+    if (parsed) {
+      const pos = parsed.lines.positionAt(ref.start);
+      report.line = pos.line + 1;
+      report.column = pos.character + 1;
+      const lineStart = parsed.lines.offsetAt({ line: pos.line, character: 0 });
+      const lineEnd = parsed.text.indexOf('\n', lineStart);
+      report.text = parsed.text
+        .slice(lineStart, lineEnd < 0 ? undefined : lineEnd)
+        .trim();
+    }
+    if (symbol.def?.file === ref.file && symbol.def.start === ref.start) {
+      report.declaration = true;
+    }
+    // (The project-wide index doesn't keep whether a reference writes)
+    const local = session.analyzer
+      .getAnalysis(ref.file)
+      ?.refs.find((r) => r.start === ref.start && r.symbol === symbol.id);
+    if (local?.write) report.write = true;
+    if (ref.keyword) report.keyword = true;
+    return report;
+  });
+}
+
+function formatRef(ref: RefReport): string {
+  if (ref.line === undefined) return ref.file;
+  const flags = [
+    ref.declaration && 'declaration',
+    ref.write && !ref.declaration && 'write',
+    ref.keyword && 'keyword',
+  ].filter(Boolean);
+  return `${ref.file}:${ref.line}:${ref.column}  ${ref.text}${flags.length ? `  [${flags.join(', ')}]` : ''}`;
+}
+
+/**
+ * The name to show for a symbol: members are given as `Owner.member`.
+ * (An inherited member's owner is the object that declares it.)
+ */
+function displayName(session: ProjectSession, symbol: SymbolEntry): string {
+  const owner = symbol.owner;
+  if (!owner || owner === ids.globalShape || symbol.local) return symbol.name;
+  const ownerName =
+    owner.match(/^(?:obj|struct|enum):(.+)$/)?.[1] ??
+    session.analyzer.table.getShape(owner)?.name;
+  return ownerName ? `${ownerName}.${symbol.name}` : symbol.name;
 }
 
 function memberReports(
@@ -124,11 +220,12 @@ function objectVariables(
 function describeSymbol(
   session: ProjectSession,
   symbol: SymbolEntry,
+  options: { refs?: boolean } = {},
 ): SymbolReport {
   const queries = session.queries;
   const { code, text } = queries.describe(symbol);
   const report: SymbolReport = {
-    name: symbol.name,
+    name: displayName(session, symbol),
     kind:
       symbol.kind === 'asset' ? `${symbol.assetKind ?? 'asset'}` : symbol.kind,
     builtIn: !!symbol.native,
@@ -137,6 +234,7 @@ function describeSymbol(
     definedAt: locate(session, symbol.def),
     references: queries.referencesTo(symbol.id).length,
   };
+  if (options.refs) report.refs = referenceReports(session, symbol);
   const project = session.project;
   if (symbol.kind === 'asset' && symbol.assetKind === 'objects') {
     const asset = project.getAsset(symbol.name);
@@ -176,7 +274,12 @@ function formatSymbolReport(report: SymbolReport): string {
   ];
   for (const code of report.declarations) lines.push(`  ${code}`);
   if (report.definedAt) lines.push(`  Defined at: ${report.definedAt}`);
-  if (!report.builtIn) lines.push(`  References: ${report.references}`);
+  if (report.refs) {
+    lines.push(`  References (${report.refs.length}):`);
+    for (const ref of report.refs) lines.push(`    ${formatRef(ref)}`);
+  } else if (!report.builtIn) {
+    lines.push(`  References: ${report.references}`);
+  }
   const object = report.object;
   if (object) {
     lines.push(
@@ -219,12 +322,25 @@ const symbol: Command = {
     "it's referenced. For objects: their parents, children, events (with",
     'their files), and instance variables, including inherited ones. For',
     'constructors: the members of the structs they create.',
+    '',
+    'With --refs, lists every reference as file:line:column (1-based),',
+    'with the line of code, marking the declaration and assignments.',
   ].join('\n'),
-  options: { ...jsonOption, ...projectOption, ...specOption },
+  options: {
+    refs: {
+      type: 'boolean',
+      description: 'List where each symbol is referenced',
+    },
+    ...jsonOption,
+    ...projectOption,
+    ...specOption,
+  },
   examples: [
     'stitch symbol o_player',
     'stitch symbol Inventory array_push',
     'stitch symbol o_player.hp Direction.up',
+    'stitch symbol o_player.hp --refs',
+    'stitch symbol scr_damage --refs --json',
   ],
   async run({ positionals, values }) {
     if (!positionals.length) throw new CliError('Give the names to describe.');
@@ -250,7 +366,9 @@ const symbol: Command = {
           byLowerName.get(name.toLowerCase()) ??
           (name.includes('.') ? session.queries.symbolByPath(name) : undefined);
         if (found) {
-          const report = describeSymbol(session, found);
+          const report = describeSymbol(session, found, {
+            refs: !!values.refs,
+          });
           reports.push(report);
           sections.push(formatSymbolReport(report));
           continue;

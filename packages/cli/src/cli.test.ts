@@ -204,3 +204,78 @@ describe('stitch CLI', function () {
     }
   });
 });
+
+describe('stitch symbol --refs', function () {
+  let dir: string;
+
+  before(async function () {
+    dir = await copySampleProject();
+  });
+
+  it('lists references to a member by name', async function () {
+    const run = await stitch(
+      dir,
+      'symbol',
+      'o_parent.parent_var',
+      '--refs',
+      '--json',
+    );
+    assert.equal(run.code, 0);
+    const [report] = JSON.parse(run.stdout);
+    assert.equal(report.name, 'o_parent.parent_var');
+    assert.equal(report.references, report.refs.length);
+    assert.deepEqual(report.refs, [
+      {
+        file: 'objects/o_child1_child/Create_0.gml',
+        line: 4,
+        column: 20,
+        text: 'show_debug_message(parent_var);',
+      },
+      {
+        file: 'objects/o_parent/Create_0.gml',
+        line: 1,
+        column: 1,
+        text: 'parent_var = "Parent!"',
+        declaration: true,
+        write: true,
+      },
+      {
+        file: 'scripts/Script1/Script1.gml',
+        line: 45,
+        column: 2,
+        text: 'parent_var = "hello";',
+        write: true,
+      },
+    ]);
+  });
+
+  it('names inherited members by the object that declares them', async function () {
+    const run = await stitch(dir, 'symbol', 'o_child1.parent_var', '--refs');
+    assert.equal(run.code, 0);
+    assert.match(run.stdout, /^o_parent\.parent_var \(variable\)/);
+    assert.match(run.stdout, /References \(3\):/);
+    assert.match(
+      run.stdout,
+      /scripts\/Script1\/Script1\.gml:45:2 {2}parent_var = "hello"; {2}\[write\]/,
+    );
+  });
+
+  it('lists references to globals, marking the declaration', async function () {
+    const run = await stitch(dir, 'symbol', 'GlobalConstructor', '--refs');
+    assert.equal(run.code, 0);
+    assert.match(
+      run.stdout,
+      /scripts\/Script1\/Script1\.gml:18:10 {2}function GlobalConstructor .*\[declaration\]/,
+    );
+    assert.match(
+      run.stdout,
+      /scripts\/Script1\/Script1\.gml:29:17 {2}var const = new GlobalConstructor\(\);/,
+    );
+  });
+
+  it('only counts references without --refs', async function () {
+    const run = await stitch(dir, 'symbol', 'GlobalConstructor');
+    assert.match(run.stdout, /References: 5/);
+    assert.doesNotMatch(run.stdout, /Script1\.gml:29:17/);
+  });
+});

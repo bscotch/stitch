@@ -25,6 +25,7 @@ import {
   type Command,
 } from '../command.ts';
 import { CliError, findProject, findProjectSpecs } from '../context.ts';
+import { locatePosition, locateString } from './project.ts';
 
 interface EditReport {
   /** Project-relative, as it is after the rename */
@@ -44,18 +45,6 @@ interface RenameReport {
   /** The files whose code changed (after the rename) */
   files: string[];
   edits: EditReport[];
-}
-
-/** `file:line:column` (1-based) of an offset in a project GML file */
-function position(session: ProjectSession, file: string, offset: number) {
-  const lines = session.analyzer.getFile(file)?.lines;
-  const pos = lines?.positionAt(offset) ?? { line: 0, character: 0 };
-  return { file, line: pos.line + 1, column: pos.character + 1 };
-}
-
-function where(session: ProjectSession, file: string, offset: number) {
-  const p = position(session, file, offset);
-  return `${p.file}:${p.line}:${p.column}`;
 }
 
 function describeKind(symbol: SymbolEntry): string {
@@ -141,7 +130,7 @@ function symbolInFile(
   if (!renamable.length) throw new CliError(found[0].blocker!);
   const list = renamable.map((c) => {
     const def = c.symbol.def;
-    return `  ${where(session, fileId, c.ref.start)}  ${describeKind(c.symbol)}${def ? ` (declared at ${where(session, def.file, def.start)})` : ''}`;
+    return `  ${locateString(session, fileId, c.ref.start)}  ${describeKind(c.symbol)}${def ? ` (declared at ${locateString(session, def.file, def.start)})` : ''}`;
   });
   throw new CliError(
     [
@@ -194,7 +183,7 @@ function report(
     return `${folder.to}/${rest}`;
   };
   const edits = result.edits
-    .map((e: TextEdit) => position(session, e.file, e.start))
+    .map((e: TextEdit) => locatePosition(session, e.file, e.start))
     .map((p) => ({ ...p, file: moved(p.file) }))
     .sort(
       (a, b) =>
