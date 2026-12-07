@@ -8,12 +8,10 @@ import {
   isLauncherError,
   pruneIdeCache,
   restoreUpdatePrompts,
+  writeInstallScript,
   type CachedIdeWithSize,
   type RequirementGroup,
 } from '@bscotch/stitch-launcher';
-import { writeFile } from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 import vscode from 'vscode';
 import {
   hasLegacyChannelNames,
@@ -115,8 +113,7 @@ export async function ensureSystemRequirements(
     anyway,
   );
   if (choice === install && report.installScript) {
-    const script = path.join(os.tmpdir(), 'stitch-gamemaker-requirements.sh');
-    await writeFile(script, report.installScript, { mode: 0o755 });
+    const script = await writeInstallScript(report.installScript);
     const terminal = vscode.window.createTerminal({
       name: 'GameMaker requirements',
     });

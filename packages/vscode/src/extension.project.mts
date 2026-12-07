@@ -1,15 +1,19 @@
 import { GameMakerProject, type Asset } from '@bscotch/gamemaker-project';
 import { pathy, type Pathy } from '@bscotch/pathy';
 import {
+  defaultIgorTarget,
   findIde,
-  findRuntime,
-  getIdeVersionDetails,
+  findProjectRuntime,
+  igorRequirementGroups,
   installIde,
+  isLauncherError,
   listAvailableIdes,
   openProject,
   prepareIgorCommand,
+  resolveOptions,
   stopIgorRunner,
   type IgorShell,
+  type InstalledRuntime,
   type InstallProgress,
   type RunningIde,
 } from '@bscotch/stitch-launcher';
@@ -275,30 +279,21 @@ export class StitchProject {
 
     const launcher = stitchConfig.launcherOptions;
     logger.info(`Looking for the runtime for GameMaker v${this.ideVersion}...`);
-    let runtimeVersion: string;
+    let runtime: InstalledRuntime;
     try {
-      runtimeVersion = (
-        await getIdeVersionDetails(this.ideVersion, {
-          ...launcher,
-          runtimeVersion: this.config?.runtimeVersion,
-        })
-      ).runtimeVersion;
+      runtime = await findProjectRuntime(this.gm, launcher);
     } catch (err) {
-      await showLauncherError(err).catch(() =>
-        showErrorMessage(
-          `Could not find GameMaker v${this.ideVersion} to run this project.`,
-        ),
-      );
-      return;
-    }
-    logger.info(`Looking for runtime ${runtimeVersion}...`);
-    const runtime = await findRuntime(runtimeVersion, launcher);
-
-    logger.info(`Found runtime? ${!!runtime}`);
-    if (!runtime) {
+      if (!isLauncherError(err, 'RUNTIME_NOT_FOUND')) {
+        await showLauncherError(err).catch(() =>
+          showErrorMessage(
+            `Could not find GameMaker v${this.ideVersion} to run this project.`,
+          ),
+        );
+        return;
+      }
       const installOptions = ['Yes', 'No'] as const;
       const chosenOption = await showErrorMessage(
-        `GameMaker runtime ${runtimeVersion} (for GameMaker v${this.ideVersion}) is not installed. GameMaker installs its runtime when it starts. Do you want Stitch to open the project in GameMaker v${this.ideVersion}?`,
+        `GameMaker runtime ${err.data.runtimeVersion} (for GameMaker v${this.ideVersion}) is not installed. GameMaker installs its runtime when it starts. Do you want Stitch to open the project in GameMaker v${this.ideVersion}?`,
         ...installOptions,
       );
       if (chosenOption === 'Yes') {
@@ -312,11 +307,17 @@ export class StitchProject {
       return;
     }
 
+    logger.info(`Found runtime ${runtime.version}`);
+
     // Igor builds for the host OS. On Linux that needs system tools.
+    const { os } = resolveOptions(launcher).platform;
     if (
       !options?.clean &&
       !(await ensureSystemRequirements(
-        compiler === 'yyc' ? ['run', 'yyc'] : ['run'],
+        igorRequirementGroups(
+          { target: defaultIgorTarget(os), command: 'Run', compiler },
+          os,
+        ),
         `running games (${compiler.toUpperCase()})`,
       ))
     ) {
