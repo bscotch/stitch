@@ -11,7 +11,7 @@ import {
   stitchConfigFilename,
   stitchLocalConfigFilename,
 } from '@bscotch/stitch-config';
-import { Yy, yypSchema } from '@bscotch/yy';
+import { Yy, yypSchema, yyResourceTypes } from '@bscotch/yy';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import vscode from 'vscode';
@@ -141,11 +141,16 @@ export class StitchWorkspace {
    */
   protected watchProjectFiles(project: StitchProject) {
     const base = vscode.Uri.file(project.gm.dir);
+    // Only the folders that hold assets, so that changes elsewhere in the
+    // project folder (`.git`, `node_modules`, ...) aren't reported.
+    const assetFolders = `{${[...new Set(yyResourceTypes)].join(',')}}`;
     const watchers = [
       '*.yyp',
       stitchConfigFilename,
       stitchLocalConfigFilename,
-      '*/*/*',
+      // An asset's folder (e.g. when it's deleted or replaced) and its files
+      `${assetFolders}/*`,
+      `${assetFolders}/*/*`,
       'datafiles/**/*',
     ].map((pattern) =>
       vscode.workspace.createFileSystemWatcher(

@@ -123,7 +123,16 @@ export class ProjectSession {
     this.unsubscribe.push(
       this.project.on('assetAdded', structural),
       this.project.on('assetRemoved', structural),
-      this.project.on('assetChanged', structural),
+      // (Changes to an asset's other files, like sprite frames, don't matter)
+      this.project.on('assetChanged', (_asset, change) => {
+        if (
+          change.yy ||
+          change.gmlFilesAdded.length ||
+          change.gmlFilesRemoved.length
+        ) {
+          structural();
+        }
+      }),
       this.project.on('yypChanged', structural),
       this.project.on('gmlChanged', (_asset, file) => this.markDirty(file)),
       this.project.on('error', (err) => this.options.onError?.(err)),
