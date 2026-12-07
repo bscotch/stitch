@@ -1,5 +1,11 @@
 # @bscotch/gml-parser Changelog
 
+## 3.2.1 (2026-12-07)
+
+### Fixes
+
+- The GML parser and formatter now take their diagnostic levels, the default levels of the optional checks, and the formatting preset names from the Stitch Config package (instead of keeping their own copies).
+
 ## 3.2.0 (2026-12-07)
 
 ### Features

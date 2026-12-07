@@ -1,5 +1,11 @@
 # @bscotch/stitch Changelog
 
+## 12.3.0 (2026-12-07)
+
+### Features
+
+- The Stitch CLI and Stitch for VSCode now use the merged Stitch config (the defaults, your `~/.stitch/config.json`, and the project's `stitch.config.json` and `stitch.config.local.json`), so settings that used to exist only in VSCode can be set once and shared by every tool. In the CLI, `stitch format` now follows `format.preset`, and `stitch run` and `stitch build` follow `run.compiler`, `run.config` and the `launcher` settings. In VSCode, a `stitch.*` setting you have explicitly set takes precedence over the config files, and one left at its default lets the config files apply. Because of that, the `stitch.diagnostics.suppressGroups` and `stitch.diagnostics.autoDeclaredGlobalsPatterns` settings now replace the lists in the config files instead of being combined with them.
+
 ## 12.2.0 (2026-12-07)
 
 ### Features

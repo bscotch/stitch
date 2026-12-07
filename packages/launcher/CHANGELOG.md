@@ -1,5 +1,11 @@
 # @bscotch/stitch-launcher Changelog
 
+## 3.4.0 (2026-12-07)
+
+### Features
+
+- Stitch settings can now come from several config files, merged in order: the built-in defaults, your own `~/.stitch/config.json`, the project's `stitch.config.json`, and a personal `stitch.config.local.json` next to it (which you should gitignore!), with tool-specific overrides (like CLI flags or editor settings) on top. All Stitch tool settings are now available in the config.
+
 ## 3.3.0 (2026-12-07)
 
 ### Features

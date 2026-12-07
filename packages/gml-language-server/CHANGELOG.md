@@ -1,5 +1,11 @@
 # @bscotch/gml-language-server Changelog
 
+## 2.0.0 (2026-12-07)
+
+### Breaking Changes
+
+- The language server now uses the project's merged Stitch config (the defaults, the user's config, and the project's shared and local config files) for everything it does. Settings sent by a client are Stitch config values that take precedence over the config files, so `GmlServerSettings` is now the same type as a Stitch config file's content, and lists like `diagnostics.suppressGroups` replace the ones in the config files instead of being combined with them. `effectiveDiagnostics`, `withProjectSettings`, `isDiagnosticLevel`, and the `DiagnosticLevel`, `FormatPreset` and `CompletionRanking` types are removed (use `@bscotch/stitch-config` instead), `sessionDiagnostics`, `isSuppressed`, `completions` and `workspaceSymbols` no longer take a settings argument, and the session option `autoDeclareGlobalsPrefixes` is replaced by `settings`.
+
 ## 1.4.0 (2026-12-07)
 
 ### Features

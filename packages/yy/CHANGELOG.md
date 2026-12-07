@@ -1,5 +1,11 @@
 # @bscotch/yy Changelog
 
+## 3.1.3 (2026-12-07)
+
+### Fixes
+
+- When setting a game project's version, now *all* version-related fields are updated in each options file (some were getting skipped).
+
 ## 3.1.2 (2026-12-02)
 
 ### Fixes
