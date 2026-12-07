@@ -2,15 +2,21 @@
 
 [Stitch](https://github.com/bscotch/stitch) is a collection of tools for managing [GameMaker](https://gamemaker.io) projects, developed by [Butterscotch Shenanigans](https://www.bscotch.net/).
 
-Stitch projects make use of some shared libraries and resources. This package provides schemas and utilities to help manage the `stitch.config.json` file, which lives alongside a GameMaker project's `.yyp` file and is used for configuration of various Stitch features.
+Stitch projects make use of some shared libraries and resources. This package provides schemas and utilities for Stitch's config files, which every Stitch tool (the CLI, the language server, Stitch for VSCode, etc.) uses, so that they all behave the same way.
 
-The `stitch.config.json` file is used for configuration options that:
+## Config files
 
-- Are specific to the project (i.e. not general configuration)
-- Must be followed by all collaborators on that project
-- Are not machine-dependent nor user-dependent
+Settings are combined from these sources, with later ones taking precedence:
 
-It should therefore be tracked in your project's Git history.
+1. **Built-in defaults**, the same for every Stitch tool. They're part of the schema.
+2. **The user config** (`~/.stitch/config.json`, or `config.json` in `$STITCH_CONFIG_DIR` if set): your own settings, for all projects.
+3. **The project config** (`stitch.config.json`, alongside the project's `.yyp` file): settings shared by everyone working on the project. It should be tracked in the project's Git history.
+4. **The local project config** (`stitch.config.local.json`, alongside the `.yyp` file): your own settings, for this project. It should be git-ignored.
+5. **Overrides** from the tool being used, e.g. CLI flags or editor settings.
+
+Objects are merged, while anything else (including lists) replaces what was set before.
+
+All three files have the same schema, so any setting can go in any of them. A file that isn't valid JSON, or that doesn't match the schema, is left out as a whole and reported.
 
 ## Usage
 
@@ -46,6 +52,23 @@ import {
   applyGroupAssignments, // Apply texture group and audio group assignments from a config to its project
 } from '@bscotch/stitch-config/project';
 ```
+
+To get the config that applies to a project (or with no project, just the user's config):
+
+```ts
+import { loadStitchConfig } from '@bscotch/stitch-config';
+
+const { config, issues } = await loadStitchConfig({
+  projectDir: 'path/to/project', // The folder containing the .yyp file
+  overrides: { format: { preset: 'standard' } },
+});
+config.format.preset; // 'standard'
+config.diagnostics.deprecated; // 'hint', unless a config file sets it
+```
+
+If you already have the content of the config files (e.g. because you're watching them for changes), `resolveStitchConfig()` combines them in the same way without reading anything.
+
+Every setting is defined once, in `stitchConfigSchema` (in `src/schema.ts`), with its type, description and default. `StitchConfigInput` is the type of a config file's content (everything optional), and `StitchConfig` is the type of the combined config (with defaults applied).
 
 ### CLI
 

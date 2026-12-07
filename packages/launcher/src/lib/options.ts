@@ -1,5 +1,9 @@
 import type { GameMakerReleasesFeed } from '@bscotch/gamemaker-releases';
 import {
+  defaultStitchConfig,
+  type StitchConfigInput,
+} from '@bscotch/stitch-config';
+import {
   currentPlatformEnv,
   getPlatformLayer,
   type OsName,
@@ -14,41 +18,26 @@ export interface LauncherLogger {
   debug?(...args: unknown[]): void;
 }
 
+/** Drop the index signature of a type that allows unknown properties */
+type KnownProperties<T> = {
+  [K in keyof T as string extends K ? never : K]: T[K];
+};
+
+/**
+ * The `launcher` settings of the Stitch config (see `@bscotch/stitch-config`
+ * for what each one does, and its default): `ideCacheDir`, `downloadsDir`,
+ * `sevenZipPath`, `igorCacheDir` and `igorCacheMaxAgeDays`.
+ */
+export type LauncherConfig = KnownProperties<
+  NonNullable<StitchConfigInput['launcher']>
+>;
+
 /**
  * Options shared by every launcher function. All are optional. Empty
- * strings are treated as "not set", so callers can pass settings straight
- * through.
+ * strings are treated as "not set". A Stitch config's `launcher` settings
+ * can be passed straight through.
  */
-export interface LauncherOptions {
-  /**
-   * Where Stitch keeps its extracted IDEs, one `gamemaker-<version>` dir
-   * per version. These can add up to many GB.
-   * @default "~/.stitch/launcher/ide"
-   */
-  ideCacheDir?: string;
-  /**
-   * Where official installers are downloaded to. Existing files are reused.
-   * @default The OS's Downloads folder
-   */
-  downloadsDir?: string;
-  /**
-   * Path to a *full* 7-Zip build (`7z.exe` with its `7z.dll`), which
-   * unpacks installers on Windows. The standalone `7za` build can't unpack
-   * them. Unused on macOS (`pkgutil`) and Linux (built-in deb unpacker).
-   * @default Found on the PATH or in its usual install location
-   */
-  sevenZipPath?: string;
-  /**
-   * Where Igor's per-project cache, temp and output dirs go.
-   * @default The OS's cache dir + `stitch/igor`
-   */
-  igorCacheDir?: string;
-  /**
-   * Igor cache entries unused for this many days are removed whenever
-   * Igor is run. `0` disables automatic pruning.
-   * @default 14
-   */
-  igorCacheMaxAgeDays?: number;
+export interface LauncherOptions extends LauncherConfig {
   /**
    * Where Stitch keeps launcher state (the update-prompt backups and the
    * cached releases feed).
@@ -125,7 +114,9 @@ export function resolveOptions(options?: AnyLauncherOptions): ResolvedOptions {
     stateDir,
     ideCacheDir: unset(opts.ideCacheDir) ?? p.join(stateDir, 'ide'),
     igorCacheDir: unset(opts.igorCacheDir) ?? platform.defaultIgorCacheDir(env),
-    igorCacheMaxAgeDays: opts.igorCacheMaxAgeDays ?? 14,
+    igorCacheMaxAgeDays:
+      opts.igorCacheMaxAgeDays ??
+      defaultStitchConfig.launcher.igorCacheMaxAgeDays,
     sevenZipPath: unset(opts.sevenZipPath),
     downloadsDir: () =>
       downloadsOverride

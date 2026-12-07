@@ -1,3 +1,4 @@
+import type { IgorCompiler } from '@bscotch/stitch-config';
 import type { PlatformPath } from 'node:path';
 import type { OsName } from '../platform/types.ts';
 import {
@@ -7,7 +8,7 @@ import {
   type IgorWorker,
 } from './cliTypes.ts';
 
-export type IgorCompiler = 'vm' | 'yyc';
+export type { IgorCompiler };
 export type IgorShell = 'powershell' | 'cmd' | 'posix';
 
 /** Everything needed to build an Igor command, with nothing left to look up */

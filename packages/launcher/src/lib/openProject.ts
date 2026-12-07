@@ -1,3 +1,4 @@
+import { defaultStitchConfig } from '@bscotch/stitch-config';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -94,7 +95,7 @@ export interface OpenProjectOptions {
    * Stop the IDE from showing "IDE Update Available" on boot. The change
    * is limited to this IDE's channel and is undone right after the IDE's
    * boot-time update check.
-   * @default true
+   * @default The Stitch config's default for `gameMaker.suppressUpdatePrompt`
    */
   suppressUpdatePrompt?: boolean;
   /** How long to look for the IDE's processes after launch. @default 20000 */
@@ -145,7 +146,9 @@ export async function openProject(
   );
   const pollMs = options?.pollMs ?? 2000;
 
-  const suppress = options?.suppressUpdatePrompt ?? true;
+  const suppress =
+    options?.suppressUpdatePrompt ??
+    defaultStitchConfig.gameMaker.suppressUpdatePrompt;
   const ctx = { stateFile: updatePromptStateFile(opts) };
   let launchId: string | undefined;
   if (suppress) {

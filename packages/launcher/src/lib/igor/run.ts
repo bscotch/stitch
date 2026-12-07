@@ -43,6 +43,7 @@ import {
 } from './command.ts';
 import {
   findProjectRuntime,
+  projectStitchConfig,
   projectYypPath,
   type IgorProject,
 } from './projectRuntime.ts';
@@ -59,8 +60,9 @@ export interface IgorOptions {
   target?: IgorWorker;
   /** @default "Run" */
   command?: IgorCommandName | (string & {});
-  /** @default "vm" */
+  /** @default The `run.compiler` of the project's Stitch config */
   compiler?: IgorCompiler;
+  /** @default The `run.config` of the project's Stitch config, if set */
   config?: string;
   /**
    * GameMaker user dir (with the licence and devices files).
@@ -128,7 +130,8 @@ export async function prepareIgorCommand(
   const project = p.resolve(projectYypPath(igor.project));
   const target = igor.target ?? defaultIgorTarget(opts.platform.os);
   const command = igor.command ?? 'Run';
-  const compiler = igor.compiler ?? 'vm';
+  const stitchConfig = await projectStitchConfig(igor.project);
+  const compiler = igor.compiler ?? stitchConfig.run.compiler;
 
   let userDir = igor.userDir;
   if (!userDir) {
@@ -162,7 +165,7 @@ export async function prepareIgorCommand(
       target,
       command,
       compiler,
-      config: igor.config,
+      config: igor.config ?? stitchConfig.run.config ?? undefined,
       userDir,
       cacheDir: cache.cache,
       tempDir: cache.temp,

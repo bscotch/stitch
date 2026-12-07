@@ -1,6 +1,9 @@
-import type { NewSoundDefaults, StitchConfig } from './schema.ts';
+import type { NewSoundDefaults, StitchConfigInput } from './schema.ts';
 
-export function isValidSoundName(name: string, config: StitchConfig): boolean {
+export function isValidSoundName(
+  name: string,
+  config: StitchConfigInput,
+): boolean {
   const allowedNames = config?.newSoundRules?.allowedNames;
   if (!allowedNames?.length) return true;
   if (allowedNames.some((pattern) => name.match(new RegExp(pattern))))
@@ -8,7 +11,10 @@ export function isValidSoundName(name: string, config: StitchConfig): boolean {
   return false;
 }
 
-export function isValidSpriteName(name: string, config: StitchConfig): boolean {
+export function isValidSpriteName(
+  name: string,
+  config: StitchConfigInput,
+): boolean {
   const allowedNames = config?.newSpriteRules?.allowedNames;
   if (!allowedNames?.length) return true;
   if (allowedNames.some((pattern) => name.match(new RegExp(pattern))))
@@ -18,7 +24,7 @@ export function isValidSpriteName(name: string, config: StitchConfig): boolean {
 
 export function getDefaultsForNewSound(
   name: string,
-  config: StitchConfig,
+  config: StitchConfigInput,
 ): NewSoundDefaults | undefined {
   const defaults = config?.newSoundRules?.defaults;
   if (!defaults) return;

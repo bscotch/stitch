@@ -202,6 +202,9 @@ importers:
       '@bscotch/gamemaker-releases':
         specifier: workspace:*
         version: link:../releases
+      '@bscotch/stitch-config':
+        specifier: workspace:*
+        version: link:../config
       '@bscotch/yy':
         specifier: workspace:*
         version: link:../yy

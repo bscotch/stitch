@@ -1,7 +1,10 @@
 import {
+  loadStitchConfig,
   stitchConfigFilename,
   stitchConfigSchema,
+  stitchLocalConfigFilename,
   type StitchConfig,
+  type StitchConfigInput,
 } from '@bscotch/stitch-config';
 import {
   Yy,
@@ -45,6 +48,17 @@ export interface GameMakerProjectOptions {
   changeDebounceMs?: number;
   /** Max time to keep collecting file changes before processing them. @default 2000 */
   changeMaxWaitMs?: number;
+  /**
+   * Stitch config values that take precedence over those in the config
+   * files, e.g. from CLI flags or editor settings. They can be changed later
+   * with `setConfigOverrides()`.
+   */
+  configOverrides?: StitchConfigInput;
+  /**
+   * Where to look for the user's Stitch config (`config.json`).
+   * @default `$STITCH_CONFIG_DIR`, else `~/.stitch`
+   */
+  userConfigDir?: string;
 }
 
 /** What changed about an asset */
@@ -112,13 +126,17 @@ export class ProjectState {
   readonly yypPath: string;
   /** Absolute path to the project's folder */
   readonly dir: string;
-  readonly options: Required<GameMakerProjectOptions>;
+  readonly options: Required<
+    Omit<GameMakerProjectOptions, 'configOverrides' | 'userConfigDir'>
+  > &
+    Pick<GameMakerProjectOptions, 'userConfigDir'>;
 
   protected _yyp!: Yyp;
   protected yypHash = '';
   protected yypMetaHash = '';
   protected _config: StitchConfig = stitchConfigSchema.parse({});
   protected configHash = '';
+  protected configOverrides: StitchConfigInput;
   protected readonly assetsByName = new Map<string, Asset>();
   protected readonly assetsByDir = new Map<string, Asset>();
   /** Resources listed in the yyp whose yy files could not be loaded */
@@ -142,11 +160,13 @@ export class ProjectState {
   protected constructor(yypPath: string, options: GameMakerProjectOptions) {
     this.yypPath = path.resolve(yypPath);
     this.dir = path.dirname(this.yypPath);
+    const { configOverrides, ...rest } = options;
+    this.configOverrides = configOverrides ?? {};
     this.options = {
       gitLockTimeoutMs: 10_000,
       changeDebounceMs: 100,
       changeMaxWaitMs: 2000,
-      ...options,
+      ...rest,
     };
   }
 
@@ -195,9 +215,26 @@ export class ProjectState {
     return this._yyp.MetaData.IDEVersion;
   }
 
-  /** The project's Stitch config (`stitch.config.json`) */
+  /**
+   * The Stitch config that applies to the project: the defaults, the user's
+   * config, the project's `stitch.config.json` and `stitch.config.local.json`,
+   * and any overrides, combined.
+   */
   get config(): StitchConfig {
     return this._config;
+  }
+
+  /**
+   * Replace the config values that take precedence over the config files
+   * (e.g. after the editor's settings change).
+   */
+  async setConfigOverrides(overrides: StitchConfigInput): Promise<void> {
+    await this.queue.run(async () => {
+      this.configOverrides = overrides;
+      if (await this.readConfig()) {
+        this.emit([['configChanged', this._config]]);
+      }
+    });
   }
 
   /** The names of the project's build configurations */
@@ -571,30 +608,23 @@ export class ProjectState {
     this.yypMetaHash = hash(Yy.stringify({ ...this._yyp, resources: [] }));
   }
 
+  /** Load the config. Returns whether it changed. */
   protected async readConfig(): Promise<boolean> {
-    const file = path.join(this.dir, stitchConfigFilename);
-    let text = '';
-    try {
-      text = await fs.readFile(file, 'utf8');
-    } catch {
-      // No config
-    }
-    const h = hash(text);
+    const { config, issues } = await loadStitchConfig({
+      projectDir: this.dir,
+      userConfigDir: this.options.userConfigDir,
+      overrides: this.configOverrides,
+    });
+    const h = hash(JSON.stringify([config, issues]));
     if (h === this.configHash) return false;
     this.configHash = h;
-    if (!text) {
-      this._config = stitchConfigSchema.parse({});
-      return true;
-    }
-    try {
-      this._config = stitchConfigSchema.parse(JSON.parse(text));
-    } catch (err) {
+    this._config = config;
+    for (const issue of issues) {
       this.emitError(
-        new GameMakerProjectError(`Invalid Stitch config: ${file}`, {
-          cause: err,
-        }),
+        new GameMakerProjectError(
+          `Invalid Stitch config (${issue.source}): ${issue.message}`,
+        ),
       );
-      this._config = stitchConfigSchema.parse({});
     }
     return true;
   }
@@ -691,7 +721,10 @@ export class ProjectState {
       const relative = toPosix(path.relative(this.dir, file));
       const parts = relative.split('/');
       if (parts[0] === '..' || key(file) === yypKey) continue;
-      if (key(relative) === key(stitchConfigFilename)) {
+      if (
+        key(relative) === key(stitchConfigFilename) ||
+        key(relative) === key(stitchLocalConfigFilename)
+      ) {
         if (await this.readConfig()) {
           events.push(['configChanged', this._config]);
         }

@@ -15,8 +15,9 @@ import {
   listGroupAssignments,
 } from './groups.ts';
 import {
-  type StitchConfig,
+  jsonSchemaUrl,
   stitchConfigFilename,
+  type StitchConfigInput,
   stitchConfigSchema,
 } from './schema.ts';
 
@@ -92,25 +93,31 @@ async function listYyFilesIfExists(dir: string) {
 export async function ensureProjectConfig(yypPath: string): Promise<void> {
   const configPath = await findProjectConfigPath(yypPath);
   if (!(await fileExists(configPath.fullpath))) {
-    await saveProjectConfig(yypPath, stitchConfigSchema.parse({}));
+    await saveProjectConfig(yypPath, {});
   }
 }
 
 /**
- * Given a path to a GameMaker project's YYP file, load
- * its Stitch Config file if it has one. Else return an
- * empty config.
+ * Given a path to a GameMaker project's YYP file, load its Stitch Config file
+ * (`stitch.config.json`) if it has one. Else return an empty config.
+ *
+ * This is the content of that one file, without defaults. For the config
+ * that applies to the project, see `loadStitchConfig()`.
+ *
+ * @throws if the file isn't valid JSON or doesn't match the schema
  */
 export async function loadProjectConfig(
   yypPath: string,
-): Promise<StitchConfig> {
+): Promise<StitchConfigInput> {
   const configPath = await findProjectConfigPath(yypPath);
   if (!(await fileExists(configPath.fullpath))) {
-    return stitchConfigSchema.parse({});
+    return {};
   }
   try {
     const raw = await fsp.readFile(configPath.fullpath, 'utf8');
-    return stitchConfigSchema.parse(JSON.parse(raw));
+    const config: unknown = JSON.parse(raw);
+    stitchConfigSchema.parse(config);
+    return config as StitchConfigInput;
   } catch (err) {
     console.error(
       'Failed to load existing Stitch config. Check for syntax and content errors.',
@@ -119,12 +126,21 @@ export async function loadProjectConfig(
   }
 }
 
-export async function saveProjectConfig(yypPath: string, config: StitchConfig) {
+/**
+ * Replace a project's `stitch.config.json` file. Its formatting is not kept.
+ * A `$schema` is added if the config doesn't have one.
+ *
+ * @throws if the config doesn't match the schema
+ */
+export async function saveProjectConfig(
+  yypPath: string,
+  config: StitchConfigInput,
+) {
   const configPath = await findProjectConfigPath(yypPath);
-  config = stitchConfigSchema.parse(config);
+  stitchConfigSchema.parse(config);
   await fsp.writeFile(
     configPath.fullpath,
-    JSON.stringify(config, null, 2),
+    JSON.stringify({ $schema: jsonSchemaUrl, ...config }, null, 2),
     'utf8',
   );
 }

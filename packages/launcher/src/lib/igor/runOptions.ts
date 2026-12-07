@@ -3,6 +3,7 @@
  * (e.g. on a command line), and turning their values into
  * {@link RunIgorOptions}.
  */
+import { igorCompilers, type IgorCompiler } from '@bscotch/stitch-config';
 import { LauncherError } from '../errors.ts';
 import {
   igorCommands,
@@ -10,7 +11,6 @@ import {
   type IgorCommandName,
   type IgorWorker,
 } from './cliTypes.ts';
-import type { IgorCompiler } from './command.ts';
 import type { RunIgorOptions } from './run.ts';
 
 /**
@@ -24,7 +24,7 @@ export interface IgorRunOptionSpec {
   description: string;
 }
 
-export const igorCompilers = ['vm', 'yyc'] as const satisfies IgorCompiler[];
+export { igorCompilers };
 
 /** The options for building and running a project, by name */
 export const igorRunOptionSpecs = {
@@ -35,19 +35,21 @@ export const igorRunOptionSpecs = {
   },
   compiler: {
     type: 'string',
-    placeholder: '<vm|yyc>',
-    description: 'Compile to bytecode (vm, the default) or C++ (yyc).',
+    placeholder: `<${igorCompilers.join('|')}>`,
+    description:
+      "Compile to bytecode (vm) or C++ (yyc). (Default: the Stitch config's run.compiler.)",
   },
   config: {
     type: 'string',
     placeholder: '<name>',
-    description: 'The project config to use (default: Default).',
+    description:
+      "The project config to use (default: the Stitch config's run.config, else Default).",
   },
   runtime: {
     type: 'string',
     placeholder: '<version>',
     description:
-      "The runtime version to use (default: the project's stitch.config.json runtimeVersion, else the one its GameMaker version uses).",
+      "The runtime version to use (default: the Stitch config's runtimeVersion, else the one the project's GameMaker version uses).",
   },
   timeout: {
     type: 'string',
@@ -127,7 +129,7 @@ export function parseIgorRunOptions(
       invalid(
         'compiler',
         compiler,
-        `Unknown compiler "${compiler}". Use vm or yyc.`,
+        `Unknown compiler "${compiler}". Use one of: ${igorCompilers.join(', ')}.`,
         igorCompilers,
       );
     }

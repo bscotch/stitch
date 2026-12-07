@@ -3,7 +3,7 @@
   "type": "object",
   "properties": {
     "textureGroupAssignments": {
-      "description": "A map of resource tree paths to texture group names. Supported Stitch utilities will use this to assign sprites in those paths (recursively) to the specified texture group. The most specific match is the on that gets applied.",
+      "description": "A map of resource tree paths to texture group names. Supported Stitch utilities will use this to assign sprites in those paths (recursively) to the specified texture group. The most specific match is the one that gets applied.",
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -13,7 +13,7 @@
       }
     },
     "audioGroupAssignments": {
-      "description": "A map of resource tree paths to audio group names. Supported Stitch utilities will use this to assign sounds in those paths (recursively) to the specified audio group. The most specific match is the on that gets applied.",
+      "description": "A map of resource tree paths to audio group names. Supported Stitch utilities will use this to assign sounds in those paths (recursively) to the specified audio group. The most specific match is the one that gets applied.",
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -64,8 +64,7 @@
                 "description": "Whether to default new sounds to mono. When not set, the default is stereo.",
                 "type": "boolean"
               }
-            },
-            "additionalProperties": false
+            }
           }
         }
       },
@@ -119,27 +118,31 @@
         }
       },
       "additionalProperties": {},
-      "description": "Styling rules for the game's STDOUT/STDERR for compatible runners"
+      "description": "Styling rules for the game's STDOUT/STDERR for compatible runners."
     },
     "diagnostics": {
+      "default": {},
       "type": "object",
       "properties": {
         "suppressGroups": {
-          "description": "Asset-tree folders (e.g. `Libraries/Vendor`) whose GML files get no diagnostics, along with their subfolders. Combined with any set in the editor.",
+          "default": [],
+          "description": "Asset-tree folders (e.g. `Libraries/Vendor`) whose GML files get no diagnostics, along with their subfolders. Replaces any list set in a lower-priority config.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "autoDeclaredGlobalsPrefixes": {
-          "description": "Undeclared variables whose names start with one of these prefixes are assumed to be globals declared elsewhere (e.g. by an extension), instead of being reported. Combined with any set in the editor.",
+          "default": [],
+          "description": "Undeclared variables whose names start with one of these prefixes are assumed to be globals declared elsewhere (e.g. by an extension), instead of being reported. Replaces any list set in a lower-priority config.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "missingDocs": {
-          "description": "Report global functions, constructors, etc. without doc comments. Default: off.",
+          "default": "off",
+          "description": "Report global functions, constructors, etc. without doc comments.",
           "type": "string",
           "enum": [
             "off",
@@ -150,7 +153,8 @@
           ]
         },
         "mixedOperators": {
-          "description": "Report mixed operators without parentheses (e.g. `a && b || c`). Default: off.",
+          "default": "off",
+          "description": "Report mixed operators without parentheses (e.g. `a && b || c`).",
           "type": "string",
           "enum": [
             "off",
@@ -161,7 +165,8 @@
           ]
         },
         "argumentEvaluationOrder": {
-          "description": "Report calls where more than one argument has side effects (GameMaker does not guarantee the order they run in). Default: off.",
+          "default": "off",
+          "description": "Report calls where more than one argument has side effects (GameMaker does not guarantee the order they run in).",
           "type": "string",
           "enum": [
             "off",
@@ -172,7 +177,8 @@
           ]
         },
         "argumentTypes": {
-          "description": "Report arguments whose types clearly don't match the parameter. Default: warning.",
+          "default": "warning",
+          "description": "Report arguments whose types clearly don't match the parameter.",
           "type": "string",
           "enum": [
             "off",
@@ -183,7 +189,8 @@
           ]
         },
         "deprecated": {
-          "description": "Report uses of deprecated functions, variables and constants. Default: hint.",
+          "default": "hint",
+          "description": "Report uses of deprecated functions, variables and constants.",
           "type": "string",
           "enum": [
             "off",
@@ -195,10 +202,239 @@
         }
       },
       "additionalProperties": {},
-      "description": "Diagnostic (problem-reporting) settings shared by everyone working on the project, used by Stitch's language server (including Stitch for VSCode) and `stitch check`. Levels set in the editor, or with `stitch check --rule`, take precedence."
+      "description": "Diagnostic (problem-reporting) settings, used by Stitch's language server (including Stitch for VSCode) and `stitch check`."
+    },
+    "format": {
+      "description": "GML formatter settings.",
+      "default": {},
+      "type": "object",
+      "properties": {
+        "preset": {
+          "default": "bscotch",
+          "description": "The GML formatting style.",
+          "type": "string",
+          "enum": [
+            "bscotch",
+            "standard"
+          ]
+        }
+      },
+      "additionalProperties": {}
+    },
+    "completion": {
+      "description": "Code completion (autocomplete) settings.",
+      "default": {},
+      "type": "object",
+      "properties": {
+        "ignoredPrefix": {
+          "default": null,
+          "description": "Symbols with this prefix are left out of completions, unless they are declared in the same file.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ranking": {
+          "default": {},
+          "type": "object",
+          "properties": {
+            "expectedType": {
+              "default": 4,
+              "description": "In a function call's arguments, the weight of symbols whose type matches the parameter's type (e.g. sprites for a sprite parameter).",
+              "type": "number",
+              "minimum": 0
+            },
+            "scope": {
+              "default": 2,
+              "description": "The weight of how close a symbol's scope is: locals and parameters, then instance variables, then project globals, then built-ins.",
+              "type": "number",
+              "minimum": 0
+            },
+            "nearby": {
+              "default": 2,
+              "description": "The weight of symbols declared or referenced in the lines just above.",
+              "type": "number",
+              "minimum": 0
+            },
+            "nearbyLines": {
+              "default": 15,
+              "description": "How many lines above count as nearby.",
+              "type": "number",
+              "minimum": 0
+            },
+            "sameFile": {
+              "default": 1,
+              "description": "The weight of symbols declared in the same file.",
+              "type": "number",
+              "minimum": 0
+            },
+            "recentEdit": {
+              "default": 1,
+              "description": "The weight of symbols declared in other files edited recently.",
+              "type": "number",
+              "minimum": 0
+            },
+            "recentEditMinutes": {
+              "default": 10,
+              "description": "How many minutes an edit counts as recent.",
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": {},
+          "description": "Weights of the signals that order completions that match what's typed equally well. A weight of 0 turns its signal off."
+        }
+      },
+      "additionalProperties": {}
+    },
+    "workspaceSymbols": {
+      "description": "Workspace symbol search settings.",
+      "default": {},
+      "type": "object",
+      "properties": {
+        "includeInstanceVariables": {
+          "default": true,
+          "description": "Include object, constructor and mixin variables in workspace symbol searches.",
+          "type": "boolean"
+        },
+        "includeLocalVariables": {
+          "default": true,
+          "description": "Include the active file's local variables in workspace symbol searches.",
+          "type": "boolean"
+        },
+        "maxResults": {
+          "default": 30,
+          "description": "The most workspace symbol search results.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": {}
+    },
+    "analysisDelay": {
+      "default": 50,
+      "description": "How long the language server waits (in ms) after an edit before re-analyzing. Requests that need up-to-date results don't wait.",
+      "type": "number",
+      "minimum": 0
+    },
+    "run": {
+      "description": "Settings for running and building the project with Igor.",
+      "default": {},
+      "type": "object",
+      "properties": {
+        "compiler": {
+          "default": "vm",
+          "description": "The compiler to use when running or building the project.",
+          "type": "string",
+          "enum": [
+            "vm",
+            "yyc"
+          ]
+        },
+        "config": {
+          "default": null,
+          "description": "The project config to use when running or building the project. When not set, GameMaker's `Default` config is used.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": {}
+    },
+    "launcher": {
+      "description": "Machine-specific settings for how Stitch installs and runs GameMaker. These belong in the user or local config, not the shared project config.",
+      "default": {},
+      "type": "object",
+      "properties": {
+        "ideCacheDir": {
+          "description": "Where Stitch keeps the GameMaker IDEs it installs. These can add up to many GB. When not set (or empty), `~/.stitch/launcher/ide` is used.",
+          "type": "string"
+        },
+        "downloadsDir": {
+          "description": "Where GameMaker installers are downloaded to. When not set (or empty), the OS's Downloads folder is used.",
+          "type": "string"
+        },
+        "sevenZipPath": {
+          "description": "Path to a full 7-Zip build (`7z.exe`, with its `7z.dll`), used to unpack installers on Windows. When not set (or empty), it's looked for on the PATH and in its usual install location.",
+          "type": "string"
+        },
+        "igorCacheDir": {
+          "description": "Where Igor's per-project cache, temp and output dirs go. When not set (or empty), the OS's cache dir + `stitch/igor` is used.",
+          "type": "string"
+        },
+        "igorCacheMaxAgeDays": {
+          "default": 14,
+          "description": "Igor cache entries unused for this many days are removed whenever Igor is run. 0 disables automatic pruning.",
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": {}
+    },
+    "gameMaker": {
+      "description": "Machine-specific settings for GameMaker itself. These belong in the user or local config, not the shared project config.",
+      "default": {},
+      "type": "object",
+      "properties": {
+        "gmlSpecPaths": {
+          "default": [],
+          "description": "Extra places to look for `GmlSpec.xml` files (or folders containing them), which define the built-in functions, variables and constants. Relative paths are relative to the project folder.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "suppressUpdatePrompt": {
+          "default": true,
+          "description": "Prevent the GameMaker IDE's update prompt when Stitch opens a project in it.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": {}
+    },
+    "projects": {
+      "description": "Settings for discovering projects. These apply before any project is loaded, so they only have an effect in the user config.",
+      "default": {},
+      "type": "object",
+      "properties": {
+        "includePrefabs": {
+          "default": false,
+          "description": "Offer the projects inside `prefabs/` folders as loadable projects.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": {}
+    },
+    "groups": {
+      "description": "Texture and audio group settings.",
+      "default": {},
+      "type": "object",
+      "properties": {
+        "autoAssign": {
+          "default": true,
+          "description": "Automatically keep the texture and audio groups of sprites and sounds in line with the group assignments.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": {}
+    },
+    "sprites": {
+      "description": "Sprite settings.",
+      "default": {},
+      "type": "object",
+      "properties": {
+        "cleanOnSpineSpriteChange": {
+          "default": false,
+          "description": "Clear the project's Igor cache when a Spine sprite's files change, so the next run picks up the change.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": {}
     }
   },
   "additionalProperties": {},
-  "description": "Stitch configuration schema. Stitch utilities may support subsets of this configuration.",
+  "description": "Stitch configuration. Settings are combined from built-in defaults, the user config (`~/.stitch/config.json`), the project config (`stitch.config.json`) and the local project config (`stitch.config.local.json`), with later ones taking precedence. Stitch utilities may support subsets of this configuration.",
   "$id": "https://raw.githubusercontent.com/bscotch/stitch/develop/packages/config/schemas/stitch.config.schema.json"
 }

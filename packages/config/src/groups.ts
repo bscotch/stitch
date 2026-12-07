@@ -1,4 +1,4 @@
-import { jsonSchemaUrl, type StitchConfig } from './schema.ts';
+import { jsonSchemaUrl, type StitchConfigInput } from './schema.ts';
 
 export type GroupKind = 'texture' | 'audio';
 export const groupKinds = ['texture', 'audio'] as const;
@@ -34,7 +34,7 @@ function folderKey(folder: string): string {
  */
 export function listGroupAssignments(
   kind: GroupKind,
-  config: StitchConfig,
+  config: StitchConfigInput,
 ): GroupAssignment[] {
   return Object.entries(config[groupAssignmentsField(kind)] ?? {})
     .map(([folder, group]) => ({ folder: normalizeGroupFolder(folder), group }))
@@ -49,7 +49,7 @@ export function listGroupAssignments(
 export function findGroupAssignment(
   kind: GroupKind,
   folder: string,
-  config: StitchConfig,
+  config: StitchConfigInput,
 ): GroupAssignment | undefined {
   const target = `${folderKey(folder)}/`;
   return listGroupAssignments(kind, config).find((a) =>

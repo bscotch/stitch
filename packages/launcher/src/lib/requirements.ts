@@ -9,6 +9,7 @@
  * (https://github.com/YoYoGames/GameMaker-Bugs/wiki/Ubuntu-GMS2), and
  * `ldd` on a built game. See NOTES.md.
  */
+import type { IgorCompiler } from '@bscotch/stitch-config';
 import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -446,7 +447,7 @@ export async function checkSystemRequirements(
  * current one): only Linux builds for Linux have any.
  */
 export function igorRequirementGroups(
-  igor: { target: string; command: string; compiler?: 'vm' | 'yyc' },
+  igor: { target: string; command: string; compiler?: IgorCompiler },
   os: OsName = getPlatformLayer().os,
 ): RequirementGroup[] {
   if (os !== 'linux' || igor.target !== 'linux') return [];

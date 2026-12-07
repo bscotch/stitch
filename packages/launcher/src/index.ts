@@ -112,6 +112,7 @@ export {
   resolveOptions,
   type AnyLauncherOptions,
   type LauncherLogger,
+  type LauncherConfig,
   type LauncherOptions,
   type ResolvedOptions,
 } from './lib/options.ts';

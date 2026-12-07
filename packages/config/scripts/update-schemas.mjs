@@ -7,16 +7,12 @@ await schemasDir.ensureDirectory();
 
 const asSchema = z.toJSONSchema(stitchConfigSchema, {
   target: 'draft-7',
+  // Describe what may be written in a config file, where nothing is required
+  io: 'input',
   unrepresentable: 'any',
 });
-// Remove the '$schema' property, since it's only needed for the literals,
-// and add the $id property
-// @ts-expect-error -- `properties` isn't typed on the generated schema
+// Editors don't need the '$schema' property described
 delete asSchema.properties.$schema;
-// It has a default, so Zod lists it as required, but configs don't need it.
-asSchema.required = asSchema.required?.filter((key) => key !== '$schema');
-if (!asSchema.required?.length) delete asSchema.required;
-
 asSchema.$id = jsonSchemaUrl;
 
-await pathy(schemasDir).join(`stitch.config.schema.json`).write(asSchema);
+await schemasDir.join(`stitch.config.schema.json`).write(asSchema);
