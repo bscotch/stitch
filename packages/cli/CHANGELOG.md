@@ -1,5 +1,12 @@
 # @bscotch/stitch Changelog
 
+## 12.2.0 (2026-12-07)
+
+### Features
+
+- The CLI now has the `stitch run` command, using the Stitch Launcher to run a game project through the proper Igor version and parsing the logs it produces.
+- Symbol references can now be listed from the CLI via `stitch symbol --refs`. Previously `stitch symbol` only listed reference counts; with `--refs` you can opt into getting all file, line, and column numbers for every reference.
+
 ## 12.1.0 (2026-12-04)
 
 ### Features

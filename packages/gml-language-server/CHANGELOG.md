@@ -1,5 +1,11 @@
 # @bscotch/gml-language-server Changelog
 
+## 1.4.0 (2026-12-07)
+
+### Features
+
+- Now supporting tracking the call hierarchy, which enables editor features like VSCode's "Outline", "Breadcrumbs", and "Show Call Hierarchy".
+
 ## 1.3.1 (2026-12-05)
 
 ### Fixes

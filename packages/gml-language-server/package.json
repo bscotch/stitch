@@ -1,6 +1,6 @@
 {
   "name": "@bscotch/gml-language-server",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "description": "A language server for GML (GameMaker Language): diagnostics, navigation, completion, rename, formatting, and more for GameMaker projects.",
   "keywords": [
     "gml",

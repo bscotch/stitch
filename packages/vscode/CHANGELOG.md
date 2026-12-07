@@ -1,5 +1,16 @@
 # Stitch Changelog
 
+## 2.8.0 (2026-12-07)
+
+### Features
+
+- Added more robust support for handling Igor's logs.
+- Now supporting tracking the call hierarchy, which enables editor features like VSCode's "Outline", "Breadcrumbs", and "Show Call Hierarchy".
+
+### Fixes
+
+- Replaced some runner-related internals that are now handled by the Launcher package.
+
 ## 2.7.0 (2026-12-04)
 
 ### Features

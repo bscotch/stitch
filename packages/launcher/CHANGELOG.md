@@ -1,5 +1,12 @@
 # @bscotch/stitch-launcher Changelog
 
+## 3.3.0 (2026-12-07)
+
+### Features
+
+- Improved dealing Igor so that the Stitch CLI and Stitch VSCode extension can better re-use things for running a game project.
+- Added more robust support for handling Igor's logs.
+
 ## 3.2.0 (2026-12-04)
 
 ### Features

@@ -1,6 +1,6 @@
 {
   "name": "@bscotch/stitch",
-  "version": "12.1.1",
+  "version": "12.2.0",
   "description": "Command-line tools for GameMaker projects: look up built-in GML functions, check and format GML code, inspect and create assets, and run the GML language server.",
   "keywords": [
     "gml",
