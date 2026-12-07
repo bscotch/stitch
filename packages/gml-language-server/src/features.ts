@@ -44,18 +44,15 @@ import {
   type TextEdit,
   type WorkspaceEdit,
 } from 'vscode-languageserver/node';
+import type { FormatPreset, StitchConfig } from '@bscotch/stitch-config';
 import {
   semanticTokenModifiers,
   semanticTokenTypes,
-  type DiagnosticLevel,
   type FindFunctionsParams,
   type FunctionInfo,
-  type CompletionRanking,
-  type GmlServerSettings,
   type SymbolInfo,
 } from './protocol.ts';
 import type { ProjectSession } from './session.ts';
-import { withProjectSettings } from './settings.ts';
 import { pathToUri } from './uri.ts';
 
 //#region Positions
@@ -104,49 +101,42 @@ const severities = {
   hint: DiagnosticSeverity.Hint,
 } as const;
 
-export function diagnosticOptions(
-  settings: GmlServerSettings,
-): DiagnosticOptions {
-  const d = settings.diagnostics ?? {};
+/** The analyzer's diagnostic options for a Stitch config */
+export function diagnosticOptions(config: StitchConfig): DiagnosticOptions {
+  const d = config.diagnostics;
   return {
     autoDeclareGlobalsPrefixes: d.autoDeclaredGlobalsPrefixes,
-    missingDocs: d.missingDocs ?? 'off',
-    mixedOperators: d.mixedOperators ?? 'off',
-    argumentEvaluationOrder: d.argumentEvaluationOrder ?? 'off',
-    argumentTypes: d.argumentTypes ?? 'warning',
-    deprecated: d.deprecated ?? 'hint',
+    missingDocs: d.missingDocs,
+    mixedOperators: d.mixedOperators,
+    argumentEvaluationOrder: d.argumentEvaluationOrder,
+    argumentTypes: d.argumentTypes,
+    deprecated: d.deprecated,
   };
 }
 
 /**
- * Whether a file is in a folder whose diagnostics are suppressed (by the
- * settings, or by the project's `stitch.config.json`)
+ * Whether a file is in a folder whose diagnostics are suppressed by the
+ * project's Stitch config
  */
-export function isSuppressed(
-  session: ProjectSession,
-  fileId: string,
-  settings: GmlServerSettings,
-): boolean {
-  const groups = withProjectSettings(session.project, settings).diagnostics
-    ?.suppressGroups;
-  if (!groups?.length) return false;
+export function isSuppressed(session: ProjectSession, fileId: string): boolean {
+  const groups = session.project.config.diagnostics.suppressGroups;
+  if (!groups.length) return false;
   const assetName = session.sourceFile(fileId)?.asset;
   const asset = assetName ? session.project.getAsset(assetName) : undefined;
   return !!asset && groups.some((g) => asset.isInFolder(g));
 }
 
+/** A file's diagnostics, following the project's Stitch config */
 export function diagnostics(
   session: ProjectSession,
   fileId: string,
-  settings: GmlServerSettings,
 ): Diagnostic[] {
-  const effective = withProjectSettings(session.project, settings);
-  if (isSuppressed(session, fileId, effective)) return [];
+  if (isSuppressed(session, fileId)) return [];
   const lines = linesOf(session, fileId);
   return fileDiagnostics(
     session.analyzer,
     fileId,
-    diagnosticOptions(effective),
+    diagnosticOptions(session.project.config),
   ).map((d) => ({
     range: rangeOf(lines, d.start, d.end),
     severity: severities[d.severity],
@@ -160,10 +150,6 @@ export function diagnostics(
           ? [DiagnosticTag.Deprecated]
           : undefined,
   }));
-}
-
-export function isDiagnosticLevel(value: unknown): value is DiagnosticLevel {
-  return ['error', 'warning', 'info', 'hint', 'off'].includes(value as string);
 }
 
 //#endregion
@@ -519,16 +505,6 @@ function rankText(score: number): string {
   return String(rank).padStart(rankDigits, '0');
 }
 
-const defaultRanking: Required<CompletionRanking> = {
-  expectedType: 4,
-  scope: 2,
-  nearby: 2,
-  nearbyLines: 15,
-  sameFile: 1,
-  recentEdit: 1,
-  recentEditMinutes: 10,
-};
-
 export interface CompletionContext {
   /** When each file was last edited in the editor (ms since epoch), by id */
   recentEdits?: ReadonlyMap<string, number>;
@@ -567,7 +543,6 @@ export function completions(
   fileId: string,
   offset: number,
   triggerCharacter: string | undefined,
-  settings: GmlServerSettings,
   context: CompletionContext = {},
 ): CompletionItem[] | null {
   const { queries } = session;
@@ -596,15 +571,7 @@ export function completions(
   const symbols =
     queries.structMembersAt(fileId, offset) ??
     queries.symbolsInScopeAt(fileId, offset);
-  const ignoredPrefix = settings.completion?.ignoredPrefix;
-  const weights = { ...defaultRanking };
-  for (const [key, value] of Object.entries(
-    settings.completion?.ranking ?? {},
-  )) {
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      weights[key as keyof CompletionRanking] = value;
-    }
-  }
+  const { ignoredPrefix, ranking: weights } = session.project.config.completion;
   const expected = weights.expectedType
     ? expectedTypePatterns(session, fileId, offset)
     : [];
@@ -813,16 +780,15 @@ function symbolKindOf(
 export function workspaceSymbols(
   session: ProjectSession,
   query: string,
-  settings: GmlServerSettings,
   /** The file in the active editor, whose local variables are included */
   activeFileId?: string,
 ): SymbolInformation[] {
   query = query.trim();
   if (!query) return [];
-  const options = settings.workspaceSymbols ?? {};
-  const includeInstance = options.includeInstanceVariables ?? true;
-  const includeLocals = options.includeLocalVariables ?? true;
-  const max = options.maxResults || 30;
+  const options = session.project.config.workspaceSymbols;
+  const includeInstance = options.includeInstanceVariables;
+  const includeLocals = options.includeLocalVariables;
+  const max = options.maxResults;
   const { table } = session.analyzer;
 
   const found: { score: number; info: SymbolInformation }[] = [];
@@ -969,13 +935,11 @@ export function symbolInfo(
 
 export function formatDocument(
   text: string,
-  settings: GmlServerSettings,
+  preset: FormatPreset,
 ): { edits: TextEdit[]; error?: string } {
   let formatted: string;
   try {
-    formatted = formatGml(text, {
-      preset: settings.format?.preset ?? 'bscotch',
-    }).text;
+    formatted = formatGml(text, { preset }).text;
   } catch (err) {
     if (err instanceof GmlFormatError) {
       return { edits: [], error: err.message };

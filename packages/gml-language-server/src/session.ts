@@ -19,16 +19,16 @@ import {
 } from '@bscotch/gml-parser';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { effectiveDiagnostics } from './settings.ts';
+import type { GmlServerSettings } from './protocol.ts';
 
 export interface SessionOptions {
   /** `GmlSpec.xml` files (default: the bundled spec) */
   specs?: string[];
   /**
-   * Undeclared variables with these prefixes are treated as globals. Those
-   * in the project's `stitch.config.json` are added.
+   * Stitch config values that take precedence over the project's config
+   * files (e.g. the editor's settings, or CLI flags)
    */
-  autoDeclareGlobalsPrefixes?: string[];
+  settings?: GmlServerSettings;
   /** The text of a file that is open in the editor, if it is open */
   openText?: (file: string) => string | undefined;
   /** Called when the project reports a problem (e.g. an unreadable file) */
@@ -63,8 +63,8 @@ export class ProjectSession {
   readonly options: SessionOptions;
   /**
    * The prefixes of undeclared variables treated as globals: those in the
-   * options, and those in the project's `stitch.config.json` when the
-   * session was opened. (Changing them requires a new session.)
+   * project's Stitch config when the session was opened. (Changing them
+   * requires a new session.)
    */
   autoDeclareGlobalsPrefixes: string[] = [];
   /** The project's GML files, by lower-cased id */
@@ -94,18 +94,16 @@ export class ProjectSession {
       ? options.specs
       : [fallbackGmlSpecPath];
     const [project, specs] = await Promise.all([
-      GameMakerProject.open(yypPath),
+      GameMakerProject.open(yypPath, { configOverrides: options.settings }),
       Promise.all(specSources.map((s) => readGmlSpec(s))),
     ]);
-    const autoDeclareGlobalsPrefixes = effectiveDiagnostics(
-      project.config.diagnostics,
-      { autoDeclaredGlobalsPrefixes: options.autoDeclareGlobalsPrefixes },
-    ).autoDeclaredGlobalsPrefixes;
+    const autoDeclareGlobalsPrefixes =
+      project.config.diagnostics.autoDeclaredGlobalsPrefixes;
     const analyzer = new GmlAnalyzer(new NativeTable(specs), {
       autoDeclareGlobalsPrefixes,
     });
     const session = new ProjectSession(project, analyzer, options);
-    session.autoDeclareGlobalsPrefixes = autoDeclareGlobalsPrefixes ?? [];
+    session.autoDeclareGlobalsPrefixes = autoDeclareGlobalsPrefixes;
     session.listen();
     session.structureDirty = true;
     await session.update();

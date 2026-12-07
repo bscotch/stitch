@@ -2,6 +2,7 @@
  * The language server: LSP handlers, document syncing, and scheduling of
  * analysis and diagnostics for one GameMaker project.
  */
+import { defaultStitchConfig, type StitchConfig } from '@bscotch/stitch-config';
 import { resolveProject } from '@bscotch/gamemaker-project';
 import { ids, listCodeDependencies } from '@bscotch/gml-parser';
 import { TextDocument } from 'vscode-languageserver-textdocument';
@@ -57,7 +58,6 @@ import {
   type SymbolInfoParams,
 } from './protocol.ts';
 import { ProjectSession } from './session.ts';
-import { withProjectSettings } from './settings.ts';
 import { pathToUri, uriToPath } from './uri.ts';
 
 /** How long to wait after the last change before re-checking every file's diagnostics */
@@ -82,9 +82,11 @@ export class GmlLanguageServer {
   /** Whether to watch the project's files (instead of relying on the client) */
   protected watchFiles = false;
   protected stopWatching: (() => void) | undefined;
-  /** Stops following the project's `stitch.config.json` */
+  /** Stops following the project's Stitch config */
   protected stopFollowingConfig: (() => void) | undefined;
   protected settings: GmlServerSettings = {};
+  /** Resolves once the latest settings are part of the project's config */
+  protected settingsApplied: Promise<void> = Promise.resolve();
   /** When each file was last edited in the editor (ms since epoch), by id */
   protected recentEdits = new Map<string, number>();
   /** Documents just opened, whose next content change isn't an edit */
@@ -216,8 +218,7 @@ export class GmlLanguageServer {
     );
     return await ProjectSession.open(yypPath, {
       specs,
-      autoDeclareGlobalsPrefixes:
-        this.settings.diagnostics?.autoDeclaredGlobalsPrefixes,
+      settings: this.settings,
       openText: (file) => this.openText(file),
       onError: (err) => this.connection.console.warn(String(err.message)),
       onDirty: () => this.scheduleUpdate(),
@@ -259,7 +260,7 @@ export class GmlLanguageServer {
     clearTimeout(this.updateTimer);
     this.updateTimer = setTimeout(
       () => void this.update(),
-      this.settings.analysisDelay ?? 50,
+      this.config.analysisDelay,
     );
   }
 
@@ -293,8 +294,12 @@ export class GmlLanguageServer {
     this.refreshSemanticTokens();
   }
 
-  /** Wait for loading, and for any pending changes to be analyzed */
+  /**
+   * Wait for loading, and for any pending changes (to settings or files) to
+   * be applied
+   */
   protected async ready(): Promise<ProjectSession | undefined> {
+    await this.settingsApplied;
     const session = await this.loading;
     if (session?.hasPendingChanges) await this.update();
     return session;
@@ -316,7 +321,7 @@ export class GmlLanguageServer {
     if (!session) return;
     for (const id of fileIds) {
       if (!session.sourceFile(id)) continue;
-      const result = diagnostics(session, id, this.settings);
+      const result = diagnostics(session, id);
       const json = JSON.stringify(result);
       if (!force && this.published.get(id) === json) continue;
       if (!result.length && !this.published.has(id) && !force) continue;
@@ -345,21 +350,32 @@ export class GmlLanguageServer {
 
   //#region Settings
 
-  protected async changeSettings(settings: GmlServerSettings) {
-    this.settings = settings ?? {};
-    await this.applySettings();
+  /** The Stitch config in effect: the project's, once it has loaded */
+  protected get config(): StitchConfig {
+    return this.session?.project.config ?? defaultStitchConfig;
   }
 
   /**
-   * Apply changes to the settings, or to the project's own settings (in its
-   * `stitch.config.json`)
+   * The client's settings take precedence over the project's config files.
+   * The project reports a config change if that changes anything.
    */
+  protected changeSettings(settings: GmlServerSettings): Promise<void> {
+    this.settings = settings ?? {};
+    const apply = async () => {
+      const session = await this.loading;
+      if (!session || session !== this.session) return;
+      await session.project.setConfigOverrides(this.settings);
+    };
+    this.settingsApplied = this.settingsApplied.then(apply).catch(() => {});
+    return this.settingsApplied;
+  }
+
+  /** Apply changes to the project's Stitch config */
   protected async applySettings() {
     const session = await this.loading;
     if (!session || session !== this.session) return;
     const prefixes =
-      withProjectSettings(session.project, this.settings).diagnostics
-        ?.autoDeclaredGlobalsPrefixes ?? [];
+      session.project.config.diagnostics.autoDeclaredGlobalsPrefixes;
     if (
       JSON.stringify(prefixes) !==
       JSON.stringify(session.autoDeclareGlobalsPrefixes)
@@ -470,7 +486,6 @@ export class GmlLanguageServer {
             fileId,
             offset,
             params.context?.triggerCharacter,
-            this.settings,
             { recentEdits: this.recentEdits },
           ),
         token,
@@ -528,7 +543,6 @@ export class GmlLanguageServer {
       return workspaceSymbols(
         session,
         params.query,
-        this.settings,
         activeFile ? session.fileIdOf(activeFile) : undefined,
       );
     });
@@ -537,7 +551,7 @@ export class GmlLanguageServer {
       if (!document) return null;
       const { edits, error } = formatDocument(
         document.getText(),
-        this.settings,
+        this.config.format.preset,
       );
       if (error) {
         connection.console.warn(`Not formatting: ${error}`);

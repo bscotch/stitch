@@ -180,6 +180,9 @@ importers:
       '@bscotch/gml-syntax':
         specifier: workspace:*
         version: link:../gml-syntax
+      '@bscotch/stitch-config':
+        specifier: workspace:*
+        version: link:../config
       vscode-languageserver:
         specifier: 11.0.0
         version: 11.0.0

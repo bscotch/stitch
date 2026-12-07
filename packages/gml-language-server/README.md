@@ -34,9 +34,9 @@ All `initializationOptions` are optional:
 - `specs` lists the `GmlSpec.xml` files that define GameMaker's built-in functions and constants. Usually these come from the project's runtime. Without them, the server asks its host (see `GmlServerHost`) to find them, and otherwise uses the spec bundled with `@bscotch/gml-parser` (which might not match your project!).
 - `watchFiles` makes the server watch the project's files itself. By default it only does this if the client doesn't advertise support for `workspace/didChangeWatchedFiles`. Clients that edit files without telling the server (like command-line tools or custom scripts) need this.
 
-Settings can be changed on a running server with `workspace/didChangeConfiguration`, sending the same `GmlServerSettings` object as `settings`.
+`settings` are [Stitch config](../config) values (`GmlServerSettings` is the same type as a Stitch config file's content). They can be changed on a running server with `workspace/didChangeConfiguration`, sending the same kind of object as `settings`.
 
-A project can also set its own diagnostic settings, in the `diagnostics` section of its `stitch.config.json`, so that everyone working on it (and every tool, like `stitch check` in CI) gets the same diagnostics:
+The server uses the project's Stitch config: the defaults, the user's `~/.stitch/config.json`, and the project's `stitch.config.json` and `stitch.config.local.json`. So a project can set its own diagnostic settings, in the `diagnostics` section of its `stitch.config.json`, so that everyone working on it (and every tool, like `stitch check` in CI) gets the same diagnostics:
 
 ```json
 {
@@ -48,7 +48,7 @@ A project can also set its own diagnostic settings, in the `diagnostics` section
 }
 ```
 
-The server combines them with the client's settings: levels the client sets take precedence, and the lists (`suppressGroups`, `autoDeclaredGlobalsPrefixes`) are combined. So clients should only send the levels a user has actually set. The server follows changes to `stitch.config.json` like other project files.
+The client's `settings` take precedence over all of the config files, and lists (`suppressGroups`, `autoDeclaredGlobalsPrefixes`) replace the ones in the files. So clients should only send what a user has actually set. The server follows changes to the project's config files like other project files.
 
 ## Features
 
@@ -97,8 +97,7 @@ The server combines them with the client's settings: levels the client sets take
 The server's parts can be used without a connection, e.g. by command-line tools (the `stitch` CLI uses them this way):
 
 - `ProjectSession.open(yypPath, options)` loads a project and analyzes its code, giving its `project`, `analyzer` and `queries`.
-- `sessionDiagnostics(session, fileId, settings)` gives a file's diagnostics, the same ones the server publishes.
-- `effectiveDiagnostics()` and `withProjectSettings()` combine a project's `stitch.config.json` diagnostic settings with a client's, the way the server does.
+- `sessionDiagnostics(session, fileId)` gives a file's diagnostics, the same ones the server publishes. They follow the project's Stitch config, along with any `settings` the session was opened with.
 - `renameAsset(session, name, newName)` and `renameSymbol(session, symbol, newName)` rename an asset or a symbol and every reference to it, writing the changes to disk all at once (or not at all). Unlike the server, these change the project, so they're for clients without an editor to apply edits for them. Both take `{ dryRun: true }` to only list the edits.
 
 ## Testing

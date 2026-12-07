@@ -2,90 +2,18 @@
  * The Stitch-specific parts of the language server's protocol: its
  * initialization options, settings, and custom `stitch/*` messages.
  *
- * This module has no dependencies, so clients can import it without pulling
- * in the server.
+ * This module has no runtime dependencies, so clients can import it without
+ * pulling in the server.
  */
-
-export type DiagnosticLevel = 'error' | 'warning' | 'info' | 'hint' | 'off';
-
-export type FormatPreset = 'standard' | 'bscotch';
+import type { StitchConfigInput } from '@bscotch/stitch-config';
 
 /**
- * Weights of the signals that order completions. Each signal scores a
- * completion from 0 to 1, and completions with higher weighted totals come
- * first. A weight of 0 turns its signal off.
+ * Stitch config values (see `@bscotch/stitch-config`) from the client, e.g.
+ * the editor's settings. They take precedence over the project's config
+ * files, so only include what the user has actually set. Settings the server
+ * doesn't use are ignored.
  */
-export interface CompletionRanking {
-  /**
-   * In a function call's arguments, symbols whose type matches the
-   * parameter's type (e.g. sprites for a sprite parameter). @default 4
-   */
-  expectedType?: number;
-  /**
-   * How close the symbol's scope is: locals and parameters, then instance
-   * variables, then project globals, then built-ins. @default 2
-   */
-  scope?: number;
-  /** Symbols declared or referenced in the lines just above. @default 2 */
-  nearby?: number;
-  /** How many lines above count as nearby. @default 15 */
-  nearbyLines?: number;
-  /** Symbols declared in the same file (e.g. the same Script). @default 1 */
-  sameFile?: number;
-  /** Symbols declared in other files edited recently. @default 1 */
-  recentEdit?: number;
-  /** How many minutes an edit counts as recent. @default 10 */
-  recentEditMinutes?: number;
-}
-
-/** Settings that change how the server behaves. All are optional. */
-export interface GmlServerSettings {
-  diagnostics?: {
-    /**
-     * Asset-tree folders (e.g. `Libraries/Vendor`) whose files get no
-     * diagnostics.
-     */
-    suppressGroups?: string[];
-    /** Undeclared variables with these prefixes are assumed to exist */
-    autoDeclaredGlobalsPrefixes?: string[];
-    /** Global functions, constructors, etc. without doc comments. @default 'off' */
-    missingDocs?: DiagnosticLevel;
-    /** Mixed operators without parentheses. @default 'off' */
-    mixedOperators?: DiagnosticLevel;
-    /** Calls where more than one argument has side effects. @default 'off' */
-    argumentEvaluationOrder?: DiagnosticLevel;
-    /** Arguments whose types clearly don't match. @default 'warning' */
-    argumentTypes?: DiagnosticLevel;
-    /** Uses of deprecated functions, variables and constants. @default 'hint' */
-    deprecated?: DiagnosticLevel;
-  };
-  format?: {
-    /** @default 'bscotch' */
-    preset?: FormatPreset;
-  };
-  completion?: {
-    /**
-     * Symbols with this prefix are left out of completions, unless they're
-     * declared in the same file.
-     */
-    ignoredPrefix?: string | null;
-    /** How completions are ordered when they match what's typed equally well */
-    ranking?: CompletionRanking;
-  };
-  workspaceSymbols?: {
-    /** Include object, constructor and mixin variables. @default true */
-    includeInstanceVariables?: boolean;
-    /** Include the local variables of the active file. @default true */
-    includeLocalVariables?: boolean;
-    /** @default 30 */
-    maxResults?: number;
-  };
-  /**
-   * How long to wait (ms) after an edit before re-analyzing. Requests that
-   * need up-to-date results don't wait. @default 50
-   */
-  analysisDelay?: number;
-}
+export type GmlServerSettings = StitchConfigInput;
 
 /** The `initializationOptions` the server expects */
 export interface GmlServerInitializationOptions {
