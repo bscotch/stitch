@@ -1,35 +1,4 @@
 import type { IgorWebviewLog } from '@local-vscode/shared';
-import { StringDecoder } from 'node:string_decoder';
-
-/** Splits a stream into its (non-empty) lines, including those split across chunks */
-export class LineSplitter {
-  protected readonly decoder = new StringDecoder('utf8');
-  /** The pieces of the line that hasn't ended yet */
-  protected partial: string[] = [];
-
-  /** Get the lines completed by this chunk */
-  push(data: Buffer): string[] {
-    const lines = this.decoder.write(data).split('\n');
-    const last = lines.pop()!;
-    if (lines.length) {
-      lines[0] = this.partial.join('') + lines[0];
-      this.partial = [];
-    }
-    if (last) this.partial.push(last);
-    return lines.map(withoutReturn).filter(Boolean);
-  }
-
-  /** Get whatever is left, once the stream has ended */
-  end(): string[] {
-    const line = withoutReturn(this.partial.join('') + this.decoder.end());
-    this.partial = [];
-    return line ? [line] : [];
-  }
-}
-
-function withoutReturn(line: string) {
-  return line.endsWith('\r') ? line.slice(0, -1) : line;
-}
 
 /**
  * The latest logs of a run, and how many of them the view has been sent.

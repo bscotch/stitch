@@ -1,5 +1,11 @@
 import type { Asset } from '@bscotch/gamemaker-project';
 import { globalNamesRequest } from '@bscotch/gml-language-server/protocol';
+import {
+  LineSplitter,
+  parseLogReference,
+  splitAssetName,
+  type LogReference,
+} from '@bscotch/stitch-launcher';
 import type {
   IgorWebviewConfig,
   IgorWebviewExtensionPostRun,
@@ -16,12 +22,7 @@ import type { StitchProject } from './extension.project.mjs';
 import type { StitchWorkspace } from './extension.workspace.mjs';
 import { registerCommand } from './lib.mjs';
 import { logger } from './log.mjs';
-import {
-  parseLogReference,
-  splitAssetName,
-  type LogReference,
-} from './runnerLinks.mjs';
-import { LineSplitter, LogBuffer } from './runnerLogs.mjs';
+import { LogBuffer } from './runnerLogs.mjs';
 import { assetMainFile } from './tree.items.mjs';
 import { WebviewHost } from './webviews.host.mjs';
 

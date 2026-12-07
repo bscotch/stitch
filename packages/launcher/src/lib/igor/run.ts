@@ -26,6 +26,11 @@ import type {
   IgorWorker,
 } from './cliTypes.ts';
 import {
+  IgorOutputParser,
+  LineSplitter,
+  type IgorOutputSummary,
+} from './logs.ts';
+import {
   buildIgorCommand,
   defaultIgorTarget,
   igorArtifactExtension,
@@ -169,18 +174,36 @@ export interface IgorResult {
   /** stdout and stderr, as written to the log file */
   logFile: string;
   command: PreparedIgorCommand;
+  /** Compile errors, runtime errors and the game's exit code, from the output */
+  output: IgorOutputSummary;
+  /** Whether Igor (and the game) were stopped because `timeoutMs` passed */
+  timedOut: boolean;
+  /** Whether Igor (and the game) were stopped by the `signal` */
+  aborted: boolean;
 }
 
-/** Run Igor. Success is based on its exit code. */
+export interface RunIgorOptions extends IgorOptions {
+  onStdout?: (chunk: string) => void;
+  onStderr?: (chunk: string) => void;
+  /** Called with each line of output (without its line ending) */
+  onLine?: (line: string, stream: 'stdout' | 'stderr') => void;
+  /** Stops Igor, and the game it started, when aborted */
+  signal?: AbortSignal;
+  /** Stops Igor, and the game it started, after this long */
+  timeoutMs?: number;
+}
+
+/**
+ * Run Igor. Success is based on its exit code. (For `Run`, also check the
+ * game's exit code and runtime errors in `output`.)
+ */
 export async function runIgor(
-  igor: IgorOptions & {
-    onStdout?: (chunk: string) => void;
-    onStderr?: (chunk: string) => void;
-  },
+  igor: RunIgorOptions,
   options?: AnyLauncherOptions,
 ): Promise<IgorResult> {
   const opts = resolveOptions(options);
   const command = await prepareIgorCommand(igor, opts);
+  igor.signal?.throwIfAborted();
   if (!(await exists(command.cmd))) {
     throw new LauncherError(
       'RUNTIME_NOT_FOUND',
@@ -197,45 +220,124 @@ export async function runIgor(
     `${command.toShellString(opts.platform.os === 'windows' ? 'powershell' : 'posix')}\n\n`,
   );
 
+  const stoppable = !!igor.signal || igor.timeoutMs !== undefined;
+  const isWindows = opts.platform.os === 'windows';
+  const parser = new IgorOutputParser();
+
   return await new Promise((resolve, reject) => {
     const child = spawn(command.cmd, command.args, {
       cwd: command.cwd,
       env: command.env,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
+      // Its own process group, so that the game can be stopped along with
+      // Igor. (On Windows, `taskkill /T` stops the tree.)
+      detached: stoppable && !isWindows,
     });
     let stdout = '';
     let stderr = '';
+    let timedOut = false;
+    let aborted = false;
+    let stopping: Promise<void> | undefined;
+
+    const stop = () => {
+      stopping ??= stopTree(child.pid, igor.project, opts).catch((err) =>
+        opts.logger.warn(`Could not stop Igor: ${err}`),
+      );
+    };
+    const timer =
+      igor.timeoutMs !== undefined
+        ? setTimeout(() => {
+            timedOut = true;
+            stop();
+          }, igor.timeoutMs)
+        : undefined;
+    const onAbort = () => {
+      aborted = true;
+      stop();
+    };
+    igor.signal?.addEventListener('abort', onAbort, { once: true });
+
+    const splitters = {
+      stdout: new LineSplitter({ keepEmpty: true }),
+      stderr: new LineSplitter({ keepEmpty: true }),
+    };
+    const lines = (stream: 'stdout' | 'stderr', found: string[]) => {
+      for (const line of found) {
+        parser.push(line);
+        igor.onLine?.(line, stream);
+      }
+    };
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       stdout += chunk;
       log.write(chunk);
       igor.onStdout?.(chunk);
+      lines('stdout', splitters.stdout.push(chunk));
     });
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
       stderr += chunk;
       log.write(chunk);
       igor.onStderr?.(chunk);
+      lines('stderr', splitters.stderr.push(chunk));
     });
+    const cleanUp = () => {
+      clearTimeout(timer);
+      igor.signal?.removeEventListener('abort', onAbort);
+    };
     child.once('error', (err) => {
+      cleanUp();
       log.end();
       reject(err);
     });
-    child.once('close', (exitCode, signal) => {
-      log.end(
-        `\n${signal ? `Igor was killed by ${signal}` : `Igor exited with code ${exitCode}`}\n`,
-        () =>
-          resolve({
-            exitCode,
-            signal,
-            success: exitCode === 0,
-            stdout,
-            stderr,
-            logFile,
-            command,
-          }),
+    child.once('close', async (exitCode, signal) => {
+      cleanUp();
+      lines('stdout', splitters.stdout.end());
+      lines('stderr', splitters.stderr.end());
+      await stopping;
+      const ending = timedOut
+        ? `Stopped after ${igor.timeoutMs}ms`
+        : aborted
+          ? 'Stopped'
+          : signal
+            ? `Igor was killed by ${signal}`
+            : `Igor exited with code ${exitCode}`;
+      log.end(`\n${ending}\n`, () =>
+        resolve({
+          exitCode,
+          signal,
+          success: exitCode === 0,
+          stdout,
+          stderr,
+          logFile,
+          command,
+          output: parser.end(),
+          timedOut,
+          aborted,
+        }),
       );
     });
   });
+}
+
+/** Stop Igor and everything it started */
+async function stopTree(
+  pid: number | undefined,
+  project: string,
+  opts: ResolvedOptions,
+) {
+  if (pid === undefined) return;
+  if (opts.platform.os === 'windows') {
+    await opts.platform.killProcess(pid);
+    return;
+  }
+  try {
+    // (The negative PID is the process group)
+    process.kill(-pid, 'SIGTERM');
+  } catch {
+    await opts.platform.killProcess(pid);
+  }
+  // On macOS the game isn't Igor's child
+  await stopIgorRunner(project, opts);
 }
 
 /**

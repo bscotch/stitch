@@ -49,7 +49,21 @@ export {
   type IgorOptions,
   type IgorResult,
   type PreparedIgorCommand,
+  type RunIgorOptions,
 } from './lib/igor/run.ts';
+export {
+  IgorOutputParser,
+  LineSplitter,
+  parseIgorOutput,
+  parseLogReference,
+  splitAssetName,
+  type IgorCodeLocation,
+  type IgorCompileError,
+  type IgorOutputSummary,
+  type IgorRuntimeError,
+  type LineSplitterOptions,
+  type LogReference,
+} from './lib/igor/logs.ts';
 export {
   checkPrerequisites,
   getInstallerPath,

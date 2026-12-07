@@ -1,0 +1,21 @@
+Igor complete.
+...
+Run_Start
+Done g_EffectsManager.Init()
+Done RenderStateManager
+CreateColPairs took 0.000000s 0 usecs for 2 object types obj_col_numb=0 physobjcount=0 resizes 0 final size 0
+Done ObjectLists
+Done Extension_Initialize
+About to startroom
+ERROR!!! :: ############################################################################################
+ERROR in action number 1
+of Create Event for object o_init:
+DoAdd :: Execution Error
+ at gml_Object_o_init_Create_0 (line 6) - var b = a + 1; // line 6
+############################################################################################
+gml_Object_o_init_Create_0 (line 6)
+
+Script_Free called with 3 and global 1
+
+
+cd /home/user/GameMakerStudio2/vm/igortest &&  ./igortest.AppImage --appimage-extract-and-run  -debugoutput /home/user/GameMakerStudio2/debug.log -output /home/user/GameMakerStudio2/debug.log exited with non-zero status (1)

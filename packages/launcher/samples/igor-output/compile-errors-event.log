@@ -1,0 +1,18 @@
+[Compile] Run asset compiler
+Looking for built-in fallback image in /home/user/.local/share/GameMakerStudio2-Beta/Cache/runtimes/runtime-2026.100.0.1133/bin/BuiltinImages
+Compile Constants...finished.
+Remove DnD...finished.
+Compile Scripts...finished.
+Compile Rooms...finished..... 0 CC empty
+finished..... 0 CC empty
+Compile Objects...
+Error : gml_Object_o_init_Step_0(2) : cannot redeclare a builtin variable
+
+Error : gml_Object_o_init_Step_0(2) : unexpected symbol ";" in expression
+
+Error : gml_Object_o_init_Step_0(2) : got ';' expected ')'
+finished.... 0 empty events
+Compile Timelines...finished.
+...
+Stats : GMA : sp=0,au=0,bk=0,pt=0,sc=2,sh=0,fo=0,tl=0,ob=1,ro=1,da=0,ex=0,ma=6,fm=0x840000
+/home/user/.local/share/GameMakerStudio2-Beta/Cache/runtimes/runtime-2026.100.0.1133/bin/assetcompiler/linux/x64/GMAssetCompiler.dll exited with non-zero status (1)

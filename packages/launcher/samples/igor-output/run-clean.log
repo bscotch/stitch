@@ -1,0 +1,23 @@
+Igor complete.
+...
+Run_Start
+Done g_EffectsManager.Init()
+Done RenderStateManager
+CreateColPairs took 0.000000s 0 usecs for 2 object types obj_col_numb=0 physobjcount=0 resizes 0 final size 0
+Done ObjectLists
+Done Extension_Initialize
+About to startroom
+hello from create
+###game_end###3
+Total memory used = 67178944 (0x040111c0) bytes 64.07MB
+Free memory = 6999616 (0x006ace40) bytes 6.68MB
+Peak memory used = 67178944 (0x040111c0) bytes 64.07MB
+**********************************.
+Entering main loop.
+**********************************.
+Data too large and INCR mechanism not implemented
+Attempting to set gamepadcount to 0
+Script_Free called with 0 and global 0
+
+
+Igor complete.

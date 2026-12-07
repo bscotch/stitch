@@ -1,0 +1,30 @@
+Igor complete.
+...
+Run_Start
+Done g_EffectsManager.Init()
+Done RenderStateManager
+CreateColPairs took 0.000000s 0 usecs for 2 object types obj_col_numb=0 physobjcount=0 resizes 0 final size 0
+Done ObjectLists
+Done Extension_Initialize
+About to startroom
+create ok
+Total memory used = 13226024 (0x00c9d028) bytes 12.61MB
+Free memory = 6561752 (0x00641fd8) bytes 6.26MB
+Peak memory used = 13226024 (0x00c9d028) bytes 12.61MB
+**********************************.
+Entering main loop.
+**********************************.
+ERROR!!! :: ############################################################################################
+ERROR in action number 1
+of  Step Event0 for object o_init:
+Unable to find a handler for exception boom from Thing
+
+ at gml_Script_explode@anon@92@Thing@scr_lib (line 7) - 		throw "boom from Thing";
+############################################################################################
+gml_Script_explode@anon@92@Thing@scr_lib (line 7)
+gml_Object_o_init_Step_0 (line 3) - t.explode();
+
+Script_Free called with 4 and global 1
+
+
+cd /home/user/GameMakerStudio2/vm/igortest &&  ./igortest.AppImage --appimage-extract-and-run  -debugoutput /home/user/GameMakerStudio2/debug.log -output /home/user/GameMakerStudio2/debug.log exited with non-zero status (1)

@@ -1,35 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { LineSplitter, LogBuffer } from '../../src/runnerLogs.mts';
-
-describe('LineSplitter', () => {
-  const push = (splitter: LineSplitter, text: string) =>
-    splitter.push(Buffer.from(text));
-
-  it('splits lines, without the empty ones', () => {
-    const splitter = new LineSplitter();
-    assert.deepEqual(push(splitter, 'a\r\nb\n\n\r\nc\n'), ['a', 'b', 'c']);
-    assert.deepEqual(splitter.end(), []);
-  });
-
-  it('joins lines split across chunks', () => {
-    const splitter = new LineSplitter();
-    assert.deepEqual(push(splitter, 'a\nb'), ['a']);
-    assert.deepEqual(push(splitter, 'c'), []);
-    assert.deepEqual(push(splitter, 'd\r'), []);
-    assert.deepEqual(push(splitter, '\ne'), ['bcd']);
-    assert.deepEqual(splitter.end(), ['e']);
-  });
-
-  it('joins characters split across chunks', () => {
-    const splitter = new LineSplitter();
-    const data = Buffer.from('é🚀\n');
-    const lines = [...data].flatMap((byte) =>
-      splitter.push(Buffer.from([byte])),
-    );
-    assert.deepEqual(lines, ['é🚀']);
-  });
-});
+import { LogBuffer } from '../../src/runnerLogs.mts';
 
 describe('LogBuffer', () => {
   const add = (buffer: LogBuffer, ...messages: (string | number)[]) =>

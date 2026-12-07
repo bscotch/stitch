@@ -188,6 +188,13 @@ Confirmed on Ubuntu 24.04 (x64, X11, NVIDIA) with Beta 2026.100.0.1199, starting
 - **Builds are staged in `~/GameMakerStudio2/`**, through the same commands Igor uses for a remote Linux machine, run locally with `/bin/bash -c` (`cp`, `zip`, `unzip`, `chmod`). This dir is shared by every channel and project. **[experiment L4]**
 - **`Package`** produced a zip of a native `project` executable plus `assets/` in 3.4 s. **[experiment L4]**
 - **`Run` builds an AppImage**: it calls `linuxdeploy --appimage-extract` from the PATH, then runs `linuxdeploy` **inside the Steam runtime** with `unshare -mUprf … chroot <steamrt_sdk_dir>`. The Steam runtime dir comes from the GameMaker preference `machine.Platform Settings.Linux.steamrt_sdk_dir` (default `/opt/steam-runtime`). Without it, `Run` fails with `mount: /opt/steam-runtime/tmp/: mount point does not exist`. The `unshare` itself works under Ubuntu 24.04's `apparmor_restrict_unprivileged_userns=1`. **[experiment L5]**
+- **`Run` works with the Steam runtime installed, and the game is Igor's child.** With Beta runtime 2026.100.0.1133, a VM `Compile` and `Run` both worked **while logged out** (unlike `Package`, above). Igor runs the game with `/bin/bash -c "cd ~/GameMakerStudio2/vm/<name> && ./<name>.AppImage --appimage-extract-and-run -debugoutput ~/GameMakerStudio2/debug.log -output ~/GameMakerStudio2/debug.log"`, and the game's output still reaches Igor's stdout. Stopping Igor's process group stops the game. **[observed]**
+- **Igor's exit code doesn't follow the game's on Linux.** After `game_end(3)`, Igor printed `###game_end###3` and exited with 0. When the game crashes, Igor prints `... exited with non-zero status (1)` and exits with 1. **[observed]**
+- **The runner writes NUL characters** to stdout (lines of just `\0`), so tools like `grep` treat the output as binary. **[observed]**
+- **Error formats** (samples in `samples/igor-output/`):
+  - Compile errors: `Error : gml_Object_o_init_Step_0(2) : <message>`, with **0-based** line numbers. With `--jsonErrors`, Igor also writes them to stderr as one `{"errors":[{"source","message"}]}` line.
+  - Runtime errors: an `ERROR!!! :: ####…` block with `ERROR in action number 1`, `of <Event> for object <object>:`, the message, ` at <frame> (line N) - <code>`, then the stack, one `<frame> (line N) - <code>` per line, innermost first. Their line numbers are 1-based, except that in an anonymous function in an object event they were off (a function on line 3 of a Create event, called on line 5, was reported at line 6 for both).
+- **Logged-out `um.json`** has no `login` or `userID` fields, only obfuscated keys, even when an `<login>_<userID>` dir is left over from an earlier login. **[observed]**
 - `execute.sh` (copied into the staging dir) runs a command in `xterm`, `gnome-terminal` or `lxterminal`.
 
 ### System requirements
@@ -411,7 +418,7 @@ The cache dir (which can grow to many GB: this machine had 10 GB), the downloads
   - Is LTS2022's app really `GameMaker LTS.app`? To check without installing: `pkgutil --expand` an LTS2022 Mac pkg and run `lsbom -s` on its `Bom`.
 - **Linux:**
   - YYC builds, and the Linux LTS2026 IDE, are untested.
-  - Does `Run` work once the Steam runtime is installed, and is the game then a child process Stitch can track?
+  - ~~Does `Run` work once the Steam runtime is installed, and is the game then a child process Stitch can track?~~ Yes, see [Igor on Linux](#igor-on-linux). **[observed]**
   - Other distros: only Debian-based systems can be checked by `checkSystemRequirements`.
 - **Does a CLI project open work when an IDE of the same channel is already running?**
 - **The VS Code extension never calls `checkPrerequisites()`**, so a missing 7-Zip (on Windows) is only reported when an install is attempted.
