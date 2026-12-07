@@ -180,6 +180,7 @@ export class Checker {
       scopes: [],
       argumentRanges: [],
       calls: [],
+      functions: [],
       structMemberRanges: [],
       diagnostics: [],
       members: [],
@@ -1438,6 +1439,13 @@ export class Checker {
   ): Type {
     const doc = ctx.doc ?? this.docAt(node.start);
     const fnId = this.functionIdFor(node, ctx.key);
+    this.out.functions.push({
+      fn: fnId,
+      start: node.start,
+      end: node.end,
+      nameStart: node.name?.start,
+      nameEnd: node.name?.end,
+    });
     const name =
       node.kind === 'FunctionDeclaration'
         ? node.name.name

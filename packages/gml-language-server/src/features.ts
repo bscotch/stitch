@@ -11,8 +11,11 @@ import {
   ids,
   summarizeSpecDescription,
   typeMatchesPattern,
+  type CallableItem,
   type DiagnosticOptions,
   type FunctionEntry,
+  type OutlineKind,
+  type OutlineNode,
   type Location as GmlLocation,
   type SymbolEntry,
   type Type,
@@ -26,7 +29,11 @@ import {
   DiagnosticTag,
   SemanticTokensBuilder,
   SymbolKind,
+  type CallHierarchyIncomingCall,
+  type CallHierarchyItem,
+  type CallHierarchyOutgoingCall,
   type CompletionItem,
+  type DocumentSymbol,
   type Diagnostic,
   type Hover,
   type Location,
@@ -980,6 +987,157 @@ export function formatDocument(
   return {
     edits: [{ range: rangeOf(lines, 0, text.length), newText: formatted }],
   };
+}
+
+//#endregion
+
+//#region Outline and call hierarchy
+
+const outlineKinds: Record<OutlineKind, SymbolKind> = {
+  function: SymbolKind.Function,
+  constructor: SymbolKind.Constructor,
+  method: SymbolKind.Method,
+  variable: SymbolKind.Variable,
+  field: SymbolKind.Field,
+  struct: SymbolKind.Object,
+  enum: SymbolKind.Enum,
+  enumMember: SymbolKind.EnumMember,
+  macro: SymbolKind.Constant,
+  region: SymbolKind.Namespace,
+};
+
+/** A one-line description of a symbol (e.g. a signature or type) */
+function shortDetail(
+  session: ProjectSession,
+  symbol: SymbolEntry | undefined,
+): string | undefined {
+  if (!symbol) return undefined;
+  const code = session.queries.describe(symbol).code[0]?.split('\n')[0];
+  if (!code) return undefined;
+  return code.length > 120 ? `${code.slice(0, 119)}…` : code;
+}
+
+/** A file's outline */
+export function documentSymbols(
+  session: ProjectSession,
+  fileId: string,
+): DocumentSymbol[] {
+  const lines = linesOf(session, fileId);
+  const convert = (node: OutlineNode): DocumentSymbol => ({
+    name: node.name,
+    kind: outlineKinds[node.kind],
+    detail: shortDetail(session, node.symbol),
+    range: rangeOf(lines, node.start, node.end),
+    selectionRange: rangeOf(lines, node.nameStart, node.nameEnd),
+    children: node.children.map(convert),
+  });
+  return session.queries.documentOutline(fileId).map(convert);
+}
+
+const callableKinds: Record<CallableItem['kind'], SymbolKind> = {
+  function: SymbolKind.Function,
+  constructor: SymbolKind.Constructor,
+  method: SymbolKind.Method,
+  file: SymbolKind.File,
+};
+
+/** What a call hierarchy item carries, to find its callable again */
+interface CallableData {
+  id: string;
+  file: string;
+  start: number;
+  end: number;
+  kind: CallableItem['kind'];
+  name: string;
+}
+
+function toCallHierarchyItem(
+  session: ProjectSession,
+  item: CallableItem,
+): CallHierarchyItem {
+  const lines = linesOf(session, item.file);
+  const owner = item.symbol?.owner;
+  const container =
+    item.kind === 'method' && owner
+      ? session.analyzer.table.getShape(owner)?.name
+      : undefined;
+  const data: CallableData = {
+    id: item.id,
+    file: item.file,
+    start: item.start,
+    end: item.end,
+    kind: item.kind,
+    name: item.name,
+  };
+  return {
+    name: item.name,
+    kind: callableKinds[item.kind],
+    detail: container ? `${container} (${item.file})` : item.file,
+    uri: pathToUri(session.pathOf(item.file)),
+    range: rangeOf(lines, item.start, item.end),
+    selectionRange: rangeOf(lines, item.nameStart, item.nameEnd),
+    data,
+  };
+}
+
+/** The callable a call hierarchy item is for, as the project is now */
+function fromCallHierarchyItem(
+  session: ProjectSession,
+  item: CallHierarchyItem,
+): CallableItem | undefined {
+  const data = item.data as CallableData | undefined;
+  if (!data?.id || !data.file) return undefined;
+  if (data.kind !== 'file') {
+    const found = session.queries.callableFor(data.id);
+    if (found) return found;
+  }
+  const text = session.analyzer.getFile(data.file)?.text;
+  if (text === undefined) return undefined;
+  return {
+    ...data,
+    end: data.kind === 'file' ? text.length : data.end,
+    nameStart: data.start,
+    nameEnd: data.start,
+  };
+}
+
+export function prepareCallHierarchy(
+  session: ProjectSession,
+  fileId: string,
+  offset: number,
+): CallHierarchyItem[] | null {
+  const item = session.queries.callableAt(fileId, offset);
+  return item ? [toCallHierarchyItem(session, item)] : null;
+}
+
+export function incomingCalls(
+  session: ProjectSession,
+  item: CallHierarchyItem,
+): CallHierarchyIncomingCall[] {
+  const callable = fromCallHierarchyItem(session, item);
+  if (!callable) return [];
+  return session.queries.incomingCalls(callable).map((call) => {
+    // (Ranges are in the caller's file)
+    const lines = linesOf(session, call.item.file);
+    return {
+      from: toCallHierarchyItem(session, call.item),
+      fromRanges: call.ranges.map((r) => rangeOf(lines, r.start, r.end)),
+    };
+  });
+}
+
+export function outgoingCalls(
+  session: ProjectSession,
+  item: CallHierarchyItem,
+): CallHierarchyOutgoingCall[] {
+  const callable = fromCallHierarchyItem(session, item);
+  if (!callable) return [];
+  // (Ranges are in the caller's file: this item's)
+  const lines = linesOf(session, callable.file);
+  return session.queries.outgoingCalls(callable).map((call) => ({
+    to: toCallHierarchyItem(session, call.item),
+    fromRanges: call.ranges.map((r) => rangeOf(lines, r.start, r.end)),
+  }));
 }
 
 //#endregion

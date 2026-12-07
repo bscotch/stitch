@@ -69,6 +69,8 @@ The server combines them with the client's settings: levels the client sets take
   - `event_inherited()` goes to the same event in the nearest ancestor that has it.
   - Assets go to their main file (an object's Create event, a shader's fragment shader, a sound's audio file, ...).
 - **References and rename.** Built-ins, assets and variables defined in the object editor can't be renamed; the error says why. (Rename assets with `stitch/assetRenameEdits`, or with `renameAsset()` from this package, which also renames their files.)
+- **Document symbols (outline):** functions, constructors (with their members), methods, enums, macros, `static` and `globalvar` variables, the instance, struct and global variables a file declares, and `#region`s. Local variables are left out, except those holding functions.
+- **Call hierarchy:** incoming and outgoing calls for functions, constructors and methods. The top-level code of a script, object event or creation code is a caller too. Only calls whose function is known are included: calls to built-ins and to values of unknown type are not.
 - **Semantic tokens and workspace symbols.** Workspace symbols include assets, and the local variables of the file in the active editor (which the client reports with `stitch/activeDocument`).
 - **Formatting** with `@bscotch/gml-formatter` (the `bscotch` preset by default, or `standard`). Files with syntax errors are left alone.
 

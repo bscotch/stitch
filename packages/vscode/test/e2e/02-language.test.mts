@@ -62,6 +62,42 @@ describe('Language features', function () {
     assert.match(defs[0].uri.fsPath, /o_parent[\\/]Create_0\.gml$/);
   });
 
+  it('outlines documents', async function () {
+    const symbols = await exec<vscode.DocumentSymbol[]>(
+      'vscode.executeDocumentSymbolProvider',
+      script1.uri,
+    );
+    const ctor = symbols.find((s) => s.name === 'GlobalConstructor');
+    assert.ok(ctor);
+    assert.equal(ctor.kind, vscode.SymbolKind.Constructor);
+    assert.ok(ctor.children.some((c) => c.name === 'something_static'));
+    assert.ok(symbols.some((s) => s.name === 'global_function'));
+  });
+
+  it('shows the call hierarchy', async function () {
+    const [item] = await exec<vscode.CallHierarchyItem[]>(
+      'vscode.prepareCallHierarchy',
+      script1.uri,
+      positionOf(script1, 'GlobalConstructor', 1),
+    );
+    assert.equal(item?.name, 'GlobalConstructor');
+    const incoming = await exec<vscode.CallHierarchyIncomingCall[]>(
+      'vscode.provideIncomingCalls',
+      item,
+    );
+    const callers = incoming.map((c) => c.from.name);
+    assert.ok(callers.includes('AnotherConstructor'));
+    const caller = incoming.find((c) => c.from.name === 'AnotherConstructor')!;
+    const outgoing = await exec<vscode.CallHierarchyOutgoingCall[]>(
+      'vscode.provideOutgoingCalls',
+      caller.from,
+    );
+    assert.deepEqual(
+      outgoing.map((c) => c.to.name),
+      ['GlobalConstructor'],
+    );
+  });
+
   it('finds references and renames symbols', async function () {
     const refs = await exec<vscode.Location[]>(
       'vscode.executeReferenceProvider',

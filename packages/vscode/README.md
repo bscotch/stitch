@@ -295,6 +295,8 @@ Stitch also provides support for symbol search <kbd><kbd>Ctrl</kbd>+<kbd>T</kbd>
 
 To find functions by the types they work with, right-click a symbol and choose **Stitch: Find Functions That Take This Type** or **Stitch: Find Functions That Return This Type**. Or run **Stitch: Find Functions by Type…** from the command palette and type one (e.g. `Array`, `Asset.GMSprite`, or `Id.Ds*`). Picking one of your functions opens it, and picking a built-in inserts its name.
 
+The Outline view, breadcrumbs and **Go to Symbol in Editor** (<kbd><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd></kbd>) list what each file declares: its functions, constructors and their members, enums, macros, instance variables, `#region`s, and so on. Right-click a function and choose **Show Call Hierarchy** to see what calls it (including Object events and other top-level code) and what it calls.
+
 Finally, the Intellisense features (go-to-definition, find-references, etc) make it easy to navigate the code in your project:
 
 - Go-to-definition on an asset takes you to its main file (e.g. an Object's Create event), and on `event_inherited()` it takes you to the same event in the nearest parent Object that has it.

@@ -91,6 +91,17 @@ export interface CallInfo {
   argCount: number;
 }
 
+/** Where a function (declaration or expression) is in a file */
+export interface FunctionRange {
+  fn: FunctionId;
+  /** From the `function` keyword to the end of the body */
+  start: number;
+  end: number;
+  /** The function's own name (`function name(...)`), if it has one */
+  nameStart?: number;
+  nameEnd?: number;
+}
+
 /** A place inside a struct literal where a new member could be added */
 export interface StructMemberRange {
   start: number;
@@ -162,6 +173,8 @@ export interface FileAnalysis {
   scopes: ScopeRange[];
   argumentRanges: ArgumentRange[];
   calls: CallInfo[];
+  /** Every function defined in the file, in source order */
+  functions: FunctionRange[];
   structMemberRanges: StructMemberRange[];
   diagnostics: Diagnostic[];
   members: MemberContribution[];

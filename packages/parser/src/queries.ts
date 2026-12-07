@@ -6,6 +6,17 @@ import type { GmlAnalyzer } from './analyzer.ts';
 import type { ArgumentRange, Reference, ScopeRange } from './analysis.types.ts';
 import type { DocComment } from '@bscotch/gml-syntax';
 import {
+  callableAt,
+  callableFor,
+  documentOutline,
+  enclosingCallable,
+  incomingCalls,
+  outgoingCalls,
+  type CallableItem,
+  type CallHierarchyCall,
+  type OutlineNode,
+} from './navigation.ts';
+import {
   ids,
   type FunctionEntry,
   type Location,
@@ -661,6 +672,43 @@ export class GmlQueries {
       }
     }
     return results;
+  }
+
+  //#endregion
+
+  //#region Navigation
+
+  /** A file's outline (functions, constructors, enums, regions, ...) */
+  documentOutline(fileId: string): OutlineNode[] {
+    return documentOutline(this, fileId);
+  }
+
+  /**
+   * The function referenced or declared at an offset, else the function
+   * (or file's top-level code) containing it
+   */
+  callableAt(fileId: string, offset: number): CallableItem | undefined {
+    return callableAt(this, fileId, offset);
+  }
+
+  /** Where a function is defined */
+  callableFor(fnId: string): CallableItem | undefined {
+    return callableFor(this, fnId);
+  }
+
+  /** The function (or file's top-level code) containing an offset */
+  enclosingCallable(fileId: string, offset: number): CallableItem | undefined {
+    return enclosingCallable(this, fileId, offset);
+  }
+
+  /** Who calls a function, grouped by caller */
+  incomingCalls(item: CallableItem): CallHierarchyCall[] {
+    return incomingCalls(this, item);
+  }
+
+  /** What a function (or file's top-level code) calls, grouped by callee */
+  outgoingCalls(item: CallableItem): CallHierarchyCall[] {
+    return outgoingCalls(this, item);
   }
 
   //#endregion

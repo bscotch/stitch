@@ -21,8 +21,12 @@ import {
   completions,
   definition,
   diagnostics,
+  documentSymbols,
   formatDocument,
   hover,
+  incomingCalls,
+  outgoingCalls,
+  prepareCallHierarchy,
   prepareRename,
   references,
   rename,
@@ -147,6 +151,8 @@ export class GmlLanguageServer {
           full: true,
         },
         workspaceSymbolProvider: true,
+        documentSymbolProvider: true,
+        callHierarchyProvider: true,
         documentFormattingProvider: true,
       },
       serverInfo: { name: 'gml-language-server' },
@@ -492,6 +498,28 @@ export class GmlLanguageServer {
         await this.update();
       }
       return semanticTokens(session, fileId);
+    });
+    connection.onDocumentSymbol(async (params) => {
+      const session = await this.ready();
+      const file = uriToPath(params.textDocument.uri);
+      const fileId = file && session?.fileIdOf(file);
+      if (!session || !fileId) return [];
+      if (session.isStale(fileId)) {
+        session.markDirty(file);
+        await this.update();
+      }
+      return documentSymbols(session, fileId);
+    });
+    connection.languages.callHierarchy.onPrepare((params, token) =>
+      this.atPosition(params, null, prepareCallHierarchy, token),
+    );
+    connection.languages.callHierarchy.onIncomingCalls(async (params) => {
+      const session = await this.ready();
+      return session ? incomingCalls(session, params.item) : [];
+    });
+    connection.languages.callHierarchy.onOutgoingCalls(async (params) => {
+      const session = await this.ready();
+      return session ? outgoingCalls(session, params.item) : [];
     });
     connection.onWorkspaceSymbol(async (params) => {
       const session = await this.ready();

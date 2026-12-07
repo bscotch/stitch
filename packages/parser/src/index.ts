@@ -19,6 +19,12 @@ export {
   type SourceFileKind,
 } from './file.ts';
 export { NativeTable, parseTypeString } from './natives.ts';
+export type {
+  CallableItem,
+  CallHierarchyCall,
+  OutlineKind,
+  OutlineNode,
+} from './navigation.ts';
 export {
   analyzeProject,
   listCodeDependencies,

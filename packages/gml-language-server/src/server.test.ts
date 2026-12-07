@@ -11,7 +11,12 @@ import {
   createProtocolConnection,
   StreamMessageReader,
   StreamMessageWriter,
+  SymbolKind,
+  type CallHierarchyIncomingCall,
+  type CallHierarchyItem,
+  type CallHierarchyOutgoingCall,
   type CompletionItem,
+  type DocumentSymbol,
   type Hover,
   type Location,
   type ProtocolConnection,
@@ -508,6 +513,85 @@ describe('GmlLanguageServer', function () {
       { query: 'o_child1' },
     );
     assert.ok(assets.some((s) => s.name === 'o_child1'));
+  });
+
+  it('outlines documents', async function () {
+    const symbols: DocumentSymbol[] = await client.connection.sendRequest(
+      'textDocument/documentSymbol',
+      { textDocument: { uri: client.uri(script1) } },
+    );
+    const names = symbols.map((s) => s.name);
+    for (const name of [
+      'GLOBAL_SCRIPT_VAR',
+      'global_function',
+      'GlobalConstructor',
+      'AnotherConstructor',
+    ]) {
+      assert.ok(names.includes(name), `Outlines ${name}`);
+    }
+    const ctor = symbols.find((s) => s.name === 'GlobalConstructor')!;
+    assert.equal(ctor.kind, SymbolKind.Constructor);
+    assert.match(ctor.detail ?? '', /^function GlobalConstructor\(/);
+    assert.deepEqual(
+      ctor.children?.map((c) => [c.name, c.kind]),
+      [
+        ['name', SymbolKind.Field],
+        ['description', SymbolKind.Field],
+        ['SurpriseEnum', SymbolKind.Enum],
+        ['something_static', SymbolKind.Method],
+      ],
+    );
+    // The selection range is the name, within the whole declaration
+    assert.deepEqual(ctor.selectionRange, {
+      start: client.positionIn(script1Text, 'GlobalConstructor', 0, 0),
+      end: client.positionIn(
+        script1Text,
+        'GlobalConstructor',
+        0,
+        'GlobalConstructor'.length,
+      ),
+    });
+    assert.ok(ctor.range.end.line > ctor.selectionRange.end.line);
+  });
+
+  it('provides the call hierarchy', async function () {
+    const items: CallHierarchyItem[] = await client.connection.sendRequest(
+      'textDocument/prepareCallHierarchy',
+      at('new GlobalConstructor', 0, 'new G'.length),
+    );
+    assert.equal(items.length, 1);
+    const [ctor] = items;
+    assert.equal(ctor.name, 'GlobalConstructor');
+    assert.equal(ctor.kind, SymbolKind.Constructor);
+    assert.equal(ctor.uri, client.uri(script1));
+
+    const incoming: CallHierarchyIncomingCall[] =
+      await client.connection.sendRequest('callHierarchy/incomingCalls', {
+        item: ctor,
+      });
+    const callers = incoming.map((c) => c.from.name);
+    assert.ok(callers.includes('Script1'), 'Called from the top level');
+    assert.ok(callers.includes('AnotherConstructor'));
+    const fromCtor = incoming.find(
+      (c) => c.from.name === 'AnotherConstructor',
+    )!;
+    assert.equal(fromCtor.from.kind, SymbolKind.Function);
+    assert.equal(fromCtor.fromRanges.length, 1);
+    const range = fromCtor.fromRanges[0];
+    const line = script1Text.split('\n')[range.start.line];
+    assert.equal(
+      line.slice(range.start.character, range.end.character),
+      'GlobalConstructor',
+    );
+
+    const outgoing: CallHierarchyOutgoingCall[] =
+      await client.connection.sendRequest('callHierarchy/outgoingCalls', {
+        item: fromCtor.from,
+      });
+    assert.deepEqual(
+      outgoing.map((c) => c.to.name),
+      ['GlobalConstructor'],
+    );
   });
 
   it('includes local variables of the active file only', async function () {
