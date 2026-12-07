@@ -3,12 +3,17 @@
  * editor shows.
  */
 import {
-  isDiagnosticLevel,
   ProjectSession,
   sessionDiagnostics,
-  type DiagnosticLevel,
-  type GmlServerSettings,
 } from '@bscotch/gml-language-server';
+import {
+  diagnosticLevels,
+  loadStitchConfig,
+  type DiagnosticLevel,
+  type DiagnosticsConfig,
+  type StitchConfigInput,
+} from '@bscotch/stitch-config';
+import path from 'node:path';
 import {
   jsonOption,
   printJson,
@@ -26,13 +31,13 @@ const rules = {
   'missing-docs': 'missingDocs',
   'mixed-operators': 'mixedOperators',
   'argument-evaluation-order': 'argumentEvaluationOrder',
-} as const satisfies Record<
-  string,
-  keyof NonNullable<GmlServerSettings['diagnostics']>
->;
+} as const satisfies Record<string, keyof DiagnosticsConfig>;
 
-const severityNames = ['error', 'warning', 'info', 'hint'] as const;
-type Severity = (typeof severityNames)[number];
+type Severity = Exclude<DiagnosticLevel, 'off'>;
+/** Most severe first */
+const severityNames = diagnosticLevels
+  .filter((level): level is Severity => level !== 'off')
+  .reverse();
 
 export interface CheckResult {
   /** Path relative to the project folder (POSIX) */
@@ -51,7 +56,8 @@ export interface CheckResult {
 export interface CheckOptions {
   yypPath: string;
   specs?: string[];
-  settings?: GmlServerSettings;
+  /** Stitch config values that take precedence over the config files */
+  settings?: StitchConfigInput;
   /**
    * Only report on files matching one of these: asset names, asset-tree
    * groups (including their subgroups), or GML file paths (see {@link gmlFileFilter})
@@ -69,11 +75,9 @@ export interface CheckSummary {
 export async function checkProject(
   options: CheckOptions,
 ): Promise<CheckSummary> {
-  const settings = options.settings ?? {};
   const session = await ProjectSession.open(options.yypPath, {
     specs: options.specs,
-    autoDeclareGlobalsPrefixes:
-      settings.diagnostics?.autoDeclaredGlobalsPrefixes,
+    settings: options.settings,
   });
   try {
     const results: CheckResult[] = [];
@@ -92,7 +96,7 @@ export async function checkProject(
     for (const fileId of session.fileIds) {
       if (include && !include(fileOf(fileId))) continue;
       files++;
-      for (const d of sessionDiagnostics(session, fileId, settings)) {
+      for (const d of sessionDiagnostics(session, fileId)) {
         results.push({
           file: fileId,
           line: d.range.start.line + 1,
@@ -115,19 +119,44 @@ export async function checkProject(
   }
 }
 
-function parseRules(values: string[] = []): GmlServerSettings['diagnostics'] {
+function parseRules(values: string[] = []): Record<string, DiagnosticLevel> {
   const diagnostics: Record<string, DiagnosticLevel> = {};
   for (const value of values) {
     const [code, level] = value.split('=');
     const key = rules[code as keyof typeof rules];
-    if (!key || !isDiagnosticLevel(level)) {
+    if (!key || !(diagnosticLevels as readonly string[]).includes(level)) {
       throw new CliError(
-        `Invalid --rule "${value}". Use <code>=<level>, where <code> is one of ${Object.keys(rules).join(', ')} and <level> is one of off, hint, info, warning, error.`,
+        `Invalid --rule "${value}". Use <code>=<level>, where <code> is one of ${Object.keys(rules).join(', ')} and <level> is one of ${diagnosticLevels.join(', ')}.`,
       );
     }
-    diagnostics[key] = level;
+    diagnostics[key] = level as DiagnosticLevel;
   }
   return diagnostics;
+}
+
+/**
+ * The `--suppress-group` and `--auto-declared-prefix` values, added to the
+ * lists in the project's Stitch config (as overrides, they'd replace them)
+ */
+async function addedLists(
+  yypPath: string,
+  suppressGroups: string[] | undefined,
+  prefixes: string[] | undefined,
+): Promise<StitchConfigInput['diagnostics']> {
+  if (!suppressGroups && !prefixes) return {};
+  const { config } = await loadStitchConfig({
+    projectDir: path.dirname(yypPath),
+  });
+  return {
+    suppressGroups: suppressGroups && [
+      ...config.diagnostics.suppressGroups,
+      ...suppressGroups,
+    ],
+    autoDeclaredGlobalsPrefixes: prefixes && [
+      ...config.diagnostics.autoDeclaredGlobalsPrefixes,
+      ...prefixes,
+    ],
+  };
 }
 
 export const checkCommand: Command = {
@@ -143,7 +172,7 @@ export const checkCommand: Command = {
     '',
     'Exits with 1 if there are errors (or more warnings than --max-warnings).',
     '',
-    "Uses the `diagnostics` settings in the project's stitch.config.json.",
+    'Uses the `diagnostics` settings of the Stitch config (stitch.config.json).',
     '--rule overrides its levels; --suppress-group and --auto-declared-prefix',
     'add to its lists.',
   ].join('\n'),
@@ -152,7 +181,7 @@ export const checkCommand: Command = {
       type: 'string',
       multiple: true,
       placeholder: '<code>=<level>',
-      description: `Set the level of an optional check (repeatable). Codes: ${Object.keys(rules).join(', ')}. Levels: off, hint, info, warning, error.`,
+      description: `Set the level of an optional check (repeatable). Codes: ${Object.keys(rules).join(', ')}. Levels: ${diagnosticLevels.join(', ')}.`,
     },
     'min-severity': {
       type: 'string',
@@ -215,9 +244,11 @@ export const checkCommand: Command = {
       settings: {
         diagnostics: {
           ...parseRules(values.rule as string[] | undefined),
-          suppressGroups: values['suppress-group'] as string[] | undefined,
-          autoDeclaredGlobalsPrefixes: values['auto-declared-prefix'] as
-            string[] | undefined,
+          ...(await addedLists(
+            yypPath,
+            values['suppress-group'] as string[] | undefined,
+            values['auto-declared-prefix'] as string[] | undefined,
+          )),
         },
       },
     });

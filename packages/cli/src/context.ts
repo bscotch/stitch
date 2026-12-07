@@ -8,19 +8,19 @@ import {
   readGmlSpec,
   type GmlSpec,
 } from '@bscotch/gml-parser';
+import { loadStitchConfig } from '@bscotch/stitch-config';
 import {
   findGmlSpecs,
   readProjectIdeVersion,
   type LauncherLogger,
 } from '@bscotch/stitch-launcher';
-import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
  * Extra places to look for `GmlSpec.xml` files: a list of spec files,
- * runtime folders, or folders of runtimes, separated like `PATH`. (The same
- * as the VS Code extension's `stitch.gameMaker.gmlSpecPaths` setting.)
+ * runtime folders, or folders of runtimes, separated like `PATH`. These are
+ * checked before the Stitch config's `gameMaker.gmlSpecPaths`.
  */
 export const specPathsEnvVar = 'STITCH_GML_SPEC_PATHS';
 
@@ -75,41 +75,33 @@ const quietLogger: LauncherLogger = {
   error: () => undefined,
 };
 
-async function readRuntimeVersion(
-  projectDir: string,
-): Promise<string | undefined> {
-  try {
-    const config = JSON.parse(
-      await fs.readFile(path.join(projectDir, 'stitch.config.json'), 'utf8'),
-    ) as { runtimeVersion?: unknown };
-    return typeof config.runtimeVersion === 'string'
-      ? config.runtimeVersion
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * The `GmlSpec.xml` files for a project's runtime (if it's installed), or
  * in the locations listed in the `STITCH_GML_SPEC_PATHS` environment
- * variable. Returns none if none are found.
+ * variable or the Stitch config's `gameMaker.gmlSpecPaths`. Returns none if
+ * none are found.
  */
 export async function findProjectSpecs(
   yypPath: string,
   logger: LauncherLogger = quietLogger,
 ): Promise<string[]> {
   const projectDir = path.dirname(yypPath);
-  const [ideVersion, runtimeVersion] = await Promise.all([
+  const [ideVersion, { config }] = await Promise.all([
     readProjectIdeVersion(yypPath).catch(() => undefined),
-    readRuntimeVersion(projectDir),
+    loadStitchConfig({ projectDir }),
   ]);
-  const searchPaths = (process.env[specPathsEnvVar] ?? '')
-    .split(path.delimiter)
-    .filter(Boolean);
+  const searchPaths = [
+    ...(process.env[specPathsEnvVar] ?? '').split(path.delimiter),
+    ...config.gameMaker.gmlSpecPaths,
+  ].filter(Boolean);
   const found = await findGmlSpecs(
-    { projectDir, ideVersion, runtimeVersion, searchPaths },
-    { logger },
+    {
+      projectDir,
+      ideVersion,
+      runtimeVersion: config.runtimeVersion,
+      searchPaths,
+    },
+    { ...config.launcher, logger },
   );
   return found.specs;
 }

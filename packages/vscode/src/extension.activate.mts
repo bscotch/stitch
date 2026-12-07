@@ -1,4 +1,9 @@
-import { literal } from '@bscotch/utility';
+import {
+  igorCompilers,
+  stitchConfigPaths,
+  stitchUserConfigFilename,
+} from '@bscotch/stitch-config';
+import path from 'node:path';
 import vscode from 'vscode';
 import { stitchConfig } from './config.mjs';
 import {
@@ -46,6 +51,7 @@ export async function activateStitchExtension(
 ) {
   info('Activating extension...');
   stitchConfig.context = ctx;
+  await stitchConfig.reloadStitchConfig();
 
   const t = Timer.start();
 
@@ -96,9 +102,22 @@ export async function activateStitchExtension(
   workspace.tree = treeProvider;
   const inspectorProvider = new GameMakerInspectorProvider(workspace);
 
+  // The user's Stitch config file applies to every project, like settings do
+  const userConfigWatcher = vscode.workspace.createFileSystemWatcher(
+    new vscode.RelativePattern(
+      vscode.Uri.file(path.dirname(stitchConfigPaths().user)),
+      stitchUserConfigFilename,
+    ),
+  );
+  const onUserConfigChanged = () => void workspace.onSettingsChanged();
+  userConfigWatcher.onDidCreate(onUserConfigChanged);
+  userConfigWatcher.onDidChange(onUserConfigChanged);
+  userConfigWatcher.onDidDelete(onUserConfigChanged);
+
   ctx.subscriptions.push(
+    userConfigWatcher,
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration('stitch')) workspace.onSettingsChanged();
+      if (e.affectsConfiguration('stitch')) void workspace.onSettingsChanged();
     }),
     ...treeProvider.register(),
     ...inspectorProvider.register(),
@@ -219,7 +238,7 @@ export async function activateStitchExtension(
         // QuickPick to select the config
         const configs = [...project.configs].sort(
           createSorter({
-            first: [stitchConfig.runConfigDefault || '', 'Default'],
+            first: [project.config.run.config || '', 'Default'],
           }),
         );
         const chosenConfig = await vscode.window.showQuickPick(configs, {
@@ -228,8 +247,8 @@ export async function activateStitchExtension(
         if (!chosenConfig) return;
 
         // QuickPick to select the compiler
-        const compilers = literal(['vm', 'yyc']).sort(
-          createSorter({ first: [stitchConfig.runCompilerDefault] }),
+        const compilers = [...igorCompilers].sort(
+          createSorter({ first: [project.config.run.compiler] }),
         );
         const chosenCompiler = await vscode.window.showQuickPick(compilers, {
           title: 'Select a compiler',

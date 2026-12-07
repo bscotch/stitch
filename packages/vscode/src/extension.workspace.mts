@@ -7,6 +7,10 @@ import {
   type SymbolInfoParams,
 } from '@bscotch/gml-language-server/protocol';
 import type { SpriteSourceMatch } from '@bscotch/sprite-source';
+import {
+  stitchConfigFilename,
+  stitchLocalConfigFilename,
+} from '@bscotch/stitch-config';
 import { Yy, yypSchema } from '@bscotch/yy';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -139,7 +143,8 @@ export class StitchWorkspace {
     const base = vscode.Uri.file(project.gm.dir);
     const watchers = [
       '*.yyp',
-      'stitch.config.json',
+      stitchConfigFilename,
+      stitchLocalConfigFilename,
       '*/*/*',
       'datafiles/**/*',
     ].map((pattern) =>
@@ -166,7 +171,7 @@ export class StitchWorkspace {
 
   protected onSpineAtlasChanged(project: StitchProject, uri: vscode.Uri) {
     const shouldClean =
-      stitchConfig.cleanOnSpineSpriteChange && !this.igorCacheIsClean;
+      project.config.sprites.cleanOnSpineSpriteChange && !this.igorCacheIsClean;
     logger.info(
       `atlas file "${uri.fsPath}" changed on disk.`,
       shouldClean ? 'Cleaning!' : 'Skipping cache-clean.',
@@ -205,9 +210,16 @@ export class StitchWorkspace {
     gm.on('error', (err) => logger.warn('Project file problem:', err.message));
   }
 
-  /** Send changed settings to the language servers */
-  onSettingsChanged() {
-    for (const project of this.projects) sendSettings(project.client);
+  /**
+   * Apply changed VSCode settings to the Stitch config (of each project and
+   * its language server, and the one used outside of projects)
+   */
+  async onSettingsChanged() {
+    await stitchConfig.reloadStitchConfig();
+    for (const project of this.projects) {
+      await project.gm.setConfigOverrides(stitchConfig.configOverrides);
+      sendSettings(project.client);
+    }
   }
 
   //#endregion

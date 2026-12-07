@@ -1,13 +1,13 @@
 /**
  * `stitch format`: format GML files with `@bscotch/gml-formatter`.
  */
-import {
-  formatGml,
-  GmlFormatError,
-  presets,
-  type PresetName,
-} from '@bscotch/gml-formatter';
+import { formatGml, GmlFormatError } from '@bscotch/gml-formatter';
 import { listSourceFiles } from '@bscotch/gml-parser';
+import {
+  formatPresets,
+  loadStitchConfig,
+  type FormatPreset,
+} from '@bscotch/stitch-config';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -16,7 +16,12 @@ import {
   projectOption,
   type Command,
 } from '../command.ts';
-import { CliError, openProject, type ProjectOptions } from '../context.ts';
+import {
+  CliError,
+  openProject,
+  tryFindProject,
+  type ProjectOptions,
+} from '../context.ts';
 import { gmlFileFilter } from '../filters.ts';
 
 /** Whether a path is an existing .gml file */
@@ -84,7 +89,7 @@ export const formatCommand: Command = {
     preset: {
       type: 'string',
       placeholder: '<name>',
-      description: `The style preset: ${Object.keys(presets).join(' or ')} (default: bscotch).`,
+      description: `The style preset: ${formatPresets.join(' or ')}. (Default: the Stitch config's format.preset.)`,
     },
     ...jsonOption,
     ...projectOption,
@@ -96,15 +101,18 @@ export const formatCommand: Command = {
     'stitch format path/to/file.gml',
   ],
   async run({ positionals, values }) {
-    const preset = ((values.preset as string) ?? 'bscotch') as PresetName;
-    if (!(preset in presets)) {
+    const projectOptions = { project: values.project as string | undefined };
+    const yyp = await tryFindProject(projectOptions);
+    const { config } = await loadStitchConfig({
+      projectDir: yyp && path.dirname(yyp),
+    });
+    const preset = (values.preset ?? config.format.preset) as FormatPreset;
+    if (!formatPresets.includes(preset)) {
       throw new CliError(
-        `Unknown preset "${preset}". Use one of: ${Object.keys(presets).join(', ')}`,
+        `Unknown preset "${preset}". Use one of: ${formatPresets.join(', ')}`,
       );
     }
-    const files = await filesToFormat(positionals, {
-      project: values.project as string | undefined,
-    });
+    const files = await filesToFormat(positionals, projectOptions);
     const results: FormatFileResult[] = [];
     for (const file of files) {
       const text = await fs.readFile(file, 'utf8');

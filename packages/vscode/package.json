@@ -409,7 +409,7 @@
         },
         "stitch.diagnostics.autoDeclaredGlobalsPatterns": {
           "title": "Prefixes for auto-declared globals",
-          "description": "Variables with these prefixes will be automatically declared as globals if they aren't declared in the user code. Combined with the `diagnostics.autoDeclaredGlobalsPrefixes` in the project's stitch.config.json, if any.",
+          "description": "Variables with these prefixes will be automatically declared as globals if they aren't declared in the user code. When set, used instead of the `diagnostics.autoDeclaredGlobalsPrefixes` in the Stitch config files.",
           "type": "array",
           "items": {
             "type": "string"
@@ -426,7 +426,7 @@
             ]
           },
           "default": [],
-          "description": "Add asset groups (folders) to this list to suppress diagnostics from assets in these groups. Specify groups using their full path. Combined with the `diagnostics.suppressGroups` in the project's stitch.config.json, if any."
+          "description": "Add asset groups (folders) to this list to suppress diagnostics from assets in these groups. Specify groups using their full path. When set, used instead of the `diagnostics.suppressGroups` in the Stitch config files."
         },
         "stitch.diagnostics.argumentEvaluationOrder": {
           "title": "Argument evaluation order",
@@ -821,7 +821,11 @@
     ],
     "jsonValidation": [
       {
-        "fileMatch": "stitch.config.json",
+        "fileMatch": [
+          "stitch.config.json",
+          "stitch.config.local.json",
+          ".stitch/config.json"
+        ],
         "url": "https://raw.githubusercontent.com/bscotch/stitch/develop/packages/config/schemas/stitch.config.schema.json"
       },
       {

@@ -91,6 +91,9 @@ importers:
       '@bscotch/gml-parser':
         specifier: workspace:*
         version: link:../parser
+      '@bscotch/stitch-config':
+        specifier: workspace:*
+        version: link:../config
       '@bscotch/stitch-launcher':
         specifier: workspace:*
         version: link:../launcher

@@ -42,6 +42,7 @@
     "@bscotch/gml-formatter": "workspace:*",
     "@bscotch/gml-language-server": "workspace:*",
     "@bscotch/gml-parser": "workspace:*",
+    "@bscotch/stitch-config": "workspace:*",
     "@bscotch/stitch-launcher": "workspace:*"
   },
   "devDependencies": {

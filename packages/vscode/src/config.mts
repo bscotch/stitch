@@ -1,9 +1,10 @@
-import type {
-  CompletionRanking,
-  DiagnosticLevel,
-  FormatPreset,
-  GmlServerSettings,
-} from '@bscotch/gml-language-server/protocol';
+import {
+  defaultStitchConfig,
+  loadStitchConfig,
+  resolveStitchConfig,
+  type StitchConfig,
+  type StitchConfigInput,
+} from '@bscotch/stitch-config';
 import type { LauncherOptions } from '@bscotch/stitch-launcher';
 import vscode from 'vscode';
 import { logger } from './log.mjs';
@@ -29,11 +30,101 @@ export function hasLegacyChannelNames(channels: string[]): boolean {
   return channels.some((c) => c in legacyChannelNames);
 }
 
-class StitchConfig {
+/**
+ * The VSCode settings (without their `stitch.` prefix) that set values of
+ * the Stitch config (see `@bscotch/stitch-config`), with the path of the
+ * config value each one sets. When one of these is set in VSCode, it takes
+ * precedence over the Stitch config files.
+ */
+const configSettings: [setting: string, configPath: string[]][] = [
+  ...Object.keys(defaultStitchConfig.diagnostics).map(
+    (key): [string, string[]] => [
+      key === 'autoDeclaredGlobalsPrefixes'
+        ? 'diagnostics.autoDeclaredGlobalsPatterns'
+        : `diagnostics.${key}`,
+      ['diagnostics', key],
+    ],
+  ),
+  ['gml.format.preset', ['format', 'preset']],
+  ['editing.autocomplete.ignoredPrefix', ['completion', 'ignoredPrefix']],
+  ...Object.keys(defaultStitchConfig.completion.ranking).map(
+    (key): [string, string[]] => [
+      `editing.autocomplete.ranking.${key}`,
+      ['completion', 'ranking', key],
+    ],
+  ),
+  ...Object.keys(defaultStitchConfig.workspaceSymbols).map(
+    (key): [string, string[]] => [
+      `editing.workspaceSymbols.${key}`,
+      ['workspaceSymbols', key],
+    ],
+  ),
+  ['editing.reprocessOnTypeDelay', ['analysisDelay']],
+  ['run.defaultCompiler', ['run', 'compiler']],
+  ['run.defaultConfig', ['run', 'config']],
+  ['gameMaker.launcher.ideCacheDir', ['launcher', 'ideCacheDir']],
+  ['gameMaker.launcher.downloadsDir', ['launcher', 'downloadsDir']],
+  ['gameMaker.launcher.sevenZipPath', ['launcher', 'sevenZipPath']],
+  ['gameMaker.gmlSpecPaths', ['gameMaker', 'gmlSpecPaths']],
+  [
+    'gameMaker.disableGameMakerUpdatePrompt',
+    ['gameMaker', 'suppressUpdatePrompt'],
+  ],
+  ['projects.includePrefabs', ['projects', 'includePrefabs']],
+  ['groups.autoAssign', ['groups', 'autoAssign']],
+  ['sprites.cleanOnSpineSpriteChange', ['sprites', 'cleanOnSpineSpriteChange']],
+];
+
+class VscodeSettings {
   public context!: vscode.ExtensionContext;
+  protected _stitch: StitchConfig | undefined;
 
   get config() {
     return vscode.workspace.getConfiguration('stitch');
+  }
+
+  /**
+   * The Stitch config values set in VSCode's user or workspace settings.
+   * (Settings left at their defaults aren't included, so that the Stitch
+   * config files apply.)
+   */
+  get configOverrides(): StitchConfigInput {
+    const overrides: Record<string, any> = {};
+    for (const [setting, configPath] of configSettings) {
+      const found = this.config.inspect<unknown>(setting);
+      const value =
+        found?.workspaceFolderValue ??
+        found?.workspaceValue ??
+        found?.globalValue;
+      // (Empty strings are how unset paths show up in the settings editor)
+      if (value === undefined || value === '') continue;
+      let target = overrides;
+      for (const key of configPath.slice(0, -1)) target = target[key] ??= {};
+      target[configPath.at(-1)!] = value;
+    }
+    return overrides;
+  }
+
+  /**
+   * The Stitch config that applies outside of any project: the user's config
+   * file, with VSCode's settings taking precedence. (For a project's config,
+   * use the project's `config`.)
+   */
+  get stitch(): StitchConfig {
+    return (this._stitch ??= resolveStitchConfig([
+      { source: 'VSCode settings', value: this.configOverrides },
+    ]).config);
+  }
+
+  /** Reload {@link stitch}: at startup, and when VSCode's settings change */
+  async reloadStitchConfig(): Promise<void> {
+    const { config, issues } = await loadStitchConfig({
+      overrides: this.configOverrides,
+    });
+    this._stitch = config;
+    for (const issue of issues) {
+      logger.warn(`Invalid Stitch config (${issue.source}): ${issue.message}`);
+    }
   }
 
   get allowedProjects() {
@@ -50,19 +141,6 @@ class StitchConfig {
       'recency'
     );
   }
-  get cleanOnSpineSpriteChange() {
-    return (
-      this.config.get<boolean>('sprites.cleanOnSpineSpriteChange') ?? false
-    );
-  }
-  get suppressDiagnosticsInGroups() {
-    return this.config.get<string[]>('diagnostics.suppressGroups') || [];
-  }
-  get autoDeclaredGlobalsPrefixes() {
-    return (
-      this.config.get<string[]>('diagnostics.autoDeclaredGlobalsPatterns') || []
-    );
-  }
   get releaseNotesChannels(): string[] {
     // Settings are migrated on activation, but convert here too in case
     // a legacy value comes from somewhere that couldn't be migrated.
@@ -71,76 +149,16 @@ class StitchConfig {
         defaultReleaseChannels,
     );
   }
-  get disableGameMakerUpdatePrompt(): boolean {
-    return (
-      this.config.get<boolean>('gameMaker.disableGameMakerUpdatePrompt') ?? true
-    );
-  }
-  get ideCacheDir(): string | undefined {
-    return (
-      this.config.get<string>('gameMaker.launcher.ideCacheDir') || undefined
-    );
-  }
-  get downloadsDir(): string | undefined {
-    return (
-      this.config.get<string>('gameMaker.launcher.downloadsDir') || undefined
-    );
-  }
-  get sevenZipPath(): string | undefined {
-    return (
-      this.config.get<string>('gameMaker.launcher.sevenZipPath') || undefined
-    );
-  }
-  /** Options for `@bscotch/stitch-launcher`, from the user's settings */
+  /**
+   * Options for `@bscotch/stitch-launcher`, outside of any project. (For a
+   * project, use its `launcherOptions`.)
+   */
   get launcherOptions(): LauncherOptions {
-    return {
-      ideCacheDir: this.ideCacheDir,
-      downloadsDir: this.downloadsDir,
-      sevenZipPath: this.sevenZipPath,
-      logger: logger.withPrefix('LAUNCHER'),
-    };
+    return launcherOptionsFor(this.stitch);
   }
 
   get enableFunctionSignatureStatus() {
     return this.config.get<boolean>('editing.signatureStatus.enable');
-  }
-  get autocompleteIgnoredPrefix() {
-    return this.config.get<string | null>('editing.autocomplete.ignoredPrefix');
-  }
-  get autocompleteRanking(): CompletionRanking {
-    const ranking: CompletionRanking = {};
-    for (const key of [
-      'expectedType',
-      'scope',
-      'nearby',
-      'nearbyLines',
-      'sameFile',
-      'recentEdit',
-      'recentEditMinutes',
-    ] as const) {
-      const value = this.config.get<number>(
-        `editing.autocomplete.ranking.${key}`,
-      );
-      if (typeof value === 'number') ranking[key] = value;
-    }
-    return ranking;
-  }
-  get symbolsIncludeInstanceVars() {
-    return (
-      this.config.get<boolean>(
-        'editing.workspaceSymbols.includeInstanceVariables',
-      ) ?? true
-    );
-  }
-  get symbolsIncludeLocalVars() {
-    return (
-      this.config.get<boolean>(
-        'editing.workspaceSymbols.includeLocalVariables',
-      ) ?? true
-    );
-  }
-  get symbolsMaxSearchResults() {
-    return this.config.get<number>('editing.workspaceSymbols.maxResults') || 30;
   }
   get functionSignatureStatusAlignment(): vscode.StatusBarAlignment {
     const alignment = this.config.get<'left' | 'right'>(
@@ -167,20 +185,6 @@ class StitchConfig {
     const maxLogs = this.config.get<number>('runView.maxLogs') ?? 10_000;
     return Math.max(100, Math.floor(maxLogs) || 0);
   }
-  get runCompilerDefault(): 'vm' | 'yyc' {
-    return (
-      this.config.get<string>('run.defaultCompiler') || 'vm'
-    ).toLowerCase() as 'vm' | 'yyc';
-  }
-  get runConfigDefault(): string | null {
-    return this.config.get<string>('run.defaultConfig') || null;
-  }
-  get reprocessOnTypeDelay(): number {
-    return this.config.get<number>('editing.reprocessOnTypeDelay') ?? 50;
-  }
-  get externalChangeDelay(): number {
-    return this.config.get<number>('editing.externalChangeDelay') ?? 100;
-  }
   /** 0 for no minimum */
   get minInitialSpriteWidth(): number {
     return this.config.get<number>('sprites.editor.minInitialWidth') ?? 128;
@@ -201,68 +205,17 @@ class StitchConfig {
   get spriteAutoImportOnStartup() {
     return this.config.get<boolean>('sprites.sources.watchOnStartup') ?? false;
   }
-  get includePrefabs(): boolean {
-    return this.config.get<boolean>('projects.includePrefabs') ?? false;
-  }
-  get gmlSpecPaths(): string[] {
-    return this.config.get<string[]>('gameMaker.gmlSpecPaths') || [];
-  }
-  /**
-   * A diagnostic level, if set in the user or workspace settings. (If not,
-   * the project's stitch.config.json or the server's default applies.)
-   */
-  protected diagnosticLevel(key: string): DiagnosticLevel | undefined {
-    const setting = this.config.inspect<string>(`diagnostics.${key}`);
-    const value =
-      setting?.workspaceFolderValue ??
-      setting?.workspaceValue ??
-      setting?.globalValue;
-    return ['error', 'warning', 'info', 'hint', 'off'].includes(value!)
-      ? (value as DiagnosticLevel)
-      : undefined;
-  }
   get enableGmlFormatting(): boolean {
     return this.config.get<boolean>('gml.format.enable') ?? true;
-  }
-  get gmlFormatPreset(): FormatPreset {
-    return this.config.get<string>('gml.format.preset') === 'standard'
-      ? 'standard'
-      : 'bscotch';
-  }
-  /** The language server's settings */
-  get serverSettings(): GmlServerSettings {
-    return {
-      diagnostics: {
-        suppressGroups: this.suppressDiagnosticsInGroups,
-        autoDeclaredGlobalsPrefixes: this.autoDeclaredGlobalsPrefixes,
-        // (Combined with the project's stitch.config.json by the server)
-        missingDocs: this.diagnosticLevel('missingDocs'),
-        mixedOperators: this.diagnosticLevel('mixedOperators'),
-        argumentEvaluationOrder: this.diagnosticLevel(
-          'argumentEvaluationOrder',
-        ),
-        argumentTypes: this.diagnosticLevel('argumentTypes'),
-        deprecated: this.diagnosticLevel('deprecated'),
-      },
-      format: { preset: this.gmlFormatPreset },
-      completion: {
-        ignoredPrefix: this.autocompleteIgnoredPrefix,
-        ranking: this.autocompleteRanking,
-      },
-      workspaceSymbols: {
-        includeInstanceVariables: this.symbolsIncludeInstanceVars,
-        includeLocalVariables: this.symbolsIncludeLocalVars,
-        maxResults: this.symbolsMaxSearchResults,
-      },
-      analysisDelay: this.reprocessOnTypeDelay,
-    };
-  }
-  get autoAssignGroups(): boolean {
-    return this.config.get<boolean>('groups.autoAssign') ?? true;
   }
   get openFoldersOnFilter() {
     return this.config.get<boolean>('assets.filters.openAllFolders') ?? false;
   }
 }
 
-export const stitchConfig = new StitchConfig();
+/** Options for `@bscotch/stitch-launcher`, from a Stitch config */
+export function launcherOptionsFor(config: StitchConfig): LauncherOptions {
+  return { ...config.launcher, logger: logger.withPrefix('LAUNCHER') };
+}
+
+export const stitchConfig = new VscodeSettings();

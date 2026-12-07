@@ -778,14 +778,18 @@ export class GameMakerTreeProvider
   }
 
   async suppressDiagnostics(where: GameMakerFolder) {
-    const suppressed = stitchConfig.suppressDiagnosticsInGroups;
+    // The setting takes precedence over the Stitch config files, so start
+    // from the groups already suppressed by either.
+    const suppressed = where.project?.config.diagnostics.suppressGroups ?? [];
     const path = where.path;
     if (suppressed.includes(path)) {
       return;
     }
-    suppressed.push(path);
-    // (The language server is sent the new settings)
-    await stitchConfig.config.update('diagnostics.suppressGroups', suppressed);
+    // (The project and its language server are sent the new settings)
+    await stitchConfig.config.update('diagnostics.suppressGroups', [
+      ...suppressed,
+      path,
+    ]);
   }
 
   protected async renameFolder(where: GameMakerFolder, newFolderName: string) {

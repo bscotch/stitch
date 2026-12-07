@@ -119,7 +119,7 @@ async function runIgorCommand(
           }
         },
       },
-      { logger: stderrLogger },
+      { ...project.config.launcher, logger: stderrLogger },
     );
   } catch (err) {
     throw await toCliError(err);

@@ -47,7 +47,8 @@ export async function startLanguageClient(
     projectDir: project.dir.absolute,
     ideVersion: project.ideVersion,
     runtimeVersion: project.config.runtimeVersion,
-    launcher: stitchConfig.launcherOptions,
+    searchPaths: project.config.gameMaker.gmlSpecPaths,
+    launcher: project.launcherOptions,
   });
   logger.info(
     specs.length
@@ -67,7 +68,7 @@ export async function startLanguageClient(
   const initializationOptions: GmlServerInitializationOptions = {
     yypPath: project.yypPath.absolute,
     specs,
-    settings: stitchConfig.serverSettings,
+    settings: stitchConfig.configOverrides,
   };
   outputChannel ||= vscode.window.createOutputChannel(
     'Stitch Language Server',
@@ -157,6 +158,6 @@ function showLoadProgress(client: LanguageClient, project: StitchProject) {
 /** Send updated settings to a project's language server */
 export function sendSettings(client: LanguageClient | undefined) {
   void client?.sendNotification('workspace/didChangeConfiguration', {
-    settings: stitchConfig.serverSettings,
+    settings: stitchConfig.configOverrides,
   });
 }

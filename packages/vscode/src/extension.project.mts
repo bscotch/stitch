@@ -15,14 +15,21 @@ import {
   type IgorShell,
   type InstalledRuntime,
   type InstallProgress,
+  type LauncherOptions,
   type RunningIde,
 } from '@bscotch/stitch-launcher';
+import {
+  igorCompilers,
+  stitchConfigFilename,
+  stitchLocalConfigFilename,
+  type IgorCompiler,
+} from '@bscotch/stitch-config';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import vscode from 'vscode';
 import type { LanguageClient } from 'vscode-languageclient/node';
 import { loudlyLogThrownAsync } from './assert.mjs';
-import { stitchConfig } from './config.mjs';
+import { launcherOptionsFor, stitchConfig } from './config.mjs';
 import { stitchEvents } from './events.mjs';
 import { GroupAutoAssigner } from './extension.groups.mjs';
 import {
@@ -78,7 +85,12 @@ export class StitchProject {
   }
 
   static async open(yypPath: string): Promise<StitchProject> {
-    return new StitchProject(await GameMakerProject.open(yypPath));
+    return new StitchProject(
+      await GameMakerProject.open(yypPath, {
+        // VSCode's settings take precedence over the Stitch config files
+        configOverrides: stitchConfig.configOverrides,
+      }),
+    );
   }
 
   get name(): string {
@@ -101,8 +113,14 @@ export class StitchProject {
     return this.gm.ideVersion;
   }
 
+  /** The Stitch config that applies to the project */
   get config() {
     return this.gm.config;
+  }
+
+  /** Options for `@bscotch/stitch-launcher`, from the project's config */
+  get launcherOptions(): LauncherOptions {
+    return launcherOptionsFor(this.config);
   }
 
   get configs(): string[] {
@@ -111,7 +129,11 @@ export class StitchProject {
 
   /** Make sure the Stitch config is up to date with what's on disk */
   async reloadConfig() {
-    await this.gm.reconcile([path.join(this.gm.dir, 'stitch.config.json')]);
+    await this.gm.reconcile(
+      [stitchConfigFilename, stitchLocalConfigFilename].map((name) =>
+        path.join(this.gm.dir, name),
+      ),
+    );
     return this.gm.config;
   }
 
@@ -150,7 +172,7 @@ export class StitchProject {
   async helpLink(name: string): Promise<string> {
     this.helpLinksFile ||= (async () => {
       try {
-        const launcher = stitchConfig.launcherOptions;
+        const launcher = this.launcherOptions;
         const ide =
           (await findIde(this.ideVersion, launcher)) ??
           (await listAvailableIdes(launcher))[0];
@@ -184,7 +206,7 @@ export class StitchProject {
    */
   async openInIde(): Promise<RunningIde | undefined> {
     stitchEvents.emit('open-project-start', this);
-    const options = stitchConfig.launcherOptions;
+    const options = this.launcherOptions;
     const ideVersion = this.ideVersion;
     // Includes what running games needs: the IDE doesn't explain why a
     // run fails when something's missing.
@@ -217,7 +239,7 @@ export class StitchProject {
           const running = await openProject(this.gm.yypPath, {
             ...options,
             ideVersion,
-            suppressUpdatePrompt: stitchConfig.disableGameMakerUpdatePrompt,
+            suppressUpdatePrompt: this.config.gameMaker.suppressUpdatePrompt,
           });
           progress.report({
             message: 'Opened! The window may take a few seconds to appear.',
@@ -245,7 +267,7 @@ export class StitchProject {
       try {
         const pids = await stopIgorRunner(
           this.yypPath.absolute,
-          stitchConfig.launcherOptions,
+          this.launcherOptions,
         );
         if (pids.length) logger.info(`Stopped game Runner(s): ${pids}`);
       } catch (err) {
@@ -260,7 +282,7 @@ export class StitchProject {
 
   async run(options?: {
     config?: string | null;
-    compiler?: 'yyc' | 'vm';
+    compiler?: IgorCompiler;
     clean?: boolean;
   }) {
     if (stitchConfig.killOthersOnRun && !options?.clean) {
@@ -271,13 +293,13 @@ export class StitchProject {
       options?.clean ? 'clean-project-start' : 'run-project-start',
       this,
     );
-    const config = options?.config ?? stitchConfig.runConfigDefault;
-    let compiler = options?.compiler ?? stitchConfig.runCompilerDefault;
-    if (['yyc', 'vm'].indexOf(compiler) === -1) {
-      compiler = stitchConfig.runCompilerDefault;
+    const config = options?.config ?? this.config.run.config;
+    let compiler = options?.compiler ?? this.config.run.compiler;
+    if (!igorCompilers.includes(compiler)) {
+      compiler = this.config.run.compiler;
     }
 
-    const launcher = stitchConfig.launcherOptions;
+    const launcher = this.launcherOptions;
     logger.info(`Looking for the runtime for GameMaker v${this.ideVersion}...`);
     let runtime: InstalledRuntime;
     try {

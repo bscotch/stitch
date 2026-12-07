@@ -81,7 +81,7 @@ export class GroupAutoAssigner {
 
   /** Update every asset */
   async updateAll(): Promise<number> {
-    if (!stitchConfig.autoAssignGroups) return 0;
+    if (!this.project.config.groups.autoAssign) return 0;
     return await this.update();
   }
 
@@ -97,7 +97,7 @@ export class GroupAutoAssigner {
   }
 
   protected add(asset: Asset) {
-    if (!stitchConfig.autoAssignGroups) return;
+    if (!this.project.config.groups.autoAssign) return;
     if (!asset.isKind('sprites') && !asset.isKind('sounds')) return;
     this.pending.add(asset);
     clearTimeout(this.timer);
@@ -105,7 +105,7 @@ export class GroupAutoAssigner {
       const assets = [...this.pending];
       this.pending.clear();
       // (The setting may have changed in the meantime)
-      if (assets.length && stitchConfig.autoAssignGroups) {
+      if (assets.length && this.project.config.groups.autoAssign) {
         void this.update(assets);
       }
     }, autoAssignDelay);
@@ -274,7 +274,7 @@ async function changeAssignment(
     void showErrorMessage(err as Error);
     return;
   }
-  if (stitchConfig.autoAssignGroups) {
+  if (project.config.groups.autoAssign) {
     await applyAll(project, [kind]);
     return;
   }

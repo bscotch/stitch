@@ -20,7 +20,7 @@ import { logger } from './log.mjs';
  */
 export async function findWorkspaceProjects(): Promise<vscode.Uri[]> {
   const found = await vscode.workspace.findFiles('**/*.yyp');
-  const includePrefabs = stitchConfig.includePrefabs;
+  const { includePrefabs } = stitchConfig.stitch.projects;
   const classified = classifyYypPaths(found.map((uri) => uri.fsPath));
   const loadable = found.filter((_, i) => {
     const kind = classified[i].kind;
@@ -80,6 +80,8 @@ export async function findGmlSpecs(options: {
   projectDir: string;
   ideVersion: string;
   runtimeVersion?: string;
+  /** The Stitch config's `gameMaker.gmlSpecPaths` */
+  searchPaths: string[];
   launcher: LauncherOptions;
 }): Promise<string[]> {
   const found = await findRuntimeGmlSpecs(
@@ -87,7 +89,7 @@ export async function findGmlSpecs(options: {
       projectDir: options.projectDir,
       ideVersion: options.ideVersion,
       runtimeVersion: options.runtimeVersion,
-      searchPaths: stitchConfig.gmlSpecPaths,
+      searchPaths: options.searchPaths,
     },
     options.launcher,
   );
