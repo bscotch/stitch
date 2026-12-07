@@ -1,5 +1,11 @@
 # Stitch Changelog
 
+## 2.9.1 (2026-12-07)
+
+### Fixes
+
+- Narrowed the list of wildcard-matched files watched by the LSP and VSCode. This prevents accidentally watching large numbers of unrelated files in cases where the user's other settings don't e.g. hide `.git` content from VSCode or when there are lots of other non-project files living within the game project.
+
 ## 2.9.0 (2026-12-07)
 
 ### Features

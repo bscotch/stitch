@@ -1,5 +1,11 @@
 # @bscotch/stitch-launcher Changelog
 
+## 3.4.1 (2026-12-07)
+
+### Fixes
+
+- The Launcher now properly errors out if it tries to run a project with a config that doesn't actually exist.
+
 ## 3.4.0 (2026-12-07)
 
 ### Features

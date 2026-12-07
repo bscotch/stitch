@@ -1,5 +1,11 @@
 # @bscotch/stitch Changelog
 
+## 12.3.1 (2026-12-07)
+
+### Fixes
+
+- The Stitch CLI was only reporting any config options that were being overridden, rather than the final config it used.
+
 ## 12.3.0 (2026-12-07)
 
 ### Features
