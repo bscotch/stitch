@@ -69,6 +69,10 @@ stitch check
 # (the whole project is still analyzed, we just get relevant things back)
 stitch check o_player Gameplay/Inventory
 stitch check --min-severity warning --rule deprecated=warning --max-warnings 0
+# Only the problems that are new since a git commit (here: uncommitted ones)
+stitch check --since HEAD
+# What one commit changed (ignoring what's on disk)
+stitch check --since abc123~1 --until abc123
 # Format every GML file in the project
 stitch format
 # Same targets as `check`, plus any .gml file
@@ -76,6 +80,11 @@ stitch format --check o_player Gameplay
 ```
 
 `check` takes asset names, asset-tree groups (which include everything in their subgroups) and paths to GML files. It prints problems as `file:line:column severity code: message`. It exits with 1 if there are errors (or more warnings than `--max-warnings`). Optional checks are turned on or set with `--rule <code>=<level>`, for `deprecated`, `argument-type`, `missing-docs`, `mixed-operators` and `argument-evaluation-order`. Settings in the `diagnostics` section of the project's `stitch.config.json` (the same ones the [language server](https://www.npmjs.com/package/@bscotch/gml-language-server) and Stitch for VSCode use) apply too: `--rule` overrides its levels, and `--suppress-group` and `--auto-declared-prefix` add to its lists.
+
+`check --since <ref>` reports only the problems that are new since a git commit (a branch, tag, hash, `HEAD~1`, ...), letting you narrow it to only things that have changed since you _made_ a change. The exit code, `--min-severity` and `--max-warnings` then only consider those. By default it compares that commit with what's currently on disk (including your uncommitted changes), but you can optionally specify another commit via `--until <ref>` to compare with that instead of current. There are some useful things to know about how this is approached:
+
+- Your _current_ Stitch Config is always used. So even if you're looking at diagnostics between two old commits your current config is what will be applied. This lets you decide what diagnostics you care about _now_ and prevents surprises caused by your other commits having different configs.
+- Commits are checked out as sparsely as possible (just code files) and into your system's temp folders, so they won't create any problems with what you're currently doing and will get cleaned up.
 
 ### Inspecting and changing a project
 
