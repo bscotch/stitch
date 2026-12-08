@@ -12,7 +12,7 @@
 	import CollisionSection from './CollisionSection.svelte';
 	import Frames from './Frames.svelte';
 	import { clampBounds, fullBounds, maskModes, maskTypes, sameBounds } from './mask.ts';
-	import { customOrigin } from './origin.ts';
+	import { customOrigin, type Pixel } from './origin.ts';
 	import OriginSection from './OriginSection.svelte';
 	import TextureSection from './TextureSection.svelte';
 	import Toolbar from './Toolbar.svelte';
@@ -36,6 +36,8 @@
 	let nextEdit = Date.now();
 	/** The mask while it's being dragged */
 	let draggedBounds = $state.raw<SpriteBounds>();
+	/** The sprite pixel that the pointer is over */
+	let hovered = $state.raw<Pixel>();
 
 	let open = $state<OpenSections>(
 		vscode.getState()?.open ?? { origin: true, texture: true, collision: false }
@@ -93,6 +95,7 @@
 		if (isOther || sprite?.frameUrls.join() !== updated.frameUrls.join()) {
 			draggedBounds = undefined;
 		}
+		if (isOther) hovered = undefined;
 		sprite = updated;
 	}
 
@@ -144,6 +147,7 @@
 			{sprite}
 			{properties}
 			{zoom}
+			{hovered}
 			canResetZoom={chosenZoom !== null}
 			onedit={edit}
 			onzoom={setZoom}
@@ -179,6 +183,7 @@
 						onorigin={(position) => edit({ ...position, origin: customOrigin })}
 						onmask={(dragged) => (draggedBounds = dragged)}
 						onmaskrelease={saveDraggedBounds}
+						onhover={(pixel) => (hovered = pixel)}
 					/>
 				</div>
 			</div>

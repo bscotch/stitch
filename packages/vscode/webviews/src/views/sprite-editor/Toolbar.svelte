@@ -3,12 +3,14 @@
 	import NumberField from '#lib/controls/NumberField.svelte';
 	import SelectField from '#lib/controls/SelectField.svelte';
 	import type { SpriteInfo, SpriteProperties } from '@local-vscode/shared';
+	import type { Pixel } from './origin.ts';
 	import { clampZoom, stepZoom } from './zoom.ts';
 
 	let {
 		sprite,
 		properties,
 		zoom,
+		hovered,
 		canResetZoom,
 		onedit,
 		onzoom,
@@ -17,12 +19,17 @@
 		sprite: SpriteInfo;
 		properties: SpriteProperties;
 		zoom: number;
+		/** The sprite pixel that the pointer is over, if any */
+		hovered?: Pixel;
 		canResetZoom: boolean;
 		onedit: (changes: Partial<SpriteProperties>) => void;
 		/** Null to reset it */
 		onzoom: (zoom: number | null) => void;
 		onreveal: () => void;
 	} = $props();
+
+	/** Reserve space for the largest coordinates, so that the toolbar doesn't shift around */
+	let coordinatesWidth = $derived(`${sprite.width - 1}, ${sprite.height - 1}`.length);
 
 	const speedTypes = [
 		{ value: '0', label: 'Frames per second' },
@@ -35,6 +42,13 @@
 		<h1>{sprite.name}</h1>
 		<span class="muted" title="Width × height">{sprite.width} × {sprite.height}</span>
 		<IconButton icon="list-tree" label="Reveal in Resource Tree" onclick={onreveal} />
+		<span
+			class="muted coordinates"
+			title="Pixel under the pointer (x, y)"
+			style:min-width="{coordinatesWidth}ch"
+		>
+			{#if hovered}{hovered.x}, {hovered.y}{/if}
+		</span>
 	</div>
 	<div class="group">
 		<NumberField
@@ -105,6 +119,9 @@
 	.muted {
 		flex: none;
 		color: var(--color-text-muted);
+	}
+	.coordinates {
+		font-variant-numeric: tabular-nums;
 	}
 	.actual {
 		padding: 3px 5px;

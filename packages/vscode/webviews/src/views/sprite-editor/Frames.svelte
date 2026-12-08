@@ -2,7 +2,13 @@
 	import type { SpriteBounds, SpriteInfo, SpriteProperties } from '@local-vscode/shared';
 	import MaskOverlay from './MaskOverlay.svelte';
 	import type { MaskType } from './mask.ts';
-	import { clampOrigin, originFromPoint, type Origin } from './origin.ts';
+	import {
+		clampOrigin,
+		originFromPoint,
+		pixelFromPoint,
+		type Origin,
+		type Pixel
+	} from './origin.ts';
 
 	let {
 		sprite,
@@ -12,7 +18,8 @@
 		moveOrigin,
 		onorigin,
 		onmask,
-		onmaskrelease
+		onmaskrelease,
+		onhover
 	}: {
 		sprite: SpriteInfo;
 		properties: SpriteProperties;
@@ -29,6 +36,8 @@
 		onorigin: (origin: Origin) => void;
 		onmask: (bounds: SpriteBounds) => void;
 		onmaskrelease: () => void;
+		/** The sprite pixel that the pointer is over, or undefined once it leaves the frames */
+		onhover?: (pixel: Pixel | undefined) => void;
 	} = $props();
 
 	let { width, height } = $derived(sprite);
@@ -44,6 +53,26 @@
 			sprite
 		);
 		if (origin.xorigin !== xorigin || origin.yorigin !== yorigin) onorigin(origin);
+	}
+
+	let hovered: Pixel | undefined;
+
+	function hover(event: PointerEvent & { currentTarget: HTMLElement }) {
+		// (While the pointer is captured, e.g. while dragging, this is the nearest pixel)
+		const pixel = pixelFromPoint(
+			{ x: event.clientX, y: event.clientY },
+			event.currentTarget.getBoundingClientRect(),
+			sprite
+		);
+		if (pixel.x === hovered?.x && pixel.y === hovered?.y) return;
+		hovered = pixel;
+		onhover?.(pixel);
+	}
+
+	function unhover() {
+		if (!hovered) return;
+		hovered = undefined;
+		onhover?.(undefined);
 	}
 
 	let drag: { x: number; y: number; origin: Origin } | undefined;
@@ -74,7 +103,11 @@
 		<li
 			class={{ 'sets-origin': moveOrigin === 'anywhere' }}
 			onpointerdown={setOrigin}
-			onpointermove={setOrigin}
+			onpointermove={(event) => {
+				hover(event);
+				setOrigin(event);
+			}}
+			onpointerleave={unhover}
 		>
 			<img src={url} alt="" draggable="false" style:aspect-ratio="{width} / {height}" />
 			{#if mask}

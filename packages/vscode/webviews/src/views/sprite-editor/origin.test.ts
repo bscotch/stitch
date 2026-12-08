@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { customOrigin, findOriginPreset, originFromPoint, originPresets } from './origin.ts';
+import {
+	customOrigin,
+	findOriginPreset,
+	originFromPoint,
+	originPresets,
+	pixelFromPoint
+} from './origin.ts';
 
 describe('sprite origins', () => {
 	const sprite = { width: 50, height: 20 };
@@ -15,6 +21,18 @@ describe('sprite origins', () => {
 			assert.deepEqual(at(49.5, 19.5), { xorigin: 49, yorigin: 19 });
 			// Outside of the image
 			assert.deepEqual(at(-5, 100), { xorigin: 0, yorigin: 19 });
+		}
+	});
+
+	it('use the same pixels as hovering', () => {
+		const image = { left: 100, top: 10, width: 50 * 3.7, height: 20 * 3.7 };
+		for (const point of [
+			{ x: 101, y: 11 },
+			{ x: 190.3, y: 50.9 },
+			{ x: 90, y: 500 }
+		]) {
+			const { x, y } = pixelFromPoint(point, image, sprite);
+			assert.deepEqual(originFromPoint(point, image, sprite), { xorigin: x, yorigin: y });
 		}
 	});
 
