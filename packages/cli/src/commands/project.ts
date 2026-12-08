@@ -3,6 +3,7 @@
  * `stitch assets`, `stitch events`, `stitch create ...` and
  * `stitch object ...`. (See `organize.ts` for deleting and moving assets.)
  */
+import { cliName } from '../cliName.ts';
 import {
   GameMakerProjectError,
   objectEvents,
@@ -336,11 +337,11 @@ const symbol: Command = {
     ...specOption,
   },
   examples: [
-    'stitch symbol o_player',
-    'stitch symbol Inventory array_push',
-    'stitch symbol o_player.hp Direction.up',
-    'stitch symbol o_player.hp --refs',
-    'stitch symbol scr_damage --refs --json',
+    `${cliName} symbol o_player`,
+    `${cliName} symbol Inventory array_push`,
+    `${cliName} symbol o_player.hp Direction.up`,
+    `${cliName} symbol o_player.hp --refs`,
+    `${cliName} symbol scr_damage --refs --json`,
   ],
   async run({ positionals, values }) {
     if (!positionals.length) throw new CliError('Give the names to describe.');
@@ -433,7 +434,10 @@ const assets: Command = {
     ...jsonOption,
     ...projectOption,
   },
-  examples: ['stitch assets --kind objects', 'stitch assets --folder UI'],
+  examples: [
+    `${cliName} assets --kind objects`,
+    `${cliName} assets --folder UI`,
+  ],
   async run({ values }) {
     const project = await openProject(projectValue(values));
     let list: Asset[] = project.listAssets(
@@ -520,7 +524,7 @@ const createScript: Command = {
   description:
     'The asset path is the folder in the asset tree, then the name: `Folder/Sub/scr_name`. Missing folders are created.',
   options: { ...jsonOption, ...projectOption },
-  examples: ['stitch create script Systems/Inventory/Inventory'],
+  examples: [`${cliName} create script Systems/Inventory/Inventory`],
   async run({ positionals, values }) {
     const [assetPath] = positionals;
     if (!assetPath) throw new CliError('Give the asset path of the script.');
@@ -555,14 +559,13 @@ const createObject: Command = {
       type: 'string',
       multiple: true,
       placeholder: '<event>',
-      description:
-        'Another event to add, by label (`Step`) or file name (`Step_0`) (repeatable). See `stitch events`.',
+      description: `Another event to add, by label (\`Step\`) or file name (\`Step_0\`) (repeatable). See \`${cliName} events\`.`,
     },
     ...jsonOption,
     ...projectOption,
   },
   examples: [
-    'stitch create object Enemies/o_bat --parent o_enemy --event Step --event "Draw GUI"',
+    `${cliName} create object Enemies/o_bat --parent o_enemy --event Step --event "Draw GUI"`,
   ],
   async run({ positionals, values }) {
     const [assetPath] = positionals;
@@ -649,14 +652,14 @@ function createFromFile(
 const createSprite = createFromFile(
   'sprite',
   'a PNG image',
-  'stitch create sprite Enemies/sp_bat --from art/bat.png',
+  `${cliName} create sprite Enemies/sp_bat --from art/bat.png`,
   (project, assetPath, file) => project.createSprite(assetPath, file),
 );
 
 const createSound = createFromFile(
   'sound',
   'an audio file',
-  'stitch create sound Audio/snd_jump --from audio/jump.wav',
+  `${cliName} create sound Audio/snd_jump --from audio/jump.wav`,
   (project, assetPath, file) => project.createSound(assetPath, file),
 );
 
@@ -667,7 +670,7 @@ const createRoom: Command = {
     'Create an empty room (last in the room order), and print its files.',
   description: assetPathDescription,
   options: { ...jsonOption, ...projectOption },
-  examples: ['stitch create room Levels/rm_level_2'],
+  examples: [`${cliName} create room Levels/rm_level_2`],
   async run({ positionals, values }) {
     const [assetPath] = positionals;
     if (!assetPath) throw new CliError('Give the asset path of the room.');
@@ -688,7 +691,7 @@ const createShader: Command = {
     "Create a shader with GameMaker's default (pass-through) vertex and fragment shaders, and print its files.",
   description: assetPathDescription,
   options: { ...jsonOption, ...projectOption },
-  examples: ['stitch create shader Shaders/sh_outline'],
+  examples: [`${cliName} create shader Shaders/sh_outline`],
   async run({ positionals, values }) {
     const [assetPath] = positionals;
     if (!assetPath) throw new CliError('Give the asset path of the shader.');
@@ -706,10 +709,9 @@ const addEvent: Command = {
   name: 'object add-event',
   args: '<object> <events...>',
   summary: 'Add events to an object, and print their files.',
-  description:
-    'Events are given by label (`Step`, `Draw GUI`, `Alarm 0`, `Collision (o_wall)`) or file name (`Step_0`, `Collision_o_wall`). See `stitch events`. Events the object already has are left as they are.',
+  description: `Events are given by label (\`Step\`, \`Draw GUI\`, \`Alarm 0\`, \`Collision (o_wall)\`) or file name (\`Step_0\`, \`Collision_o_wall\`). See \`${cliName} events\`. Events the object already has are left as they are.`,
   options: { ...jsonOption, ...projectOption },
-  examples: ['stitch object add-event o_player Step "Draw GUI"'],
+  examples: [`${cliName} object add-event o_player Step "Draw GUI"`],
   async run({ positionals, values }) {
     const [object, ...eventNames] = positionals;
     if (!object || !eventNames.length) {
@@ -730,7 +732,7 @@ const setParent: Command = {
   args: '<object> [<parent>]',
   summary: "Set an object's parent (or remove it, if no parent is given).",
   options: { ...projectOption },
-  examples: ['stitch object set-parent o_bat o_enemy'],
+  examples: [`${cliName} object set-parent o_bat o_enemy`],
   async run({ positionals, values }) {
     const [object, parent] = positionals;
     if (!object) throw new CliError('Give the object.');
@@ -744,10 +746,9 @@ const removeEvent: Command = {
   name: 'object remove-event',
   args: '<object> <events...>',
   summary: 'Remove events from an object, deleting their files.',
-  description:
-    'Events are given by label (`Step`, `Draw GUI`, `Collision (o_wall)`) or file name (`Step_0`, `Collision_o_wall`). See `stitch events`.',
+  description: `Events are given by label (\`Step\`, \`Draw GUI\`, \`Collision (o_wall)\`) or file name (\`Step_0\`, \`Collision_o_wall\`). See \`${cliName} events\`.`,
   options: { ...projectOption },
-  examples: ['stitch object remove-event o_player "Alarm 0" Draw_64'],
+  examples: [`${cliName} object remove-event o_player "Alarm 0" Draw_64`],
   async run({ positionals, values }) {
     const [object, ...eventNames] = positionals;
     if (!object || !eventNames.length) {
@@ -774,7 +775,7 @@ const setSprite: Command = {
   args: '<object> [<sprite>]',
   summary: "Set an object's sprite (or remove it, if no sprite is given).",
   options: { ...projectOption },
-  examples: ['stitch object set-sprite o_bat sp_bat'],
+  examples: [`${cliName} object set-sprite o_bat sp_bat`],
   async run({ positionals, values }) {
     const [object, sprite] = positionals;
     if (!object) throw new CliError('Give the object.');

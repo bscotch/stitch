@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { before, describe, it } from 'node:test';
-import { copySampleProject, stitch } from './test.lib.ts';
+import { copySampleProject, stitch, stitchWithEnv } from './test.lib.ts';
 
 describe('stitch CLI', function () {
   let dir: string;
@@ -16,10 +16,24 @@ describe('stitch CLI', function () {
     const run = await stitch(dir, '--help');
     assert.equal(run.code, 0);
     assert.match(run.stdout, /docs search/);
+    assert.match(run.stdout, /^Usage: stitch <command>/m);
     const sub = await stitch(dir, 'check', '--help');
     assert.match(sub.stdout, /--min-severity/);
+    assert.match(sub.stdout, /^ {2}stitch check o_player/m);
     const bad = await stitch(dir, 'check', '--nope');
     assert.equal(bad.code, 1);
+  });
+
+  it('names itself from STITCH_CLI_NAME', async function () {
+    const env = { STITCH_CLI_NAME: 'stitch-plugin' };
+    const run = await stitchWithEnv(dir, env, '--help');
+    assert.equal(run.code, 0);
+    assert.match(run.stdout, /^Usage: stitch-plugin <command>/m);
+    assert.match(run.stdout, /`stitch-plugin <command> --help`/);
+    const sub = await stitchWithEnv(dir, env, 'check', '--help');
+    assert.match(sub.stdout, /^Usage: stitch-plugin check/m);
+    assert.match(sub.stdout, /^ {2}stitch-plugin check o_player/m);
+    assert.doesNotMatch(sub.stdout, /\bstitch check/);
   });
 
   it('searches and shows built-ins', async function () {

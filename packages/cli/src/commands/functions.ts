@@ -2,6 +2,7 @@
  * `stitch functions`: find a project's functions and constructors (and
  * built-ins) by name and by the types they take and return.
  */
+import { cliName } from '../cliName.ts';
 import { ProjectSession } from '@bscotch/gml-language-server';
 import { globToRegex, type SymbolEntry } from '@bscotch/gml-parser';
 import {
@@ -99,9 +100,9 @@ const functions: Command = {
     ...specOption,
   },
   examples: [
-    'stitch functions --takes Asset.GMSprite',
-    'stitch functions --returns Struct.Inventory --project-only',
-    'stitch functions "inventory_*" --takes Real',
+    `${cliName} functions --takes Asset.GMSprite`,
+    `${cliName} functions --returns Struct.Inventory --project-only`,
+    `${cliName} functions "inventory_*" --takes Real`,
   ],
   async run({ positionals, values }) {
     const name = positionals.join(' ').trim();

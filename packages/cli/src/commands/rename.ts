@@ -2,6 +2,7 @@
  * `stitch rename`: rename an asset or a symbol declared in code, along with
  * every reference to it.
  */
+import { cliName } from '../cliName.ts';
 import {
   ProjectSession,
   RenameError,
@@ -234,10 +235,10 @@ const rename: Command = {
     ...specOption,
   },
   examples: [
-    'stitch rename o_enemy o_foe',
-    'stitch rename take_damage apply_damage',
-    'stitch rename o_player.hp health',
-    'stitch rename i index --in scripts/Inventory/Inventory.gml:42',
+    `${cliName} rename o_enemy o_foe`,
+    `${cliName} rename take_damage apply_damage`,
+    `${cliName} rename o_player.hp health`,
+    `${cliName} rename i index --in scripts/Inventory/Inventory.gml:42`,
   ],
   async run({ positionals, values }) {
     const [name, newName] = positionals;

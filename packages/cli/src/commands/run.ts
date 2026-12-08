@@ -3,6 +3,7 @@
  * reporting compile and runtime errors with the files and lines they're at.
  * (The work is done by `@bscotch/stitch-launcher`.)
  */
+import { cliName } from '../cliName.ts';
 import { GameMakerProject } from '@bscotch/gamemaker-project';
 import {
   formatIgorRunReport,
@@ -153,7 +154,7 @@ const build: Command = {
     'is not installed).',
   ].join('\n'),
   options: { ...buildOptionSpecs, ...outputOptions },
-  examples: ['stitch build', 'stitch build --compiler yyc --json'],
+  examples: [`${cliName} build`, `${cliName} build --compiler yyc --json`],
   run: (args) => runIgorCommand('Compile', args),
 };
 
@@ -181,9 +182,9 @@ const run: Command = {
     ...outputOptions,
   },
   examples: [
-    'stitch run',
-    'stitch run --timeout 30',
-    'stitch run --timeout 20 --quiet --json',
+    `${cliName} run`,
+    `${cliName} run --timeout 30`,
+    `${cliName} run --timeout 20 --quiet --json`,
   ],
   run: (args) => runIgorCommand('Run', args),
 };

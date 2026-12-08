@@ -2,6 +2,7 @@
  * `stitch check`: report problems in a project's GML, the same ones the
  * editor shows.
  */
+import { cliName } from '../cliName.ts';
 import {
   ProjectSession,
   sessionDiagnostics,
@@ -212,10 +213,10 @@ export const checkCommand: Command = {
     ...specOption,
   },
   examples: [
-    'stitch check',
-    'stitch check o_player Gameplay/Inventory',
-    'stitch check o_player --min-severity warning',
-    'stitch check --rule deprecated=warning --max-warnings 0',
+    `${cliName} check`,
+    `${cliName} check o_player Gameplay/Inventory`,
+    `${cliName} check o_player --min-severity warning`,
+    `${cliName} check --rule deprecated=warning --max-warnings 0`,
   ],
   async run({ positionals, values }) {
     const minSeverity = (values['min-severity'] as string) ?? 'hint';

@@ -2,6 +2,7 @@
  * `stitch docs ...`: look up GameMaker's built-in functions, variables,
  * constants, enums and structs.
  */
+import { cliName } from '../cliName.ts';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -86,12 +87,12 @@ const search: Command = {
     ...specOption,
   },
   examples: [
-    'stitch docs search sort array',
-    'stitch docs search "string_*"',
-    'stitch docs search --kind constant blend mode',
-    'stitch docs search --takes Array',
-    'stitch docs search --returns Asset.GMSprite',
-    'stitch docs search --takes "Id.Ds*" copy',
+    `${cliName} docs search sort array`,
+    `${cliName} docs search "string_*"`,
+    `${cliName} docs search --kind constant blend mode`,
+    `${cliName} docs search --takes Array`,
+    `${cliName} docs search --returns Asset.GMSprite`,
+    `${cliName} docs search --takes "Id.Ds*" copy`,
   ],
   async run({ positionals, values }) {
     const query = positionals.join(' ');
@@ -145,7 +146,7 @@ const show: Command = {
   args: '<names...>',
   summary: 'Show the full documentation of built-ins, by name.',
   options: { ...jsonOption, ...projectOption, ...specOption },
-  examples: ['stitch docs show array_sort instance_create_layer'],
+  examples: [`${cliName} docs show array_sort instance_create_layer`],
   async run({ positionals, values }) {
     if (!positionals.length) throw new CliError('Give the names to show.');
     const { entries } = await loadEntries(specValues(values));
@@ -199,7 +200,7 @@ const exportCommand: Command = {
     'Files from an earlier export are replaced.',
   ].join('\n'),
   options: { ...projectOption, ...specOption },
-  examples: ['stitch docs export docs/gml-reference'],
+  examples: [`${cliName} docs export docs/gml-reference`],
   async run({ positionals, values }) {
     const [dir] = positionals;
     if (!dir) throw new CliError('Give the folder to export to.');

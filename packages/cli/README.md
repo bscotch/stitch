@@ -187,6 +187,15 @@ stitch lsp
 
 This runs [`@bscotch/gml-language-server`](https://www.npmjs.com/package/@bscotch/gml-language-server) over stdio. Clients don't need to pass any initialization options: the server finds the project from the workspace folder and the built-ins from the project's runtime. It watches the project's files itself if the client doesn't.
 
+## Bundling the CLI in another tool
+
+A tool that ships its own copy of the CLI can run it under another name, so that a global `stitch` install doesn't take precedence. Set the `STITCH_CLI_NAME` environment variable to that name, and the CLI's help, examples, and hints (and the files `docs export` writes) will use it in place of `stitch`. For example, a `stitch-plugin` wrapper script:
+
+```sh
+#!/bin/sh
+STITCH_CLI_NAME=stitch-plugin exec node "/path/to/node_modules/@bscotch/stitch/dist/cli.js" "$@"
+```
+
 ## API
 
 The functions behind the commands are exported too: `checkProject()`, `loadSpecs()`, `renderReference()`, and more. The built-in reference itself (`referenceEntries()`, `searchReference()`, ...) comes from [`@bscotch/gml-parser`](https://www.npmjs.com/package/@bscotch/gml-parser).

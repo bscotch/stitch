@@ -2,6 +2,7 @@
  * Commands that delete and move assets and folders: `stitch delete`,
  * `stitch move` and `stitch folder ...`.
  */
+import { cliName } from '../cliName.ts';
 import {
   GameMakerProjectError,
   planDeletion,
@@ -159,8 +160,8 @@ const deleteCommand: Command = {
     ...specOption,
   },
   examples: [
-    'stitch delete o_old_enemy sp_old_enemy --dry-run',
-    'stitch delete --folder Prototypes/Unused',
+    `${cliName} delete o_old_enemy sp_old_enemy --dry-run`,
+    `${cliName} delete --folder Prototypes/Unused`,
   ],
   async run({ positionals, values }) {
     const folderArgs = (values.folder as string[] | undefined) ?? [];
@@ -271,7 +272,7 @@ const move: Command = {
   args: '<assets...> <folder>',
   summary: 'Move assets to an asset-tree folder (created if needed).',
   options: { ...projectOption },
-  examples: ['stitch move o_bat o_rat Enemies/Small'],
+  examples: [`${cliName} move o_bat o_rat Enemies/Small`],
   async run({ positionals, values }) {
     const folder = positionals.at(-1);
     const names = positionals.slice(0, -1);
@@ -293,7 +294,7 @@ const folderCreate: Command = {
   args: '<path>',
   summary: 'Create an asset-tree folder (and any missing parent folders).',
   options: { ...projectOption },
-  examples: ['stitch folder create Gameplay/Enemies'],
+  examples: [`${cliName} folder create Gameplay/Enemies`],
   async run({ positionals, values }) {
     const [folder] = positionals;
     if (!folder) throw new CliError('Give the folder to create.');
@@ -308,12 +309,11 @@ const folderRename: Command = {
   args: '<from> <to>',
   summary:
     'Rename or move an asset-tree folder, with its subfolders and assets.',
-  description:
-    'Give the whole new path: `stitch folder rename Enemies Gameplay/Enemies` moves `Enemies` into `Gameplay`. If the new folder already exists, the two are merged. Texture and audio group assignments in stitch.config.json follow the folder.',
+  description: `Give the whole new path: \`${cliName} folder rename Enemies Gameplay/Enemies\` moves \`Enemies\` into \`Gameplay\`. If the new folder already exists, the two are merged. Texture and audio group assignments in stitch.config.json follow the folder.`,
   options: { ...jsonOption, ...projectOption },
   examples: [
-    'stitch folder rename Enemies Foes',
-    'stitch folder rename Enemies Gameplay/Enemies',
+    `${cliName} folder rename Enemies Foes`,
+    `${cliName} folder rename Enemies Gameplay/Enemies`,
   ],
   async run({ positionals, values }) {
     const [from, to] = positionals;
@@ -344,10 +344,9 @@ const folderDelete: Command = {
   name: 'folder delete',
   args: '<path>',
   summary: 'Delete an empty asset-tree folder (and its empty subfolders).',
-  description:
-    'To delete a folder along with its assets, use `stitch delete --folder <path>`.',
+  description: `To delete a folder along with its assets, use \`${cliName} delete --folder <path>\`.`,
   options: { ...projectOption },
-  examples: ['stitch folder delete Old/Empty'],
+  examples: [`${cliName} folder delete Old/Empty`],
   async run({ positionals, values }) {
     const [folder] = positionals;
     if (!folder) throw new CliError('Give the folder to delete.');
@@ -356,7 +355,7 @@ const folderDelete: Command = {
       const assets = project.listAssetsInFolder(found, { recursive: true });
       if (assets.length) {
         throw new CliError(
-          `"${found}" contains ${assets.length} asset${assets.length === 1 ? '' : 's'}. To delete them too, use \`stitch delete --folder "${found}"\`.`,
+          `"${found}" contains ${assets.length} asset${assets.length === 1 ? '' : 's'}. To delete them too, use \`${cliName} delete --folder "${found}"\`.`,
         );
       }
       await project.deleteFolder(found);

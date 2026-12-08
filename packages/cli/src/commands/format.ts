@@ -1,6 +1,7 @@
 /**
  * `stitch format`: format GML files with `@bscotch/gml-formatter`.
  */
+import { cliName } from '../cliName.ts';
 import { formatGml, GmlFormatError } from '@bscotch/gml-formatter';
 import { listSourceFiles } from '@bscotch/gml-parser';
 import {
@@ -95,10 +96,10 @@ export const formatCommand: Command = {
     ...projectOption,
   },
   examples: [
-    'stitch format',
-    'stitch format o_player',
-    'stitch format --check Gameplay/Inventory',
-    'stitch format path/to/file.gml',
+    `${cliName} format`,
+    `${cliName} format o_player`,
+    `${cliName} format --check Gameplay/Inventory`,
+    `${cliName} format path/to/file.gml`,
   ],
   async run({ positionals, values }) {
     const projectOptions = { project: values.project as string | undefined };

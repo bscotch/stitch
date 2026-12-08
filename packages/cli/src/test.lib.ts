@@ -19,12 +19,21 @@ export interface Run {
 }
 
 /** Run the CLI in a folder */
-export async function stitch(cwd: string, ...args: string[]): Promise<Run> {
+export function stitch(cwd: string, ...args: string[]): Promise<Run> {
+  return stitchWithEnv(cwd, {}, ...args);
+}
+
+/** Run the CLI in a folder, with extra environment variables */
+export async function stitchWithEnv(
+  cwd: string,
+  env: Record<string, string>,
+  ...args: string[]
+): Promise<Run> {
   try {
     const { stdout, stderr } = await promisify(execFile)(
       process.execPath,
       [cliPath, ...args],
-      { cwd },
+      { cwd, env: { ...process.env, ...env } },
     );
     return { code: 0, stdout, stderr };
   } catch (err) {
