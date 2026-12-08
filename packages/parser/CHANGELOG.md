@@ -1,5 +1,11 @@
 # @bscotch/gml-parser Changelog
 
+## 3.3.1 (2026-12-08)
+
+### Fixes
+
+- For GameMaker extensions, functions can take pointers where they document taking a string, which was causing Stitch to incorrectly diagnose pointer-type arguments as type errors. Stitch now accepts pointers *or* strings for extension functions. This should dramatically cut down on false errors in diagnostics from extensions.
+
 ## 3.3.0 (2026-12-08)
 
 ### Features
