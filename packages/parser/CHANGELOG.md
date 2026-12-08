@@ -1,5 +1,11 @@
 # @bscotch/gml-parser Changelog
 
+## 3.2.2 (2026-12-08)
+
+### Fixes
+
+- GameMaker's own spec incorrectly list the `visible` and `path_index` variables as globals rather than as instance variables, causing Stitch to flag them as "undeclared". Stitch now has a list of overrides we can add to to resolve this kind of docs error and includes those two variables in it.
+
 ## 3.2.1 (2026-12-07)
 
 ### Fixes
