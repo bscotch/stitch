@@ -1,5 +1,11 @@
 # @bscotch/stitch Changelog
 
+## 12.4.0 (2026-12-08)
+
+### Features
+
+- The Stitch CLI now allows you to override its name via the `STITCH_CLI_NAME` environment variable, so that its help content and exports will use that name instead of `stitch`. This would allow you to have multiple versions of Stitch with different aliases or bundle Stitch CLI with other tools without worrying about a global install clashing with it.
+
 ## 12.3.1 (2026-12-07)
 
 ### Fixes
