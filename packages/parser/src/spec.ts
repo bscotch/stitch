@@ -92,6 +92,12 @@ const functionSchema = z
     })),
   }));
 
+/**
+ * Variables that GameMaker's spec wrongly flags as global (`Instance="false"`),
+ * though every instance has its own.
+ */
+const misflaggedInstanceVariables = new Set(['visible', 'path_index']);
+
 const variableSchema = z
   .strictObject({
     _: z.string().optional(),
@@ -114,7 +120,7 @@ const variableSchema = z
     deprecated: v.$.Deprecated,
     readable: v.$.Get,
     writable: v.$.Set,
-    instance: v.$.Instance,
+    instance: v.$.Instance || misflaggedInstanceVariables.has(v.$.Name),
     featureFlag: v.$.FeatureFlag,
     locale: v.$.Locale,
   }));

@@ -123,6 +123,20 @@ describe('Semantics', function () {
         p.declaration('objects/o_x/Create_0', 'hp'),
       );
     });
+
+    it('finds built-ins that the spec misflags as global on other instances', async function () {
+      // GameMaker's spec has `visible` and `path_index` as `Instance="false"`
+      const p = await analyzeFiles({
+        'objects/o_player/Create_0': 'hp = 1;',
+        'objects/o_hand/Create_0':
+          '/// @type {Asset.GMObject.o_player}\nplayer = noone;\nvisible = player.visible;\nvar p = player.path_index;',
+      });
+      const file = 'objects/o_hand/Create_0';
+      assert.equal(p.symbolAt(file, 'player.visible')?.id, 'instance/visible');
+      assert.equal(p.symbolAt(file, 'visible =')?.id, 'instance/visible');
+      assert.equal(p.symbolAt(file, 'player.path_index')?.id, 'instance/path_index');
+      assert.deepEqual(codes(p, file), []);
+    });
   });
 
   describe('object variables from the object editor', function () {
