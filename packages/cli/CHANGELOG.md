@@ -1,5 +1,11 @@
 # @bscotch/stitch Changelog
 
+## 12.5.0 (2026-12-08)
+
+### Features
+
+- The `stitch check` CLI command now supports providing a `--since <rev>` option to limit to diagnostics that are *new* since that commit. This lets you focus on diagnostics related to recent changes you've made. You can also optionally specify an `--until <rev>` option to look for new diagnostics between two commits.
+
 ## 12.4.0 (2026-12-08)
 
 ### Features

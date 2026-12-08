@@ -1,5 +1,11 @@
 # @bscotch/gml-language-server Changelog
 
+## 2.1.0 (2026-12-08)
+
+### Features
+
+- Extension symbols flagged as "hidden" are no longer skipped entirely during code analysis. Instead they are processed just like any other symbol, but are flagged as "hidden" so that they aren't e.g. included in autocomplete lists. For projects with extensions making use of "hidden" symbols this will cut out a substantial amount of diagnostic noise!
+
 ## 2.0.1 (2026-12-07)
 
 ### Fixes

@@ -1,5 +1,11 @@
 # Stitch Changelog
 
+## 2.10.0 (2026-12-08)
+
+### Features
+
+- When hovering over frames in the Sprite Viewer you'll now see live-updated coordinates of your hover position. This lets you get the coordinate position of some pixel without having to click (which sets the origin).
+
 ## 2.9.1 (2026-12-07)
 
 ### Fixes
