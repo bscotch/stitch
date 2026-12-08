@@ -330,6 +330,11 @@ describe('GmlLanguageServer', function () {
 
     const symbols = await complete('\nglob', 5);
     assert.ok(symbols?.some((i) => i.label === 'global_function'));
+    // Hidden extension members are callable, but not offered (as in GameMaker)
+    const ext = await complete('\nglob', 1);
+    assert.ok(ext?.some((i) => i.label === 'ext_visible_function'));
+    assert.ok(!ext?.some((i) => i.label === 'ext_hidden_function'));
+    assert.ok(!ext?.some((i) => i.label === 'EXT_HIDDEN_CONSTANT'));
     assert.ok(symbols?.some((i) => i.label === 'GLOBAL_SCRIPT_VAR'));
     for (const name of ['o_child1', 'sp_new', 'Room1', 'audiogroup_default']) {
       const asset = symbols?.find((i) => i.label === name);

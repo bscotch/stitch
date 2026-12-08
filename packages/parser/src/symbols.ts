@@ -61,6 +61,8 @@ export interface SymbolEntry {
   static?: boolean;
   optional?: boolean;
   deprecated?: boolean;
+  /** Not offered in completions (e.g. extension members marked hidden) */
+  hidden?: boolean;
   mixin?: boolean;
   writable: boolean;
   /** For assets, their kind (`objects`, `sprites`, ...) */

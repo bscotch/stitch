@@ -603,7 +603,7 @@ export function completions(
   };
   const items: CompletionItem[] = [];
   for (const symbol of symbols) {
-    if (!symbol.name) continue;
+    if (!symbol.name || symbol.hidden) continue;
     if (
       ignoredPrefix &&
       symbol.name.startsWith(ignoredPrefix) &&

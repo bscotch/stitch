@@ -96,8 +96,8 @@ export function projectInfo(project: GameMakerProject): ProjectInfo {
     };
     for (const file of yy.files ?? []) {
       extensions.push({
-        constants: (file.constants ?? []).filter((c) => !c.hidden),
-        functions: (file.functions ?? []).filter((f) => !f.hidden),
+        constants: file.constants ?? [],
+        functions: file.functions ?? [],
       });
     }
   }

@@ -51,9 +51,12 @@ export interface ObjectVariableInfo {
   file: string;
 }
 
-/** Functions and constants provided by extensions */
+/**
+ * Functions and constants provided by extensions. Members marked `hidden`
+ * are still callable, and are only left out of completions (as in GameMaker).
+ */
 export interface ExtensionInfo {
-  constants: { name: string; value: string }[];
+  constants: { name: string; value: string; hidden?: boolean }[];
   functions: {
     name: string;
     externalName: string;
@@ -61,6 +64,7 @@ export interface ExtensionInfo {
     args: number[];
     returnType: number;
     help?: string;
+    hidden?: boolean;
   }[];
 }
 

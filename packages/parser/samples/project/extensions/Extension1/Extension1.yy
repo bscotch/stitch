@@ -15,7 +15,14 @@
   "description":"",
   "exportToGame":true,
   "extensionVersion":"0.0.1",
-  "files":[],
+  "files":[
+    {"$GMExtensionFile":"v1","%Name":"Extension1.ext","constants":[
+        {"$GMExtensionConstant":"","%Name":"EXT_HIDDEN_CONSTANT","hidden":true,"name":"EXT_HIDDEN_CONSTANT","resourceType":"GMExtensionConstant","resourceVersion":"2.0","value":"7",},
+      ],"copyToTargets":-1,"filename":"Extension1.ext","final":"","functions":[
+        {"$GMExtensionFunction":"","%Name":"ext_visible_function","argCount":1,"args":[2,],"documentation":"","externalName":"ext_visible_function","help":"ext_visible_function(x)","hidden":false,"kind":4,"name":"ext_visible_function","resourceType":"GMExtensionFunction","resourceVersion":"2.0","returnType":2,},
+        {"$GMExtensionFunction":"","%Name":"ext_hidden_function","argCount":1,"args":[1,],"documentation":"","externalName":"ext_hidden_function","help":"ext_hidden_function(s)","hidden":true,"kind":4,"name":"ext_hidden_function","resourceType":"GMExtensionFunction","resourceVersion":"2.0","returnType":1,},
+      ],"init":"","kind":4,"name":"Extension1.ext","origname":"","ProxyFiles":[],"resourceType":"GMExtensionFile","resourceVersion":"2.0","uncompress":false,"usesRunnerInterface":false,},
+  ],
   "gradleinject":"",
   "hasConvertedCodeInjection":true,
   "helpfile":"",

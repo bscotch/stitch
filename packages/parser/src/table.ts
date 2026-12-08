@@ -678,6 +678,7 @@ export class ProjectTable {
         global: true,
         writable: false,
         native: 'Extension',
+        hidden: constant.hidden || undefined,
       });
       global.members.set(constant.name, id);
     }
@@ -722,6 +723,7 @@ export class ProjectTable {
         global: true,
         writable: false,
         native: 'Extension',
+        hidden: func.hidden || undefined,
       });
       global.members.set(func.name, id);
     }
