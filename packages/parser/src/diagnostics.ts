@@ -173,6 +173,14 @@ export function fileDiagnostics(
         const param = table.getSymbol(fn.params[arg.idx]);
         if (!param || !arg.types?.length || !arg.hasExpression) continue;
         if (isAssignable(arg.types, param.type)) continue;
+        // GameMaker passes buffer addresses to native extensions through
+        // their string arguments
+        if (
+          param.native === 'Extension' &&
+          param.type.some((t) => t.kind === 'String') &&
+          arg.types.some((t) => t.kind === 'Pointer')
+        )
+          continue;
         diagnostics.push({
           code: 'argument-type',
           severity: argumentTypes,

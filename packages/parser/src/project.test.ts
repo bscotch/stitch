@@ -45,11 +45,25 @@ describe('analyzeProject', function () {
       'var visible = ext_visible_function(1);',
       'var hidden = ext_hidden_function("a");',
       'var constant = EXT_HIDDEN_CONSTANT;',
+      'var with_pointer = ext_hidden_function(buffer_get_address(buffer_create(1, buffer_fixed, 1)));',
+      'var with_number = ext_hidden_function(1);',
     ].join('\n');
     analyzer.setFile(original.file, text);
     analyzer.analyze();
 
-    const messages = fileDiagnostics(analyzer, fileId).map((d) => d.message);
+    const diagnostics = fileDiagnostics(analyzer, fileId);
+    const messages = diagnostics.map((d) => d.message);
+
+    // String-typed extension arguments also accept pointers (for buffers),
+    // but still reject other mismatches
+    const argumentTypeLines = diagnostics
+      .filter((d) => d.code === 'argument-type')
+      .map((d) => text.slice(0, d.start).split('\n').length);
+    const lineOf = (needle: string) =>
+      text.slice(0, text.indexOf(needle)).split('\n').length;
+    assert.ok(!argumentTypeLines.includes(lineOf('var with_pointer')));
+    assert.ok(argumentTypeLines.includes(lineOf('var with_number')));
+
     for (const name of [
       'ext_visible_function',
       'ext_hidden_function',

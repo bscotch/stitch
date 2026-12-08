@@ -60,7 +60,7 @@ export interface ExtensionInfo {
   functions: {
     name: string;
     externalName: string;
-    /** 1 for String, 2 for Real */
+    /** 1 for String (which also accepts pointers), 2 for Real */
     args: number[];
     returnType: number;
     help?: string;
