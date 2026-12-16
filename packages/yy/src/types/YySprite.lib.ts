@@ -1,5 +1,5 @@
 import { pointable } from '@bscotch/utility';
-import type { YySprite } from './YySprite.ts';
+import type { SpriteOrigin, YySprite } from './YySprite.ts';
 import { getYyResourceId, type PartialDeep } from './utility.ts';
 
 /** `SpriteBoundingBoxMode.FullImage` (not imported, since that'd be circular) */
@@ -77,4 +77,36 @@ export function resizeSprite(
   sprite.bbox_bottom = wasFull ? height - 1 : clamp(sprite.bbox_bottom, height);
   sprite.width = width;
   sprite.height = height;
+}
+
+/** One of GameMaker's nine origin presets: any `SpriteOrigin` but `Custom` */
+export type SpriteOriginPreset = Exclude<
+  SpriteOrigin,
+  typeof SpriteOrigin.Custom
+>;
+
+/**
+ * Where GameMaker puts a sprite's origin for one of its origin presets
+ * (`yy.origin`), as a position in pixels from the top-left of the sprite's
+ * frames. As in GameMaker, the right and bottom presets are one pixel past
+ * the frame's last column and row. For example, `BottomCenter` for a 32x48
+ * sprite is (16, 48).
+ *
+ * @param preset The origin preset (`SpriteOrigin.TopLeft` etc.)
+ * @param frameSize The size of the sprite's frames, in pixels (e.g. its yy's `width` and `height`)
+ * @returns The values for the sprite's `sequence.xorigin` and `sequence.yorigin`
+ */
+export function spriteOriginPresetPosition(
+  preset: SpriteOriginPreset,
+  frameSize: { width: number; height: number },
+): { x: number; y: number } {
+  if (!Number.isInteger(preset) || preset < 0 || preset > 8) {
+    throw new Error(`${preset} is not a sprite origin preset`);
+  }
+  // Presets are numbered left to right, then top to bottom
+  const column = preset % 3;
+  const row = Math.floor(preset / 3);
+  const xs = [0, Math.floor(frameSize.width / 2), frameSize.width];
+  const ys = [0, Math.floor(frameSize.height / 2), frameSize.height];
+  return { x: xs[column], y: ys[row] };
 }

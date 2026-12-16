@@ -11,6 +11,11 @@ export * from './types/YyScript.ts';
 export * from './types/YyShader.ts';
 export * from './types/YySound.ts';
 export * from './types/YySprite.ts';
-export { resizeSprite, type SpriteMask } from './types/YySprite.lib.ts';
+export {
+  resizeSprite,
+  spriteOriginPresetPosition,
+  type SpriteMask,
+  type SpriteOriginPreset,
+} from './types/YySprite.lib.ts';
 export * from './versioning.ts';
 export * from './Yy.ts';
