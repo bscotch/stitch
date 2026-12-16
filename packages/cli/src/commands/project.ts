@@ -27,6 +27,7 @@ import {
   projectOption,
   specOption,
   type Command,
+  type Options,
 } from '../command.ts';
 import {
   CliError,
@@ -491,16 +492,63 @@ const events: Command = {
 function reportCreated(
   project: GameMakerProject,
   json: unknown,
-  created: { asset?: string; files: string[] },
+  created: { asset?: string; files: string[]; folders?: string[] },
 ) {
   if (json) {
     printJson({
       asset: created.asset,
       files: created.files.map((f) => rel(project, f)),
+      ...(created.folders ? { createdFolders: created.folders } : {}),
     });
     return;
   }
+  // (On stderr, so stdout stays a list of files)
+  for (const folder of created.folders ?? []) {
+    console.error(`Created folder: ${folder}`);
+  }
   for (const file of created.files) console.log(rel(project, file));
+}
+
+const newFolderOption: Options = {
+  'new-folder': {
+    type: 'boolean',
+    description:
+      'Create a new top-level folder even if the path looks like it was meant to be in an existing folder.',
+  },
+};
+
+/**
+ * Create an asset, as asked for by a `create` command, and report it. Its
+ * path is refused if it would make a new top-level folder that was probably
+ * meant to be an existing folder (unless --new-folder is given).
+ */
+async function createAsset(
+  values: Record<string, unknown>,
+  assetPath: string,
+  create: (
+    project: GameMakerProject,
+  ) => Promise<{ asset: Asset; files?: string[] }>,
+): Promise<void> {
+  await changeProject(values, async (project) => {
+    const parts = assetPath.split(/[/\\]+/).filter(Boolean);
+    const [name, folder] = [parts.at(-1), parts.slice(0, -1)];
+    const suggestions = values['new-folder']
+      ? []
+      : project.suggestFolders(folder);
+    if (suggestions.length) {
+      const paths = suggestions.map((f) => `${f}/${name}`);
+      throw new CliError(
+        `There's no top-level "${folder[0]}" folder, so this would create one. Did you mean ${paths.length > 1 ? `one of: ${paths.join(', ')}` : paths[0]}? (Asset paths start at the top of the asset tree. To create the new top-level folder anyway, use --new-folder.)`,
+      );
+    }
+    const before = new Set(project.folders);
+    const { asset, files } = await create(project);
+    reportCreated(project, values.json, {
+      asset: asset.name,
+      files: files ?? (await assetFiles(asset)),
+      folders: project.folders.filter((f) => !before.has(f)),
+    });
+  });
 }
 
 export async function changeProject<T>(
@@ -522,18 +570,15 @@ const createScript: Command = {
   args: '<asset path>',
   summary: 'Create a script asset, and print its GML file.',
   description:
-    'The asset path is the folder in the asset tree, then the name: `Folder/Sub/scr_name`. Missing folders are created.',
-  options: { ...jsonOption, ...projectOption },
+    'The asset path is the folder in the asset tree, from the top, then the name: `Folder/Sub/scr_name`. Missing folders are created.',
+  options: { ...newFolderOption, ...jsonOption, ...projectOption },
   examples: [`${cliName} create script Systems/Inventory/Inventory`],
   async run({ positionals, values }) {
     const [assetPath] = positionals;
     if (!assetPath) throw new CliError('Give the asset path of the script.');
-    await changeProject(values, async (project) => {
+    await createAsset(values, assetPath, async (project) => {
       const asset = await project.createScript(assetPath);
-      reportCreated(project, values.json, {
-        asset: asset.name,
-        files: [...asset.gmlFiles],
-      });
+      return { asset, files: [...asset.gmlFiles] };
     });
   },
 };
@@ -543,7 +588,7 @@ const createObject: Command = {
   args: '<asset path>',
   summary: 'Create an object asset, and print its event files.',
   description:
-    'The asset path is the folder in the asset tree, then the name: `Folder/Sub/o_name`. Missing folders are created. Objects get a Create event, plus any given with --event.',
+    'The asset path is the folder in the asset tree, from the top, then the name: `Folder/Sub/o_name`. Missing folders are created. Objects get a Create event, plus any given with --event.',
   options: {
     parent: {
       type: 'string',
@@ -561,6 +606,7 @@ const createObject: Command = {
       placeholder: '<event>',
       description: `Another event to add, by label (\`Step\`) or file name (\`Step_0\`) (repeatable). See \`${cliName} events\`.`,
     },
+    ...newFolderOption,
     ...jsonOption,
     ...projectOption,
   },
@@ -570,7 +616,7 @@ const createObject: Command = {
   async run({ positionals, values }) {
     const [assetPath] = positionals;
     if (!assetPath) throw new CliError('Give the asset path of the object.');
-    await changeProject(values, async (project) => {
+    await createAsset(values, assetPath, async (project) => {
       const asset = await project.createObject(assetPath, {
         parent: values.parent as string | undefined,
         sprite: values.sprite as string | undefined,
@@ -578,10 +624,7 @@ const createObject: Command = {
       for (const event of (values.event as string[] | undefined) ?? []) {
         await project.createObjectEvent(asset, event);
       }
-      reportCreated(project, values.json, {
-        asset: asset.name,
-        files: asset.listEvents().map((e) => e.file),
-      });
+      return { asset, files: asset.listEvents().map((e) => e.file) };
     });
   },
 };
@@ -603,7 +646,7 @@ async function assetFiles(asset: Asset): Promise<string[]> {
 }
 
 const assetPathDescription =
-  'The asset path is the folder in the asset tree, then the name: `Folder/Sub/name`. Missing folders are created.';
+  'The asset path is the folder in the asset tree, from the top, then the name: `Folder/Sub/name`. Missing folders are created.';
 
 /** A command that creates an asset from a file, e.g. `create sprite` */
 function createFromFile(
@@ -627,6 +670,7 @@ function createFromFile(
         placeholder: '<file>',
         description: `The ${fileDescription} (relative to the working directory).`,
       },
+      ...newFolderOption,
       ...jsonOption,
       ...projectOption,
     },
@@ -638,13 +682,9 @@ function createFromFile(
       const file = path.resolve(values.from as string);
       if (!existsSync(file))
         throw new CliError(`${values.from} does not exist.`);
-      await changeProject(values, async (project) => {
-        const asset = await create(project, assetPath, file);
-        reportCreated(project, values.json, {
-          asset: asset.name,
-          files: await assetFiles(asset),
-        });
-      });
+      await createAsset(values, assetPath, async (project) => ({
+        asset: await create(project, assetPath, file),
+      }));
     },
   };
 }
@@ -677,6 +717,7 @@ const createRoom: Command = {
       description:
         'An object to put an instance of in the room, at (0, 0) (repeatable).',
     },
+    ...newFolderOption,
     ...jsonOption,
     ...projectOption,
   },
@@ -688,17 +729,14 @@ const createRoom: Command = {
     const [assetPath] = positionals;
     if (!assetPath) throw new CliError('Give the asset path of the room.');
     const objects = (values.instance as string[] | undefined) ?? [];
-    await changeProject(values, async (project) => {
+    await createAsset(values, assetPath, async (project) => {
       // Check the objects first, so a typo doesn't leave a half-made room
       for (const object of objects) project.requireAsset(object, 'objects');
       const asset = await project.createRoom(assetPath);
       for (const object of objects) {
         await project.addRoomInstance(asset, object);
       }
-      reportCreated(project, values.json, {
-        asset: asset.name,
-        files: await assetFiles(asset),
-      });
+      return { asset };
     });
   },
 };
@@ -709,18 +747,14 @@ const createShader: Command = {
   summary:
     "Create a shader with GameMaker's default (pass-through) vertex and fragment shaders, and print its files.",
   description: assetPathDescription,
-  options: { ...jsonOption, ...projectOption },
+  options: { ...newFolderOption, ...jsonOption, ...projectOption },
   examples: [`${cliName} create shader Shaders/sh_outline`],
   async run({ positionals, values }) {
     const [assetPath] = positionals;
     if (!assetPath) throw new CliError('Give the asset path of the shader.');
-    await changeProject(values, async (project) => {
-      const asset = await project.createShader(assetPath);
-      reportCreated(project, values.json, {
-        asset: asset.name,
-        files: await assetFiles(asset),
-      });
-    });
+    await createAsset(values, assetPath, async (project) => ({
+      asset: await project.createShader(assetPath),
+    }));
   },
 };
 

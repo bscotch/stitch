@@ -88,6 +88,62 @@ describe('stitch create', function () {
     ]);
   });
 
+  it('refuses paths that look like they were meant for existing folders', async function () {
+    const first = await stitch(
+      dir,
+      'create',
+      'script',
+      'Scripts/Gameplay/Compy/Compy',
+      '--json',
+    );
+    assert.equal(first.code, 0, first.stderr);
+    assert.deepEqual(JSON.parse(first.stdout).createdFolders, [
+      'Scripts/Gameplay',
+      'Scripts/Gameplay/Compy',
+    ]);
+
+    // Missing the top-level "Scripts" folder
+    const missed = await stitch(
+      dir,
+      'create',
+      'object',
+      'Gameplay/Compy/o_compy',
+    );
+    assert.notEqual(missed.code, 0);
+    assert.match(
+      missed.stderr,
+      /Did you mean Scripts\/Gameplay\/Compy\/o_compy\?/,
+    );
+    assert.match(missed.stderr, /--new-folder/);
+    await assert.rejects(fs.access(path.join(dir, 'objects/o_compy')));
+
+    // ... unless asked for
+    const forced = await stitch(
+      dir,
+      'create',
+      'object',
+      'Gameplay/Compy/o_compy',
+      '--new-folder',
+    );
+    assert.equal(forced.code, 0, forced.stderr);
+    assert.deepEqual(forced.stderr.trim().split('\n'), [
+      'Created folder: Gameplay',
+      'Created folder: Gameplay/Compy',
+    ]);
+    assert.equal(forced.stdout.trim(), 'objects/o_compy/Create_0.gml');
+
+    // Existing folders aren't reported as created
+    const again = await stitch(
+      dir,
+      'create',
+      'script',
+      'Scripts/Gameplay/Compy/CompyBark',
+      '--json',
+    );
+    assert.equal(again.code, 0, again.stderr);
+    assert.deepEqual(JSON.parse(again.stdout).createdFolders, []);
+  });
+
   it('creates rooms with instances', async function () {
     const missing = await stitch(
       dir,
