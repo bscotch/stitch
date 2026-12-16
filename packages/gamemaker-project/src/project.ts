@@ -26,6 +26,7 @@ import {
   type YyObject,
   type YypResourceId,
   type YyRoom,
+  type YyRoomInstanceLayer,
   type YySound,
   type YySprite,
 } from '@bscotch/yy';
@@ -33,6 +34,7 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
+  allRoomLayers,
   instanceLayers,
   type Asset,
   type AssetKind,
@@ -1062,37 +1064,57 @@ export class GameMakerProject extends ProjectState {
   /**
    * Add an instance of an object to a room, at the end of the creation
    * order. Returns the new instance's ID.
-   * @param options.layer The instance layer to add it to (default: the first one, created if needed)
+   * @param options.layer The instance layer to add it to (default: the first one). Created, above the room's other layers, if the room doesn't have it.
+   * @param options.creationCode GML for the instance's creation code (an empty string makes an empty creation code file).
    */
   async addRoomInstance(
     room: AssetRef<'rooms'>,
     object: AssetRef<'objects'>,
-    options?: { x?: number; y?: number; layer?: string },
+    options?: { x?: number; y?: number; layer?: string; creationCode?: string },
   ): Promise<string> {
     const target = this.requireAsset(room, 'rooms');
     const obj = this.requireAsset(object, 'objects');
     return await this.transaction(async (tx) => {
       const yy = await tx.yy(target);
-      const layers = instanceLayers(yy);
-      let layer = options?.layer
-        ? layers.find((l) => key(l.name) === key(options.layer!))
-        : layers[0];
-      if (!layer) {
-        layer = yyRoomInstanceLayerSchema.parse(
-          options?.layer ? { name: options.layer } : {},
+      const layers = allRoomLayers(yy);
+      let layer: YyRoomInstanceLayer | undefined;
+      if (options?.layer) {
+        const named = layers.find((l) => key(l.name) === key(options.layer!));
+        assert(
+          !named || named.resourceType === 'GMRInstanceLayer',
+          `Layer "${named?.name}" in ${target.name} is not an instance layer.`,
         );
+        layer = named as YyRoomInstanceLayer | undefined;
+      } else {
+        layer = instanceLayers(yy)[0];
+      }
+      if (!layer) {
+        // On top of the room's other layers, as GameMaker does
+        const depths = layers.map((l) => l.depth ?? 0);
+        layer = yyRoomInstanceLayerSchema.parse({
+          ...(options?.layer ? { name: options.layer } : {}),
+          depth: depths.length ? Math.min(...depths) - 100 : 0,
+        });
         yy.layers.unshift(layer);
       }
+      const hasCreationCode = options?.creationCode !== undefined;
       const instance = yyRoomInstanceSchema.parse({
         objectId: { ...obj.id },
         x: options?.x ?? 0,
         y: options?.y ?? 0,
+        hasCreationCode,
       });
       layer.instances.push(instance);
       yy.instanceCreationOrder.push({
         name: instance.name,
         path: target.id.path,
       });
+      if (hasCreationCode) {
+        await tx.writeFile(
+          path.join(target.dir, `InstanceCreationCode_${instance.name}.gml`),
+          options!.creationCode!,
+        );
+      }
       tx.stageYy(target.yyPath, target.kind, yy);
       return instance.name;
     });

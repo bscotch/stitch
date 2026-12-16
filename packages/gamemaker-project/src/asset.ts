@@ -302,21 +302,36 @@ export class Asset<K extends AssetKind = AssetKind> {
   }
 }
 
+/** A room layer of any kind, as far as finding layers needs */
+export interface RoomLayerInfo {
+  name: string;
+  resourceType: string;
+  depth?: number;
+}
+
 /**
- * List a room's instance layers, including those nested in layer folders.
+ * List all of a room's layers, including those nested in layer folders
+ * (and the folders themselves).
  */
-export function instanceLayers(room: YyRoom): YyRoomInstanceLayer[] {
-  const found: YyRoomInstanceLayer[] = [];
+export function allRoomLayers(room: YyRoom): RoomLayerInfo[] {
+  const found: RoomLayerInfo[] = [];
   const visit = (layers: unknown[] | null | undefined) => {
     for (const layer of layers || []) {
       if (!layer || typeof layer !== 'object') continue;
-      const l = layer as { resourceType?: string; layers?: unknown[] };
-      if (l.resourceType === 'GMRInstanceLayer') {
-        found.push(layer as YyRoomInstanceLayer);
-      }
-      visit(l.layers);
+      found.push(layer as RoomLayerInfo);
+      visit((layer as { layers?: unknown[] }).layers);
     }
   };
   visit(room.layers);
   return found;
+}
+
+/**
+ * List a room's instance layers, including those nested in layer folders.
+ */
+export function instanceLayers(room: YyRoom): YyRoomInstanceLayer[] {
+  return allRoomLayers(room).filter(
+    (l): l is RoomLayerInfo & YyRoomInstanceLayer =>
+      l.resourceType === 'GMRInstanceLayer',
+  );
 }

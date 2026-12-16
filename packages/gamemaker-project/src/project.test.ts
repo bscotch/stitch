@@ -636,6 +636,49 @@ describe('GameMakerProject', function () {
         before,
       );
     });
+
+    it('creates instance layers above the existing layers', async function () {
+      const project = await openSandbox();
+      const room = await project.createRoom('Rooms/rm_new');
+      // A new room has only a Background layer (depth 100)
+      const id = await project.addRoomInstance(room, 'o_object');
+      await project.addRoomInstance(room, 'o_object', { layer: 'UI' });
+      // Layer names are matched case-insensitively
+      await project.addRoomInstance(room, 'o_object', { layer: 'ui' });
+      const layers = room.yy.layers.map((l) => [l.name, l.depth]);
+      assert.deepEqual(layers, [
+        ['UI', -100],
+        ['Instances', 0],
+        ['Background', 100],
+      ]);
+      assert.deepEqual(
+        room.roomInstances.map((i) => [i.instanceId === id, i.layerName]),
+        [
+          [true, 'Instances'],
+          [false, 'UI'],
+          [false, 'UI'],
+        ],
+      );
+      await assert.rejects(
+        () =>
+          project.addRoomInstance(room, 'o_object', { layer: 'background' }),
+        /not an instance layer/,
+      );
+      await assertMatchesDisk(project, assert);
+    });
+
+    it('adds instances with creation code', async function () {
+      const project = await openSandbox();
+      const room = project.requireAsset('Room1', 'rooms');
+      const id = await project.addRoomInstance(room, 'o_object', {
+        creationCode: 'hp = 10;',
+      });
+      const file = room.roomInstances.at(-1)!.creationCodeFile!;
+      assert.equal(file, path.join(room.dir, `InstanceCreationCode_${id}.gml`));
+      assert.equal(await fs.readFile(file, 'utf8'), 'hp = 10;');
+      await project.removeRoomInstance(room, id);
+      assert.ok(!(await exists(file)));
+    });
   });
 
   describe('sprites', function () {
