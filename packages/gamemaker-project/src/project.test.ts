@@ -546,6 +546,30 @@ describe('GameMakerProject', function () {
   });
 
   describe('folders', function () {
+    it('suggests existing folders for paths that would make new top-level ones', async function () {
+      const project = await openSandbox();
+      await project.createFolder('Scripts/Gameplay/CompyObject');
+      await project.createFolder('Objects/Gameplay');
+      // The whole path ends an existing one
+      assert.deepEqual(project.suggestFolders('gameplay/compyobject'), [
+        'Scripts/Gameplay/CompyObject',
+      ]);
+      // Only its leading folders do
+      assert.deepEqual(project.suggestFolders('CompyObject/Barks'), [
+        'Scripts/Gameplay/CompyObject/Barks',
+      ]);
+      assert.deepEqual(project.suggestFolders(['Gameplay', 'New']), [
+        'Objects/Gameplay/New',
+        'Scripts/Gameplay/New',
+      ]);
+      // Paths starting at an existing top-level folder, or unlike any
+      // existing folder, are taken as given
+      assert.deepEqual(project.suggestFolders('Scripts/CompyObject'), []);
+      assert.deepEqual(project.suggestFolders('Scripts'), []);
+      assert.deepEqual(project.suggestFolders('Brand/New'), []);
+      assert.deepEqual(project.suggestFolders(''), []);
+    });
+
     it('creates, renames and deletes folders', async function () {
       const project = await openSandbox();
       await project.createFolder('A/B/C');

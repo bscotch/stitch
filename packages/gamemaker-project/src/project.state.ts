@@ -34,6 +34,7 @@ import {
   mapConcurrent,
   SerialQueue,
   sleep,
+  splitPath,
   toPosix,
 } from './util.ts';
 
@@ -262,6 +263,40 @@ export class ProjectState {
   /** The project's asset-tree folders, in POSIX form (`my/folder`) */
   get folders(): string[] {
     return this._yyp.Folders.map((f) => folderPathToPosix(f.folderPath));
+  }
+
+  /**
+   * Existing folders that a new asset-tree folder path was probably meant to
+   * be in. A path is taken to be relative to the root, so `Gameplay/Enemies`
+   * would create a new top-level `Gameplay` folder even if there's a
+   * `Scripts/Gameplay/Enemies`. If the path's first folder isn't a top-level
+   * folder, but its leading folders are the end of existing folder paths,
+   * this returns those paths with the rest of the given path added: here,
+   * `Scripts/Gameplay/Enemies`. Otherwise it returns nothing, including if
+   * the first folder is an existing top-level folder.
+   */
+  suggestFolders(folder: string | string[]): string[] {
+    const parts = splitPath(folder);
+    if (!parts.length) return [];
+    const existing = this.folders.map((f) => splitPath(f));
+    const isTopLevel = (f: string[]) =>
+      f.length === 1 && key(f[0]) === key(parts[0]);
+    if (existing.some(isTopLevel)) return [];
+    // The longest leading part of the path that ends existing folder paths
+    for (let length = parts.length; length > 0; length--) {
+      const leading = parts.slice(0, length).map(key);
+      const matches = existing.filter(
+        (f) =>
+          f.length > length &&
+          f.slice(-length).every((part, i) => key(part) === leading[i]),
+      );
+      if (matches.length) {
+        return matches
+          .map((f) => [...f, ...parts.slice(length)].join('/'))
+          .sort();
+      }
+    }
+    return [];
   }
 
   /** The project's "Included Files", as listed in the yyp */
