@@ -109,12 +109,13 @@ stitch create script Systems/Inventory
 stitch create object Enemies/o_bat --parent o_enemy --event Step --event "Draw GUI"
 stitch create sprite Enemies/sp_bat --from art/bat.png
 stitch create sound Audio/sfx_jump --from audio/jump.wav
-stitch create room Levels/rm_level_2
+stitch create room Levels/rm_level_2 --instance o_level_controller
 stitch create shader Shaders/sh_outline
 stitch object add-event o_bat "Alarm 0" Collision_o_wall
 stitch object set-parent o_bat o_enemy
 stitch object set-sprite o_bat sp_bat
 stitch object remove-event o_bat "Alarm 0"
+stitch room add-instance rm_level_2 o_bat --layer Enemies --x 320 --y 128
 ```
 
 `symbol --refs` lists every reference, including JSDoc mentions and `self`/`other` keywords, as `file:line:column` (1-based) followed by the line of code. The declaration, assignments and keywords are marked. With `--json`, each report gets a `refs` array of `{file, line, column, text, declaration?, write?, keyword?}`.

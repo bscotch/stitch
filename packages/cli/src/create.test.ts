@@ -87,4 +87,103 @@ describe('stitch create', function () {
       'shaders/sh_outline/sh_outline.vsh',
     ]);
   });
+
+  it('creates rooms with instances', async function () {
+    const missing = await stitch(
+      dir,
+      'create',
+      'room',
+      'rm_bad',
+      '--instance',
+      'o_nope',
+    );
+    assert.notEqual(missing.code, 0);
+    await assert.rejects(fs.access(path.join(dir, 'rooms/rm_bad')));
+
+    const room = await stitch(
+      dir,
+      'create',
+      'room',
+      'rm_init',
+      '--instance',
+      'o_object',
+      '--instance',
+      'o_parent',
+    );
+    assert.equal(room.code, 0, room.stderr);
+    const yy = await fs.readFile(
+      path.join(dir, 'rooms/rm_init/rm_init.yy'),
+      'utf8',
+    );
+    assert.match(yy, /"name":"Instances"/);
+    assert.match(yy, /"objectId":\{"name":"o_object"/);
+    assert.match(yy, /"objectId":\{"name":"o_parent"/);
+  });
+
+  it('adds instances to rooms', async function () {
+    const added = await stitch(
+      dir,
+      'room',
+      'add-instance',
+      'Room1',
+      'o_object',
+      '--layer',
+      'Doors',
+      '--x',
+      '32',
+      '--y=-8.5',
+      '--creation-code',
+      '--json',
+    );
+    assert.equal(added.code, 0, added.stderr);
+    const report = JSON.parse(added.stdout);
+    assert.match(report.instance, /^inst_/);
+    assert.deepEqual(
+      { ...report, instance: undefined },
+      {
+        room: 'Room1',
+        instance: undefined,
+        object: 'o_object',
+        layer: 'Doors',
+        x: 32,
+        y: -8.5,
+        creationCodeFile: `rooms/Room1/InstanceCreationCode_${report.instance}.gml`,
+      },
+    );
+    assert.equal(
+      await fs.readFile(path.join(dir, report.creationCodeFile), 'utf8'),
+      '',
+    );
+
+    // Plain output is the ID alone, without creation code
+    const plain = await stitch(
+      dir,
+      'room',
+      'add-instance',
+      'Room1',
+      'o_parent',
+    );
+    assert.equal(plain.code, 0, plain.stderr);
+    assert.match(plain.stdout.trim(), /^inst_[A-Za-z0-9]+$/);
+
+    const badX = await stitch(
+      dir,
+      'room',
+      'add-instance',
+      'Room1',
+      'o_object',
+      '--x',
+      'left',
+    );
+    assert.notEqual(badX.code, 0);
+    assert.match(badX.stderr, /--x must be a number/);
+    const badObject = await stitch(
+      dir,
+      'room',
+      'add-instance',
+      'Room1',
+      'Room1',
+    );
+    assert.notEqual(badObject.code, 0);
+  });
 });

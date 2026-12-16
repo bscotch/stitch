@@ -668,14 +668,33 @@ const createRoom: Command = {
   args: '<asset path>',
   summary:
     'Create an empty room (last in the room order), and print its files.',
-  description: assetPathDescription,
-  options: { ...jsonOption, ...projectOption },
-  examples: [`${cliName} create room Levels/rm_level_2`],
+  description: `${assetPathDescription} Rooms get a Background layer, plus an Instances layer for any objects given with --instance. Use \`${cliName} room add-instance\` to place instances elsewhere, or on other layers.`,
+  options: {
+    instance: {
+      type: 'string',
+      multiple: true,
+      placeholder: '<object>',
+      description:
+        'An object to put an instance of in the room, at (0, 0) (repeatable).',
+    },
+    ...jsonOption,
+    ...projectOption,
+  },
+  examples: [
+    `${cliName} create room Levels/rm_level_2`,
+    `${cliName} create room rm_init --instance o_game_controller`,
+  ],
   async run({ positionals, values }) {
     const [assetPath] = positionals;
     if (!assetPath) throw new CliError('Give the asset path of the room.');
+    const objects = (values.instance as string[] | undefined) ?? [];
     await changeProject(values, async (project) => {
+      // Check the objects first, so a typo doesn't leave a half-made room
+      for (const object of objects) project.requireAsset(object, 'objects');
       const asset = await project.createRoom(assetPath);
+      for (const object of objects) {
+        await project.addRoomInstance(asset, object);
+      }
       reportCreated(project, values.json, {
         asset: asset.name,
         files: await assetFiles(asset),
@@ -785,6 +804,85 @@ const setSprite: Command = {
   },
 };
 
+/** A number given as an option value */
+function numberOption(values: Record<string, unknown>, name: string) {
+  const value = values[name];
+  if (value === undefined) return undefined;
+  const number = Number(value);
+  if (value === '' || !Number.isFinite(number)) {
+    throw new CliError(`--${name} must be a number, not "${value}".`);
+  }
+  return number;
+}
+
+const addInstance: Command = {
+  name: 'room add-instance',
+  args: '<room> <object>',
+  summary:
+    "Put an instance of an object in a room (last in the room's instance creation order), and print its ID.",
+  description:
+    "The instance goes on the room's first instance layer, or the layer given with --layer. A missing layer is created above the room's other layers. With --creation-code, the instance gets an empty creation code file, whose path is printed after the ID.",
+  options: {
+    layer: {
+      type: 'string',
+      placeholder: '<layer>',
+      description: 'The instance layer to put it on.',
+    },
+    x: {
+      type: 'string',
+      placeholder: '<x>',
+      description: 'Default: 0. For a negative value, use `--x=-16`.',
+    },
+    y: {
+      type: 'string',
+      placeholder: '<y>',
+      description: 'Default: 0. For a negative value, use `--y=-16`.',
+    },
+    'creation-code': {
+      type: 'boolean',
+      description: 'Give the instance a creation code file.',
+    },
+    ...jsonOption,
+    ...projectOption,
+  },
+  examples: [
+    `${cliName} room add-instance rm_init o_game_controller`,
+    `${cliName} room add-instance rm_level_1 o_door --layer Doors --x 320 --y 128 --creation-code`,
+  ],
+  async run({ positionals, values }) {
+    const [room, object] = positionals;
+    if (!room || !object) throw new CliError('Give the room, then the object.');
+    const x = numberOption(values, 'x');
+    const y = numberOption(values, 'y');
+    await changeProject(values, async (project) => {
+      const asset = project.requireAsset(room, 'rooms');
+      const id = await project.addRoomInstance(asset, object, {
+        x,
+        y,
+        layer: values.layer as string | undefined,
+        creationCode: values['creation-code'] ? '' : undefined,
+      });
+      const instance = asset.roomInstances.find((i) => i.instanceId === id)!;
+      const file =
+        instance.creationCodeFile && rel(project, instance.creationCodeFile);
+      if (values.json) {
+        printJson({
+          room: asset.name,
+          instance: id,
+          object: instance.objectName,
+          layer: instance.layerName,
+          x: instance.x,
+          y: instance.y,
+          creationCodeFile: file,
+        });
+        return;
+      }
+      console.log(id);
+      if (file) console.log(file);
+    });
+  },
+};
+
 //#endregion
 
 export const projectCommands: Command[] = [
@@ -801,4 +899,5 @@ export const projectCommands: Command[] = [
   removeEvent,
   setParent,
   setSprite,
+  addInstance,
 ];
