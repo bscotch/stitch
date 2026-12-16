@@ -144,6 +144,40 @@ export function lex(text: string): LexResult {
     while (at < text.length && !isNewline(code(at))) at++;
     return at;
   };
+  /**
+   * GameMaker rejects a number followed directly by letters or digits
+   * (`1e30`, `2px`, `$FFg`), while splitting them into a number and an
+   * identifier would parse as two statements. Read them into the number
+   * token, report them, and return the token's new end.
+   */
+  const readNumberSuffix = (start: number, end: number) => {
+    if (!isIdentPart(code(end))) return end;
+    const suffixStart = end;
+    let at = scanWhile(text, end, isIdentPart);
+    // An exponent with a sign (`1e+30`) belongs to the number too
+    const isExponent = /^[eE]$/.test(text.slice(suffixStart, at));
+    const sign = code(at);
+    if (isExponent && (sign === 43 || sign === 45) && isDigit(code(at + 1))) {
+      at = scanWhile(text, at + 1, isDigit);
+    }
+    const literal = text.slice(start, at);
+    const exponent = literal.match(/^([\d_]*\.?[\d_]*)[eE]([+-]?\d+)$/);
+    let message = `Invalid number \`${literal}\`: a number can't be followed directly by letters or digits.`;
+    if (exponent) {
+      const mantissa = exponent[1].replace(/\.$/, '');
+      const power = `power(10, ${exponent[2].replace(/^\+/, '')})`;
+      const replacement =
+        Number(mantissa) === 1 ? power : `${mantissa} * ${power}`;
+      message = `GameMaker doesn't support exponent notation (\`${literal}\`). Write the number out, or use \`${replacement}\`.`;
+    }
+    error({
+      code: 'invalid-number',
+      message,
+      start,
+      end: at,
+    });
+    return at;
+  };
   const unknown = (start: number, end: number) => {
     const prev = tokens.at(-1);
     if (prev?.kind === 'unknown' && prev.end === start) {
@@ -231,6 +265,7 @@ export function lex(text: string): LexResult {
 
     if (isDigit(c) || (c === 46 /* . */ && isDigit(code(pos + 1)))) {
       pos = readNumber(text, pos);
+      pos = readNumberSuffix(start, pos);
       push('number', start, pos);
       continue;
     }
@@ -295,6 +330,7 @@ export function lex(text: string): LexResult {
           ) {
             pos++;
           }
+          pos = readNumberSuffix(start, pos);
           push('number', start, pos);
         } else {
           unknown(start, ++pos);
@@ -454,7 +490,11 @@ function readNumber(text: string, start: number): number {
   if (c === 48 /* 0 */ && (next === 'b' || next === 'B')) {
     const d = text.charCodeAt(start + 2);
     if (d === 48 || d === 49) {
-      return scanWhile(text, start + 2, (c) => c === 48 || c === 49 || c === 95);
+      return scanWhile(
+        text,
+        start + 2,
+        (c) => c === 48 || c === 49 || c === 95,
+      );
     }
   }
   const isDecimalPart = (c: number) => isDigit(c) || c === 95;

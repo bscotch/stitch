@@ -1,5 +1,6 @@
 export type SyntaxDiagnosticCode =
   | 'unexpected-character'
+  | 'invalid-number'
   | 'unterminated-string'
   | 'unterminated-template'
   | 'unterminated-comment'
