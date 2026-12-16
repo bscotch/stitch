@@ -1,5 +1,17 @@
 # @bscotch/gamemaker-project Changelog
 
+## 1.6.0 (2026-12-16)
+
+### Features
+
+- Added a `ProjectState.suggestFolders` method to check if a folder path is already a match to an existing one within a root folder, and if so suggests the existing folder, since this is a common kind of mistake.
+- A `GameMakerProject` now has a `setSpriteOrigin` method for setting a sprite's origin to a GameMaker preset or a custom coordinate.
+- Added support for including creation code when adding an instance to a room.
+
+### Fixes
+
+- Changed the "CleanUp" event name to "Clean Up" to better match all other event names, and added some fuzziness when looking up an event by name so that they're less sensitive to capitalization, spaces, and punctuation. This makes it easier to use programmatically or via the CLI without having to know *exactly* how to format an event name.
+
 ## 1.5.0 (2026-12-07)
 
 ### Features

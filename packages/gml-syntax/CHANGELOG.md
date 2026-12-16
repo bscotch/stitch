@@ -1,5 +1,11 @@
 # @bscotch/gml-syntax Changelog
 
+## 1.1.1 (2026-12-16)
+
+### Fixes
+
+- Invalid numbers like `1e30` are now properly flagged as being invalid.
+
 ## 1.1.0 (2026-11-23)
 
 ### Features

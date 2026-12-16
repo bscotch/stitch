@@ -1,5 +1,18 @@
 # @bscotch/stitch Changelog
 
+## 12.6.0 (2026-12-16)
+
+### Features
+
+- When creating assets via the CLI, if the folder path looks like it accidentally left out an existing root folder the command now errors unless explicitly told to create the new path (this prevents a common mistake of creating new root folders).
+- The CLI now supports `stitch sprite bounds` to get the bounding box for non-transparent parts of sprites, and  a `stitch sprite set-origin` command to set a sprite's origin to either a GameMaker preset or to a specific coordinate.
+- The CLI now supports adding object instances to rooms.
+
+### Fixes
+
+- Changed the "CleanUp" event name to "Clean Up" to better match all other event names, and added some fuzziness when looking up an event by name so that they're less sensitive to capitalization, spaces, and punctuation. This makes it easier to use programmatically or via the CLI without having to know *exactly* how to format an event name.
+- Renaming a Script now also renames its function/constructor that has the exact same name, if it has one.
+
 ## 12.5.0 (2026-12-08)
 
 ### Features

@@ -1,5 +1,11 @@
 # @bscotch/gml-parser Changelog
 
+## 3.3.2 (2026-12-16)
+
+### Fixes
+
+- Renaming a Script now also renames its function/constructor that has the exact same name, if it has one.
+
 ## 3.3.1 (2026-12-08)
 
 ### Fixes

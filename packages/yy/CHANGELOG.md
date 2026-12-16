@@ -1,5 +1,11 @@
 # @bscotch/yy Changelog
 
+## 3.2.0 (2026-12-16)
+
+### Features
+
+- Added a `spriteOriginPresetPosition` function to compute where an origin should be in a frame for a particular GameMaker preset option.
+
 ## 3.1.3 (2026-12-07)
 
 ### Fixes
