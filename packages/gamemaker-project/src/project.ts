@@ -12,6 +12,8 @@ import {
 } from '@bscotch/stitch-config';
 import {
   resizeSprite,
+  spriteOriginPresetPosition,
+  type SpriteOriginPreset,
   SoundChannel,
   SpriteOrigin,
   SpriteType,
@@ -59,6 +61,7 @@ import {
   type ObjectEvent,
 } from './objectEvents.ts';
 import { ProjectState, type GameMakerProjectOptions } from './project.state.ts';
+import { getOpaqueBounds, type PixelBox } from './spriteImages.ts';
 import { listReferencedPaths, referencesPath, replaceRefs } from './refs.ts';
 import { fshDefault, vshDefault } from './shaderDefaults.ts';
 import type {
@@ -1167,6 +1170,63 @@ export class GameMakerProject extends ProjectState {
   }
 
   // --- Sprites ---
+
+  /**
+   * Set a sprite's origin.
+   * @param origin Either one of GameMaker's origin presets (`SpriteOrigin.BottomCenter` etc.), which puts the origin where GameMaker does (see {@link spriteOriginPresetPosition}), or a position in whole pixels from the top-left of the sprite's frames (which can be outside the frames), making it a custom origin.
+   */
+  async setSpriteOrigin(
+    sprite: AssetRef<'sprites'>,
+    origin: SpriteOriginPreset | { x: number; y: number },
+  ): Promise<void> {
+    const target = this.requireAsset(sprite, 'sprites');
+    if (typeof origin === 'object') {
+      assert(
+        Number.isInteger(origin.x) && Number.isInteger(origin.y),
+        `A sprite's origin must be whole pixels, not (${origin.x}, ${origin.y})`,
+      );
+    } else {
+      // (For untyped callers)
+      assert(
+        (origin as SpriteOrigin) !== SpriteOrigin.Custom,
+        'Give a position for a custom origin',
+      );
+    }
+    await this.updateYy(target, (yy) => {
+      if (typeof origin === 'object') {
+        yy.origin = SpriteOrigin.Custom;
+        yy.sequence.xorigin = origin.x;
+        yy.sequence.yorigin = origin.y;
+      } else {
+        const position = spriteOriginPresetPosition(origin, yy);
+        yy.origin = origin;
+        yy.sequence.xorigin = position.x;
+        yy.sequence.yorigin = position.y;
+      }
+    });
+  }
+
+  /**
+   * For a (non-Spine) sprite, the bounds of each frame's opaque pixels, in
+   * frame order. A frame's bounds are `undefined` if it has no opaque pixels.
+   * @param alphaTolerance Pixels whose alpha (out of 255) is at most this are transparent.
+   */
+  async getSpriteFrameBounds(
+    sprite: AssetRef<'sprites'>,
+    alphaTolerance = 0,
+  ): Promise<{ frameId: string; file: string; bounds?: PixelBox }[]> {
+    const target = this.requireSpriteForFrames(sprite);
+    return await Promise.all(
+      target.frameIds.map(async (frameId, i) => {
+        const file = target.framePaths[i];
+        return {
+          frameId,
+          file,
+          bounds: await getOpaqueBounds(file, alphaTolerance),
+        };
+      }),
+    );
+  }
 
   /** Add PNG images as new frames at the end of a (non-Spine) sprite */
   async addSpriteFrames(

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { SpriteOrigin } from '@bscotch/yy';
 import { describe, it } from 'node:test';
 import { GameMakerProject } from './project.ts';
 import {
@@ -11,6 +12,7 @@ import {
   recordEvents,
   samplesDir,
 } from './test.lib.ts';
+import { getOpaqueBounds } from './spriteImages.ts';
 import { exists } from './util.ts';
 
 const samplePng = path.join(
@@ -703,6 +705,54 @@ describe('GameMakerProject', function () {
       await project.deleteSpriteFrames(sprite, [removed]);
       assert.ok(!sprite.frameIds.includes(removed));
       assert.ok(!(await exists(path.join(sprite.dir, `${removed}.png`))));
+    });
+
+    it('sets origins to presets or positions', async function () {
+      const project = await openSandbox();
+      const sprite = await project.createSprite('sp_origin', samplePng);
+      const { width, height } = sprite.yy;
+      await project.setSpriteOrigin(sprite, SpriteOrigin.BottomCenter);
+      let yy = await readYy(sprite.yyPath);
+      assert.deepEqual(
+        [yy.origin, yy.sequence.xorigin, yy.sequence.yorigin],
+        [SpriteOrigin.BottomCenter, Math.floor(width / 2), height],
+      );
+      await project.setSpriteOrigin(sprite, SpriteOrigin.TopRight);
+      yy = await readYy(sprite.yyPath);
+      assert.deepEqual(
+        [yy.origin, yy.sequence.xorigin, yy.sequence.yorigin],
+        [SpriteOrigin.TopRight, width, 0],
+      );
+      // Positions can be outside the frame
+      await project.setSpriteOrigin(sprite, { x: 3, y: -4 });
+      yy = await readYy(sprite.yyPath);
+      assert.deepEqual(
+        [yy.origin, yy.sequence.xorigin, yy.sequence.yorigin],
+        [SpriteOrigin.Custom, 3, -4],
+      );
+      await assert.rejects(
+        () => project.setSpriteOrigin(sprite, { x: 1.5, y: 0 }),
+        /whole pixels/,
+      );
+      await assert.rejects(
+        () =>
+          // (Not allowed by the types, but untyped callers could)
+          project.setSpriteOrigin(sprite, SpriteOrigin.Custom as never),
+        /position/,
+      );
+    });
+
+    it("finds the bounds of frames' opaque pixels", async function () {
+      const project = await openSandbox();
+      const sprite = await project.createSprite('sp_bounds', samplePng);
+      await project.addSpriteFrames(sprite, [samplePng]);
+      const expected = await getOpaqueBounds(samplePng);
+      assert.ok(expected);
+      const frames = await project.getSpriteFrameBounds(sprite);
+      assert.deepEqual(
+        frames.map((f) => [f.frameId, f.file, f.bounds]),
+        sprite.frameIds.map((id, i) => [id, sprite.framePaths[i], expected]),
+      );
     });
 
     it("writes yy files in the yyp's IDE version format, even when the yyp is unchanged", async function () {

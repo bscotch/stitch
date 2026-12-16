@@ -129,6 +129,9 @@ importers:
       '@bscotch/yy':
         specifier: workspace:*
         version: link:../yy
+      fast-png:
+        specifier: 8.0.0
+        version: 8.0.0
     devDependencies:
       typescript:
         specifier: 6.0.3

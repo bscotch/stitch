@@ -34,7 +34,8 @@
   },
   "dependencies": {
     "@bscotch/stitch-config": "workspace:*",
-    "@bscotch/yy": "workspace:*"
+    "@bscotch/yy": "workspace:*",
+    "fast-png": "8.0.0"
   },
   "devDependencies": {
     "typescript": "6.0.3"

@@ -33,6 +33,7 @@ export type {
 } from './project.state.ts';
 export { listReferencedPaths, referencesPath, replaceRefs } from './refs.ts';
 export * from './spine.ts';
+export { getOpaqueBounds, type PixelBox } from './spriteImages.ts';
 export {
   ProjectTransaction,
   type ParentRef,
