@@ -116,6 +116,8 @@ stitch object set-parent o_bat o_enemy
 stitch object set-sprite o_bat sp_bat
 stitch object remove-event o_bat "Alarm 0"
 stitch room add-instance rm_level_2 o_bat --layer Enemies --x 320 --y 128
+stitch sprite set-origin sp_bat --preset bottom-center  # ... or a position: sp_bat 16 45
+stitch sprite bounds sp_bat  # Where the opaque pixels are, per frame
 ```
 
 `symbol --refs` lists every reference, including JSDoc mentions and `self`/`other` keywords, as `file:line:column` (1-based) followed by the line of code. The declaration, assignments and keywords are marked. With `--json`, each report gets a `refs` array of `{file, line, column, text, declaration?, write?, keyword?}`.

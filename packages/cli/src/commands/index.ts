@@ -8,6 +8,7 @@ import { organizeCommands } from './organize.ts';
 import { projectCommands } from './project.ts';
 import { renameCommand } from './rename.ts';
 import { runCommands } from './run.ts';
+import { spriteCommands } from './sprite.ts';
 
 /** Every `stitch` command, in the order they're listed in help */
 export const commands: Command[] = [
@@ -15,6 +16,7 @@ export const commands: Command[] = [
   checkCommand,
   formatCommand,
   ...projectCommands,
+  ...spriteCommands,
   renameCommand,
   ...organizeCommands,
   functionsCommand,
