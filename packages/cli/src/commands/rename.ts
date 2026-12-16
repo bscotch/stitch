@@ -205,7 +205,9 @@ const rename: Command = {
     'Rename an asset or a symbol in code, and every reference to it, all at once.',
   description: [
     'What can be renamed:',
-    '  - Assets (their files, references in other assets, and code that uses them)',
+    '  - Assets (their files, references in other assets, and code that uses them).',
+    '    Scripts are renamed along with the function or constructor of the same',
+    '    name that they declare (if any).',
     '  - Functions, constructors, macros, enums and global variables, by name',
     '  - Members, as `Owner.member`: enum members (`Dir.up`), instance',
     '    variables (`o_player.hp`, including inherited ones) and struct',
@@ -263,6 +265,11 @@ const rename: Command = {
           : session.project.getAsset(name);
       if (asset) {
         kind = asset.kind.replace(/s$/, '');
+        // (Renamed along with the script)
+        const fn = asset.isKind('scripts')
+          ? session.queries.scriptFunction(asset.name)
+          : undefined;
+        if (fn) kind = `${kind} and ${fn.kind}`;
         result = await renameAsset(session, asset.name, newName, { dryRun });
       } else {
         const symbol = values.in

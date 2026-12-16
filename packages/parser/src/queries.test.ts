@@ -228,6 +228,31 @@ describe('Queries', function () {
     );
   });
 
+  it("renames a script's same-named function or constructor with it", async function () {
+    const p = await analyzeFiles({
+      'scripts/Compy/Compy': 'function Compy() constructor { bark = 1; }',
+      'scripts/Helpers/Helpers': 'function helper() { return new Compy(); }',
+      // Declares a function named after *another* script
+      'scripts/Other/Other': 'function Helpers() {}',
+      'objects/o_thing/Create_0': 'var c = new Compy(); var h = Helpers;',
+    });
+    assert.equal(p.queries.scriptFunction('Compy')?.kind, 'constructor');
+    const edits = p.queries.assetRenameEdits('Compy', 'Doggo');
+    assert.deepEqual(edits.map((e) => [e.file, e.oldText, e.newText]).sort(), [
+      ['objects/o_thing/Create_0', 'Compy', 'Doggo'],
+      ['scripts/Compy/Compy', 'Compy', 'Doggo'],
+      ['scripts/Helpers/Helpers', 'Compy', 'Doggo'],
+    ]);
+    // A same-named function declared somewhere else isn't the script's
+    assert.equal(p.queries.scriptFunction('Helpers'), undefined);
+    assert.deepEqual(p.queries.assetRenameEdits('Helpers', 'Utils'), []);
+    // The new name mustn't clash with the function's
+    assert.throws(
+      () => p.queries.assetRenameEdits('Compy', 'helper'),
+      /already exists/,
+    );
+  });
+
   it('finds rename candidates in a file by name', async function () {
     const file = 'scripts/Lib';
     const p = await analyzeFiles({

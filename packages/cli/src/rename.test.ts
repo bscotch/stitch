@@ -46,6 +46,37 @@ describe('stitch rename', function () {
     assert.deepEqual(JSON.parse(symbol.stdout)[0].object.ancestors, ['o_base']);
   });
 
+  it('renames scripts along with their same-named constructor', async function () {
+    const created = await stitch(dir, 'create', 'script', 'Scripts/Compy');
+    assert.equal(created.code, 0, created.stderr);
+    await fs.writeFile(
+      path.join(dir, 'scripts/Compy/Compy.gml'),
+      'function Compy() constructor {\n  bark = 1;\n}\n',
+    );
+    const user = await stitch(dir, 'create', 'script', 'Scripts/UsesCompy');
+    assert.equal(user.code, 0, user.stderr);
+    await fs.writeFile(
+      path.join(dir, 'scripts/UsesCompy/UsesCompy.gml'),
+      'var compy = new Compy();\n',
+    );
+
+    const run = await stitch(dir, 'rename', 'Compy', 'Doggo');
+    assert.equal(run.code, 0, run.stderr);
+    assert.deepEqual(run.stdout.trim().split('\n'), [
+      'scripts/Doggo/Doggo.gml:1:10',
+      'scripts/UsesCompy/UsesCompy.gml:1:17',
+    ]);
+    assert.match(
+      run.stderr,
+      /Renamed script and constructor "Compy" to "Doggo"/,
+    );
+    assert.match(await read('scripts/Doggo/Doggo.gml'), /^function Doggo\(\)/);
+    assert.equal(
+      await read('scripts/UsesCompy/UsesCompy.gml'),
+      'var compy = new Doggo();\n',
+    );
+  });
+
   it('renames functions and enum members everywhere', async function () {
     const fn = await stitch(dir, 'rename', 'global_function', 'gfun');
     assert.equal(fn.code, 0, fn.stderr);

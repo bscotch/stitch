@@ -508,11 +508,16 @@ export class GmlQueries {
   /**
    * The code edits for renaming an asset. (Its files must be renamed
    * separately, e.g. with `GameMakerProject.renameAsset`.) Throws if the new
-   * name is invalid, or already used by a global symbol. Assets that code
-   * can't refer to by name (scripts, extensions) need no edits.
+   * name is invalid, or already used by a global symbol.
+   *
+   * Code can't refer to scripts (or extensions) by name, but a script
+   * usually declares a function or constructor with its own name: that's
+   * renamed along with it. Other scripts need no edits.
    */
   assetRenameEdits(name: string, newName: string): TextEdit[] {
     assertValidNewName(newName);
+    const fn = this.scriptFunction(name);
+    if (fn) return this.symbolRenameEdits(fn, newName);
     const symbol = this.table.findMember(ids.globalShape, name);
     if (symbol?.kind !== 'asset') return [];
     const clash = this.table.findMember(ids.globalShape, newName);
@@ -520,6 +525,23 @@ export class GmlQueries {
       throw new Error(`"${newName}" already exists.`);
     }
     return this.editsForReferences(symbol, newName);
+  }
+
+  /**
+   * The function or constructor with the same name as a script, if the
+   * script declares it (as scripts usually do). It's renamed along with the
+   * script by {@link assetRenameEdits}.
+   */
+  scriptFunction(script: string): SymbolEntry | undefined {
+    const symbol = this.table.findMember(ids.globalShape, script);
+    if (symbol?.kind !== 'function' && symbol?.kind !== 'constructor') {
+      return undefined;
+    }
+    const file = symbol.def && this.analyzer.getFile(symbol.def.file)?.file;
+    const isDeclaredByScript =
+      file?.kind === 'script' &&
+      file.asset.toLowerCase() === script.toLowerCase();
+    return isDeclaredByScript ? symbol : undefined;
   }
 
   protected editsForReferences(
