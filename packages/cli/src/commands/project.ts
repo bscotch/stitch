@@ -7,6 +7,7 @@ import { cliName } from '../cliName.ts';
 import {
   GameMakerProjectError,
   objectEvents,
+  parseObjectEvent,
   type Asset,
   type AssetKind,
   type GameMakerProject,
@@ -604,7 +605,7 @@ const createObject: Command = {
       type: 'string',
       multiple: true,
       placeholder: '<event>',
-      description: `Another event to add, by label (\`Step\`) or file name (\`Step_0\`) (repeatable). See \`${cliName} events\`.`,
+      description: `Another event to add, by label (\`Step\`, \`Clean Up\`) or file name (\`Step_0\`) (repeatable). Labels ignore case, spaces and punctuation. See \`${cliName} events\`.`,
     },
     ...newFolderOption,
     ...jsonOption,
@@ -617,11 +618,15 @@ const createObject: Command = {
     const [assetPath] = positionals;
     if (!assetPath) throw new CliError('Give the asset path of the object.');
     await createAsset(values, assetPath, async (project) => {
+      // Check the events first, so a typo doesn't leave a half-made object
+      const events = ((values.event as string[] | undefined) ?? []).map(
+        parseObjectEvent,
+      );
       const asset = await project.createObject(assetPath, {
         parent: values.parent as string | undefined,
         sprite: values.sprite as string | undefined,
       });
-      for (const event of (values.event as string[] | undefined) ?? []) {
+      for (const event of events) {
         await project.createObjectEvent(asset, event);
       }
       return { asset, files: asset.listEvents().map((e) => e.file) };
@@ -762,7 +767,7 @@ const addEvent: Command = {
   name: 'object add-event',
   args: '<object> <events...>',
   summary: 'Add events to an object, and print their files.',
-  description: `Events are given by label (\`Step\`, \`Draw GUI\`, \`Alarm 0\`, \`Collision (o_wall)\`) or file name (\`Step_0\`, \`Collision_o_wall\`). See \`${cliName} events\`. Events the object already has are left as they are.`,
+  description: `Events are given by label (\`Step\`, \`Draw GUI\`, \`Alarm 0\`, \`Collision (o_wall)\`) or file name (\`Step_0\`, \`Collision_o_wall\`). Labels ignore case, spaces and punctuation. See \`${cliName} events\`. Events the object already has are left as they are.`,
   options: { ...jsonOption, ...projectOption },
   examples: [`${cliName} object add-event o_player Step "Draw GUI"`],
   async run({ positionals, values }) {
@@ -799,7 +804,7 @@ const removeEvent: Command = {
   name: 'object remove-event',
   args: '<object> <events...>',
   summary: 'Remove events from an object, deleting their files.',
-  description: `Events are given by label (\`Step\`, \`Draw GUI\`, \`Collision (o_wall)\`) or file name (\`Step_0\`, \`Collision_o_wall\`). See \`${cliName} events\`.`,
+  description: `Events are given by label (\`Step\`, \`Draw GUI\`, \`Collision (o_wall)\`) or file name (\`Step_0\`, \`Collision_o_wall\`). Labels ignore case, spaces and punctuation. See \`${cliName} events\`.`,
   options: { ...projectOption },
   examples: [`${cliName} object remove-event o_player "Alarm 0" Draw_64`],
   async run({ positionals, values }) {

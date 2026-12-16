@@ -56,8 +56,7 @@ import {
 } from './groups.ts';
 import {
   getEvent,
-  getEventFromFilename,
-  getEventFromLabel,
+  parseObjectEvent,
   type ObjectEvent,
 } from './objectEvents.ts';
 import { ProjectState, type GameMakerProjectOptions } from './project.state.ts';
@@ -1477,10 +1476,7 @@ function renameInOwnYy(
 }
 
 function resolveEvent(event: ObjectEvent | string): ObjectEvent {
-  if (typeof event !== 'string') return event;
-  const info = getEventFromFilename(event) || getEventFromLabel(event);
-  assert(info, `Unknown object event: ${event}`);
-  return info;
+  return typeof event === 'string' ? parseObjectEvent(event) : event;
 }
 
 function isSameEvent(

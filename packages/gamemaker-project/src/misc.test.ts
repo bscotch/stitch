@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import {
+  closestEventLabel,
   getEvent,
   getEventFromFilename,
   getEventFromLabel,
@@ -20,12 +21,46 @@ describe('Object events', function () {
     assert.equal(getEventFromLabel('User Event 15')?.name, 'Other_25');
   });
 
+  it('matches labels ignoring case, spaces and punctuation', function () {
+    for (const label of ['Clean Up', 'CleanUp', 'clean up', 'CLEAN_UP']) {
+      assert.equal(getEventFromLabel(label)?.name, 'CleanUp_0', label);
+    }
+    assert.equal(getEventFromFilename('CleanUp_0')?.label, 'Clean Up');
+    assert.equal(getEventFromLabel('draw gui')?.name, 'Draw_64');
+    assert.equal(getEventFromLabel('DrawGUIEnd')?.name, 'Draw_75');
+    assert.equal(getEventFromLabel('Pre Draw')?.name, 'Draw_76');
+    assert.equal(getEventFromLabel('Async HTTP')?.name, 'Other_62');
+    assert.equal(getEventFromLabel('async - save/load')?.name, 'Other_72');
+    assert.equal(getEventFromLabel('user event 1')?.name, 'Other_11');
+    assert.equal(getEventFromLabel('User Event 10')?.name, 'Other_20');
+    assert.equal(
+      getEventFromLabel('collision(o_wall)')?.name,
+      'Collision_o_wall',
+    );
+    assert.equal(getEventFromLabel('Clean Upp'), undefined);
+  });
+
+  it('suggests the closest label', function () {
+    assert.equal(closestEventLabel('Clean Upp'), 'Clean Up');
+    assert.equal(closestEventLabel('Destory'), 'Destroy');
+    assert.equal(closestEventLabel('drawgui begn'), 'Draw GUI Begin');
+    assert.equal(closestEventLabel('Room Strat'), 'Room Start');
+    assert.equal(closestEventLabel('Something else'), undefined);
+    assert.equal(closestEventLabel(''), undefined);
+  });
+
   it('supports events without a known label', function () {
     const keyPress = getEventFromFilename('KeyPress_32');
     assert.equal(keyPress?.eventType, 9);
     assert.equal(keyPress?.eventNum, 32);
     assert.equal(getEventFromFilename('Nonsense_1'), undefined);
     assert.equal(getEventFromFilename('Step_x'), undefined);
+    // Their generated labels work too
+    assert.equal(keyPress?.label, 'KeyPress 32');
+    assert.equal(getEventFromLabel('keypress 32')?.name, 'KeyPress_32');
+    assert.equal(getEventFromLabel('Step 1')?.label, 'Begin Step');
+    assert.equal(getEventFromLabel('Nonsense 1'), undefined);
+    assert.equal(getEventFromLabel('Collision 0'), undefined);
   });
 
   it('supports collision events', function () {

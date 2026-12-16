@@ -144,6 +144,37 @@ describe('stitch create', function () {
     assert.deepEqual(JSON.parse(again.stdout).createdFolders, []);
   });
 
+  it('checks object events before creating the object', async function () {
+    const bad = await stitch(
+      dir,
+      'create',
+      'object',
+      'o_events',
+      '--event',
+      'clean upp',
+    );
+    assert.notEqual(bad.code, 0);
+    assert.match(bad.stderr, /Did you mean "Clean Up"\?/);
+    await assert.rejects(fs.access(path.join(dir, 'objects/o_events')));
+
+    const good = await stitch(
+      dir,
+      'create',
+      'object',
+      'o_events',
+      '--event',
+      'Clean Up',
+      '--event',
+      'draw gui',
+    );
+    assert.equal(good.code, 0, good.stderr);
+    assert.deepEqual(good.stdout.trim().split('\n').sort(), [
+      'objects/o_events/CleanUp_0.gml',
+      'objects/o_events/Create_0.gml',
+      'objects/o_events/Draw_64.gml',
+    ]);
+  });
+
   it('creates rooms with instances', async function () {
     const missing = await stitch(
       dir,

@@ -3,6 +3,7 @@
  * (`eventType` + `eventNum`), the names of their GML files, and
  * human-friendly labels.
  */
+import { assert } from './util.ts';
 
 export interface ObjectEvent {
   /** Human-friendly name, e.g. `Draw GUI` */
@@ -62,7 +63,7 @@ function event(
 export const objectEvents: readonly ObjectEvent[] = Object.freeze([
   event('Create', 0, 0, 'main'),
   event('Destroy', 1, 0, 'cleanup'),
-  event('CleanUp', 12, 0, 'cleanup'),
+  event('Clean Up', 12, 0, 'cleanup'),
   event('Room Start', 7, 4, 'other'),
   event('Room End', 7, 5, 'other'),
   event('Game Start', 7, 2, 'other'),
@@ -108,7 +109,15 @@ export const objectEvents: readonly ObjectEvent[] = Object.freeze([
 ]);
 
 const byName = new Map(objectEvents.map((e) => [e.name.toLowerCase(), e]));
-const byLabel = new Map(objectEvents.map((e) => [e.label.toLowerCase(), e]));
+/**
+ * How labels are matched: ignoring case, spaces and punctuation, so that
+ * e.g. `Clean Up`, `cleanup` and `CLEAN_UP` are the same.
+ */
+function labelKey(label: string): string {
+  return label.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+const byLabel = new Map(objectEvents.map((e) => [labelKey(e.label), e]));
 
 /**
  * Get the event info for a given yy `eventType`/`eventNum`. Collision events
@@ -153,11 +162,76 @@ export function getEventFromFilename(
   return getEvent(typeIndex, Number(match.groups!.rest));
 }
 
-/** Get the event info from its human-friendly label */
+/**
+ * Get the event info from its human-friendly label, ignoring case, spaces
+ * and punctuation. Besides the labels of {@link objectEvents}, this accepts
+ * `Collision (<object>)`, and the generated labels of other events
+ * (`<type> <number>`, e.g. `Keyboard 37`).
+ */
 export function getEventFromLabel(label: string): ObjectEvent | undefined {
-  const collision = label.match(/^Collision \((?<name>.+)\)$/);
+  const collision = label.match(/^\s*collision\s*\(\s*(?<name>.+?)\s*\)\s*$/i);
   if (collision) return collisionEvent(collision.groups!.name);
-  return byLabel.get(label.toLowerCase());
+  const known = byLabel.get(labelKey(label));
+  if (known) return known;
+  const generated = label.match(/^\s*(?<type>[a-z]+)[\s_-]*(?<num>\d+)\s*$/i);
+  if (!generated) return undefined;
+  const typeIndex = eventTypeNames.findIndex(
+    (t) => t.toLowerCase() === generated.groups!.type.toLowerCase(),
+  );
+  if (typeIndex < 0 || typeIndex === COLLISION) return undefined;
+  return getEvent(typeIndex, Number(generated.groups!.num));
+}
+
+/**
+ * Get the event info from an event's GML file name (`Draw_64`) or label
+ * (`Draw GUI`, see {@link getEventFromLabel}).
+ * @throws {GameMakerProjectError} if it's neither, suggesting the closest label
+ */
+export function parseObjectEvent(event: string): ObjectEvent {
+  const info = getEventFromFilename(event) || getEventFromLabel(event);
+  if (!info) {
+    const suggestion = closestEventLabel(event);
+    assert(
+      false,
+      `Unknown object event "${event}".${suggestion ? ` Did you mean "${suggestion}"?` : ''} Give an event's label (e.g. "Draw GUI") or file name (e.g. "Draw_64").`,
+    );
+  }
+  return info;
+}
+
+/**
+ * The label of {@link objectEvents} that's most like the given (unknown)
+ * label, if any is close, to suggest instead.
+ */
+export function closestEventLabel(label: string): string | undefined {
+  const target = labelKey(label);
+  if (!target) return undefined;
+  let best: { label: string; distance: number } | undefined;
+  for (const event of objectEvents) {
+    const distance = editDistance(target, labelKey(event.label));
+    if (!best || distance < best.distance) {
+      best = { label: event.label, distance };
+    }
+  }
+  const allowed = Math.max(2, Math.floor(target.length / 3));
+  return best && best.distance <= allowed ? best.label : undefined;
+}
+
+/** The Levenshtein distance between two strings */
+function editDistance(a: string, b: string): number {
+  let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= b.length; j++) {
+      current[j] = Math.min(
+        previous[j] + 1,
+        current[j - 1] + 1,
+        previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    }
+    previous = current;
+  }
+  return previous[b.length];
 }
 
 function collisionEvent(objectName: string): ObjectEvent {
