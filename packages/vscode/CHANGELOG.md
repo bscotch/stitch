@@ -1,5 +1,11 @@
 # Stitch Changelog
 
+## 2.11.0 (2026-12-23)
+
+### Features
+
+- Stitch now logs details from Igor hooks when they error out.
+
 ## 2.10.0 (2026-12-08)
 
 ### Features

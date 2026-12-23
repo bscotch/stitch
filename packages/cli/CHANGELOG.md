@@ -1,5 +1,11 @@
 # @bscotch/stitch Changelog
 
+## 12.7.0 (2026-12-23)
+
+### Features
+
+- Stitch now logs details from Igor hooks when they error out.
+
 ## 12.6.0 (2026-12-16)
 
 ### Features

@@ -1,5 +1,11 @@
 # @bscotch/stitch-launcher Changelog
 
+## 3.5.0 (2026-12-23)
+
+### Features
+
+- Stitch now logs details from Igor hooks when they error out.
+
 ## 3.4.1 (2026-12-07)
 
 ### Fixes
