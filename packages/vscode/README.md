@@ -393,6 +393,10 @@ Check out Stitch settings to configure how your project is run. In particular:
 - `stitch.run.defaultCompiler`: Choose whether to use the VM or YYC compiler (defaults to "VM"). This will remain the default until you update your Target.
 - `stitch.run.inTerminal`: By default Stitch runs your project in a separate process and logs output in the Stitch Runner Panel. Set this to `true` to run commands in your VSCode terminal instead.
 
+#### 🪝 Running a script before each run
+
+Need to generate files or data first? Put a script named `pre_project_step.sh` (macOS/Linux) and/or `pre_project_step.bat` (Windows) next to your `.yyp`. It runs from the project folder before GameMaker loads the project, so its changes to code and assets are included in that same run. To cancel, exit with a non-zero code: Stitch reports the failure when using the [Runner Panel](#-stitch-runner-panel). GameMaker itself runs these scripts, so they also run when you use its IDE.
+
 #### ⚡ Stitch Runner Panel
 
 If you enable the Stitch Runner Panel (setting `stitch.run.inTerminal` to `false`), Stitch will run your project behind the scenes and output logs to the "Runner" panel in the Stitch sidebar. The advantages to doing this are that you can: (1) avoid some edge cases with the VSCode terminal, (2) get color highlighting, (3) enable clicking stack trace locations to open them in the code.

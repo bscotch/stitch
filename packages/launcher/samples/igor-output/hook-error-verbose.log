@@ -1,0 +1,28 @@
+/home/user/.local/share/GameMakerStudio2-Beta/Cache/runtimes/runtime-2026.100.0.1133/bin/igor/linux/x64/Igor --project=/home/user/my game/igor_test.yyp --user=/home/user/.config/GameMakerStudio2-Beta/unknownUser_unknownUserID --runtimePath=/home/user/.local/share/GameMakerStudio2-Beta/Cache/runtimes/runtime-2026.100.0.1133 --runtime=VM --verbose --cache=/home/user/.cache/stitch/igor/igor_test-d6e535b3/cache --temp=/home/user/.cache/stitch/igor/igor_test-d6e535b3/temp --of=/home/user/.cache/stitch/igor/igor_test-d6e535b3/out/igor_test.win --tf=/home/user/my game/igor_test.zip -- linux Run
+
+Options: /home/user/.local/share/GameMakerStudio2-Beta/Cache/runtimes/runtime-2026.100.0.1133/bin/platform_setting_defaults.json
+Options: /home/user/.config/GameMakerStudio2-Beta/unknownUser_unknownUserID/local_settings.json
+Setting up the Asset compiler
+/home/user/.local/share/GameMakerStudio2-Beta/Cache/runtimes/runtime-2026.100.0.1133/bin/assetcompiler/linux/x64/GMAssetCompiler.dll  /c /mv=1 /zpex /iv=0 /rv=0 /bv=0 /j=20  /gn="igor_test" /td="/home/user/.cache/stitch/igor/igor_test-d6e535b3/cache" /cd="/home/user/.cache/stitch/igor/igor_test-d6e535b3/cache" /rtp="/home/user/.local/share/GameMakerStudio2-Beta/Cache/runtimes/runtime-2026.100.0.1133" /zpuf="/home/user/.config/GameMakerStudio2-Beta/unknownUser_unknownUserID" /prefabs="" /projecttool=""   /m=linux /studio /tgt=128 /nodnd /cfg="Default" /o="/home/user/.cache/stitch/igor/igor_test-d6e535b3/out" /sh=True /optionsini="/home/user/.cache/stitch/igor/igor_test-d6e535b3/out/options.ini"  /cvm /baseproject="/home/user/.local/share/GameMakerStudio2-Beta/Cache/runtimes/runtime-2026.100.0.1133/BaseProject/BaseProject.yyp" "/home/user/my game/igor_test.yyp" /preprocess="/home/user/.cache/stitch/igor/igor_test-d6e535b3/cache"
+MACHINE TYPE = LINUX
+Found Project Format 2
+Core Resources : Info - +++ GMSC serialisation:  SUCCESSFUL LOAD AND LINK TIME: 197.547ms
+Success
+finished adding assets from /home/user/my game/igor_test.yyp.
+Release build
+Options: /home/user/.cache/stitch/igor/igor_test-d6e535b3/cache/PlatformOptions.json
+homedir : /home/user
+Options: /home/user/.cache/stitch/igor/igor_test-d6e535b3/cache/MainOptions.json
+Options: /home/user/.cache/stitch/igor/igor_test-d6e535b3/cache/ExtensionOptions.json
+PlatformOptions
+[Compile] Run asset compiler
+bash -l -c "! [[ -x '/home/user/my game/pre_build_step.sh' ]] && chmod +x '/home/user/my game/pre_build_step.sh'; exit 0"
+bash DONE (0)
+bash -l -c "[[ $(file '/home/user/my game/pre_build_step.sh') == *CRLF* ]] && sed -i -e 's/\r$//' '/home/user/my game/pre_build_step.sh'; exit 0"
+bash DONE (0)
+/home/user/my game/pre_build_step.sh 
+stdout detail
+my hook says: bad data
+/home/user/my game/pre_build_step.sh exited with non-zero status (3)
+
+Igor exited with code 1

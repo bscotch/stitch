@@ -1,0 +1,22 @@
+/home/user/.local/share/GameMakerStudio2-Beta/Cache/runtimes/runtime-2026.100.0.1133/bin/igor/linux/x64/Igor --project=/home/user/my game/igor_test.yyp --user=/home/user/.config/GameMakerStudio2-Beta/unknownUser_unknownUserID --runtimePath=/home/user/.local/share/GameMakerStudio2-Beta/Cache/runtimes/runtime-2026.100.0.1133 --runtime=VM --cache=/home/user/.cache/stitch/igor/igor_test-d6e535b3/cache --temp=/home/user/.cache/stitch/igor/igor_test-d6e535b3/temp --of=/home/user/.cache/stitch/igor/igor_test-d6e535b3/out/igor_test.win --tf=/home/user/my game/igor_test.zip -- linux Run
+
+Options: /home/user/.local/share/GameMakerStudio2-Beta/Cache/runtimes/runtime-2026.100.0.1133/bin/platform_setting_defaults.json
+Options: /home/user/.config/GameMakerStudio2-Beta/unknownUser_unknownUserID/local_settings.json
+Setting up the Asset compiler
+MACHINE TYPE = LINUX
+Found Project Format 2
+Core Resources : Info - +++ GMSC serialisation:  SUCCESSFUL LOAD AND LINK TIME: 199.9114ms
+Success
+finished adding assets from /home/user/my game/igor_test.yyp.
+Release build
+Options: /home/user/.cache/stitch/igor/igor_test-d6e535b3/cache/PlatformOptions.json
+homedir : /home/user
+Options: /home/user/.cache/stitch/igor/igor_test-d6e535b3/cache/MainOptions.json
+Options: /home/user/.cache/stitch/igor/igor_test-d6e535b3/cache/ExtensionOptions.json
+PlatformOptions
+[Compile] Run asset compiler
+my hook says: bad data
+stdout detail
+/home/user/my game/pre_build_step.sh exited with non-zero status (3)
+
+Igor exited with code 1

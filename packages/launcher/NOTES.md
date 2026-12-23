@@ -286,6 +286,14 @@ Tested with runtime 1133, using `--project --user --runtimePath --runtime=VM --c
   - **YYC:** Igor builds `<option_mac_output_dir>/GM_MAC/<project name>/<project name>.app` and runs `open -n -W -a <that app> --args -debugoutput "<dir>/debug.log" -output "<dir>/debug.log" -runTest`. `option_mac_output_dir` is a project option (`~/gamemakerstudio2` by default, and it can differ per config), and the `GM_MAC/` part comes from Igor.
   - The launcher's `stopIgorRunner(project)` stops only that project's games: VM Runners whose command line points into the project's Igor out dir, and executables inside `GM_MAC/<project name>/<project name>.app`, whatever the output dir. The VS Code extension's **Stop Runner** calls it on macOS.
 
+### Hooks (compiler batch files)
+
+Igor runs [scripts with specific names](https://manual.gamemaker.io/monthly/en/Settings/Runner_Details/Compiler_Batch_Files.htm) from the project's folder, and from its extensions' folders. With runtime 2026.100.0.1133 on Linux: **[experiment, 2026-12-23]**
+
+- **Only `pre_project_step` can change the GML of the same build.** Changes to existing included files are also picked up from `post_project_step`, `pre_run_step` and `pre_build_step`.
+- **Igor stops when a hook fails**, exiting with 1 after printing `<script> exited with non-zero status (<code>)`. The same message is used for some other failed processes, and for games.
+- **A hook's stdout and stderr both go to Igor's stdout**, in no particular order. Where they start is only marked (by a line with the script's path) with `--verbose`.
+
 ### How the IDE invokes Igor
 
 The IDE doesn't pass `--cache`, `--temp` or `--of`. It writes a deprecated "options" file and passes only that **[observed, `ui.log`]**:

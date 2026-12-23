@@ -53,6 +53,7 @@ export {
   type IgorProject,
 } from './lib/igor/projectRuntime.ts';
 export {
+  describeIgorHookError,
   formatIgorRunReport,
   summarizeIgorRun,
   type IgorRunReport,
@@ -84,6 +85,7 @@ export {
   splitAssetName,
   type IgorCodeLocation,
   type IgorCompileError,
+  type IgorHookError,
   type IgorOutputSummary,
   type IgorRuntimeError,
   type LineSplitterOptions,

@@ -191,6 +191,22 @@ Igor is inconsistent in how it numbers lines when reporting errors and in its ex
 
 ⚠ On macOS, Igor starts the game with `open`, so its output and runtime errors don't reach Stitch.
 
+#### Running a script before each build
+
+Need to generate files or data first? Put a script named `pre_project_step.sh` (macOS/Linux) and/or `pre_project_step.bat` (Windows) next to your `.yyp`. It runs from the project folder before GameMaker loads the project, so its changes to code and assets are included in that same build. To cancel, exit with a non-zero code: Stitch reports the failure and the script's output. GameMaker itself runs these scripts, so they also run when you use its IDE.
+
+For example, to run a Node script on every platform:
+
+```sh
+# pre_project_step.sh
+node scripts/prebuild.js
+```
+
+```bat
+:: pre_project_step.bat
+@node scripts\prebuild.js
+```
+
 ### Language server
 
 ```sh

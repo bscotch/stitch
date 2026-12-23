@@ -26,6 +26,7 @@ function result(
       runtime: { version: '2026.100.0.1' },
     } as IgorResult['command'],
     output: {
+      hookErrors: [],
       compileErrors: [],
       igorErrors: [],
       runtimeErrors: [],
@@ -96,6 +97,36 @@ describe('Summarizing Igor runs', () => {
     );
     assert.equal(aborted.success, true);
     assert.equal(aborted.stopped, true);
+  });
+
+  it('fails on hook errors, showing their output', async () => {
+    const report = await summarizeIgorRun(
+      result(
+        {
+          gameStarted: false,
+          hookErrors: [
+            {
+              hook: 'pre_project_step',
+              script: '/game/pre_project_step.sh',
+              exitCode: 3,
+              output: ['bad data'],
+            },
+          ],
+        },
+        { exitCode: 1, success: false },
+      ),
+      linux,
+    );
+    assert.equal(report.success, false);
+    assert.equal(
+      formatIgorRunReport(report),
+      [
+        'The pre_project_step hook failed (exit code 3):',
+        '  /game/pre_project_step.sh',
+        '    bad data',
+        "Failed. Igor's log: /tmp/igor.log",
+      ].join('\n'),
+    );
   });
 
   it('fails on compile and runtime errors', async () => {

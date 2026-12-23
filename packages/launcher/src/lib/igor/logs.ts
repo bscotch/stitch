@@ -148,7 +148,26 @@ export interface IgorRuntimeError {
   stack: IgorCodeLocation[];
 }
 
+/**
+ * A failed hook: one of GameMaker's "compiler batch files", which are
+ * scripts in the project's (or an extension's) folder that Igor runs at
+ * certain points. Igor stops when one exits with a non-zero code.
+ */
+export interface IgorHookError {
+  /** The hook's name, e.g. `pre_project_step` */
+  hook: string;
+  /** The path to the script */
+  script: string;
+  exitCode: number;
+  /**
+   * The last lines before the failure. Igor only says where a hook's output
+   * starts when it's verbose, so these can include some of Igor's own.
+   */
+  output: string[];
+}
+
 export interface IgorOutputSummary {
+  hookErrors: IgorHookError[];
   compileErrors: IgorCompileError[];
   /** Exceptions Igor itself threw (e.g. `System.ArgumentException: ...`) */
   igorErrors: string[];
@@ -172,17 +191,34 @@ const runtimeErrorStartPattern = /^(?:ERROR!!! :: #+|(?:FATAL )?ERROR in\b)/;
 const errorEventPattern = /^of\s+(.+?)(?: for object (\S+):)?$/;
 const errorObjectPattern = /^for object (\S+):$/;
 const separatorPattern = /^#{20,}$/;
+const hookScript = String.raw`((?:pre|post|remote)_[a-z]+(?:_step)?)\.(?:sh|bat)`;
+const hookErrorPattern = new RegExp(
+  String.raw`^"?(.*[\\/]${hookScript})"?\s+exited with non-zero status \((-?\d+)\)\s*$`,
+);
+/**
+ * The last thing Igor logs before running a hook: the script itself (only
+ * when verbose), or otherwise the end of some step of the build
+ */
+const beforeHookPattern = new RegExp(
+  String.raw`^(?:"?(?:/|[A-Za-z]:|\\\\).*[\\/]${hookScript}"?\s*$|Setting up the Asset compiler|\[Compile\] Run asset compiler|Stats : GMA :|Igor complete\.)`,
+);
+/** How many lines of a failed hook's output to keep */
+const maxHookOutputLines = 20;
 
 /**
  * Finds the errors in Igor's output, a line at a time, so that they can be
  * reported as they happen.
  */
 export class IgorOutputParser {
+  readonly hookErrors: IgorHookError[] = [];
   readonly compileErrors: IgorCompileError[] = [];
   readonly igorErrors: string[] = [];
   readonly runtimeErrors: IgorRuntimeError[] = [];
   gameStarted = false;
   gameExitCode: number | undefined;
+
+  /** The latest lines, in case they're from a hook that's about to fail */
+  protected hookOutput: string[] = [];
 
   protected current:
     | {
@@ -204,6 +240,8 @@ export class IgorOutputParser {
       // (A line that ends an error is also read as a line of its own)
       if (this.current) return;
     }
+    // (Hooks only run before the game does)
+    if (!this.gameStarted && this.hookError(line)) return finished;
     if (runtimeErrorStartPattern.test(line)) {
       this.current = {
         error: { message: '', stack: [] },
@@ -231,6 +269,27 @@ export class IgorOutputParser {
     return finished;
   }
 
+  /** Returns whether this line says that a hook failed */
+  protected hookError(line: string): boolean {
+    const match = line.match(hookErrorPattern);
+    if (match) {
+      this.hookErrors.push({
+        hook: match[2],
+        script: match[1],
+        exitCode: Number(match[3]),
+        output: this.hookOutput,
+      });
+      this.hookOutput = [];
+      return true;
+    }
+    if (beforeHookPattern.test(line)) this.hookOutput = [];
+    else if (line.trim()) {
+      this.hookOutput.push(line);
+      if (this.hookOutput.length > maxHookOutputLines) this.hookOutput.shift();
+    }
+    return false;
+  }
+
   protected compileError(line: string) {
     const match = line.match(compileErrorPattern);
     if (!match) return;
@@ -247,6 +306,7 @@ export class IgorOutputParser {
   end(): IgorOutputSummary {
     if (this.current) this.finishError();
     return {
+      hookErrors: this.hookErrors,
       compileErrors: this.compileErrors,
       igorErrors: this.igorErrors,
       runtimeErrors: this.runtimeErrors,

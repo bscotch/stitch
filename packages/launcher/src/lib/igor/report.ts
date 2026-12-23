@@ -5,7 +5,7 @@
 import type { GameMakerProject } from '@bscotch/gamemaker-project';
 import { getPlatformLayer, type OsName } from '../platform/index.ts';
 import { IgorLocationResolver } from './locations.ts';
-import type { IgorCodeLocation } from './logs.ts';
+import type { IgorCodeLocation, IgorHookError } from './logs.ts';
 import type { IgorResult } from './run.ts';
 
 export interface LocatedCodeLocation extends Partial<IgorCodeLocation> {
@@ -31,6 +31,8 @@ export interface IgorRunReport {
   stopped?: boolean;
   /** For `Run`, whether the game started (unknown on macOS) */
   gameStarted?: boolean;
+  /** Hooks (compiler batch files) that failed, which stops the build */
+  hookErrors: IgorHookError[];
   /** Exceptions Igor itself threw (it sometimes fails this way; try again) */
   igorErrors: string[];
   compileErrors: (LocatedCodeLocation & { message: string })[];
@@ -95,6 +97,7 @@ export async function summarizeIgorRun(
     !!output.gameExitCode || (tracksGame && !output.gameStarted && !stopped);
   return {
     success:
+      !output.hookErrors.length &&
       !compileErrors.length &&
       !runtimeErrors.length &&
       !gameFailed &&
@@ -108,6 +111,7 @@ export async function summarizeIgorRun(
     timedOut: result.timedOut || undefined,
     stopped: result.aborted || undefined,
     gameStarted: tracksGame ? output.gameStarted : undefined,
+    hookErrors: output.hookErrors,
     igorErrors: output.igorErrors,
     compileErrors,
     runtimeErrors,
@@ -123,6 +127,11 @@ function where(location: LocatedCodeLocation) {
   );
 }
 
+/** Describe a failed hook in a few words, without its output */
+export function describeIgorHookError(error: IgorHookError): string {
+  return `The ${error.hook} hook failed (exit code ${error.exitCode})`;
+}
+
 /**
  * Describe an Igor run for people: its errors (with stack traces), how it
  * ended, and where Igor's log is.
@@ -132,6 +141,10 @@ export function formatIgorRunReport(
   options: { gameTimeoutMs?: number } = {},
 ): string {
   const lines: string[] = [];
+  for (const e of report.hookErrors) {
+    lines.push(`${describeIgorHookError(e)}:`, `  ${e.script}`);
+    for (const line of e.output) lines.push(`    ${line}`);
+  }
   if (report.compileErrors.length) {
     lines.push(
       `${report.compileErrors.length} compile error${report.compileErrors.length === 1 ? '' : 's'}:`,
@@ -162,6 +175,7 @@ export function formatIgorRunReport(
   }
   if (
     report.gameStarted === false &&
+    !report.hookErrors.length &&
     !report.compileErrors.length &&
     !report.timedOut &&
     !report.stopped

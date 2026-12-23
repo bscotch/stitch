@@ -121,6 +121,55 @@ describe('Log references', () => {
   });
 });
 
+describe('Failed hooks', () => {
+  for (const name of ['hook-error.log', 'hook-error-verbose.log']) {
+    it(`finds them, with their output (${name})`, async () => {
+      const output = parseIgorOutput(await sample(name));
+      // (Igor doesn't keep the order of a hook's stdout and stderr)
+      for (const error of output.hookErrors) error.output.sort();
+      assert.deepEqual(output.hookErrors, [
+        {
+          hook: 'pre_build_step',
+          script: '/home/user/my game/pre_build_step.sh',
+          exitCode: 3,
+          output: ['my hook says: bad data', 'stdout detail'],
+        },
+      ]);
+      assert.deepEqual(output.compileErrors, []);
+      assert.equal(output.gameExitCode, undefined);
+    });
+  }
+
+  it('finds them on Windows, and for extensions', () => {
+    const script = String.raw`C:\My Game\extensions\Foo\post_textures.bat`;
+    const { hookErrors } = parseIgorOutput([
+      `${script} exited with non-zero status (-1)`,
+    ]);
+    assert.deepEqual(hookErrors, [
+      { hook: 'post_textures', script, exitCode: -1, output: [] },
+    ]);
+  });
+
+  it('only keeps the end of long output', () => {
+    const lines = Array.from({ length: 100 }, (_, i) => `line ${i}`);
+    const { hookErrors } = parseIgorOutput([
+      ...lines,
+      '/game/pre_run_step.sh exited with non-zero status (1)',
+    ]);
+    assert.deepEqual(hookErrors[0].output, lines.slice(-20));
+  });
+
+  it('ignores other failures', () => {
+    const output = parseIgorOutput([
+      '/bin/bash exited with non-zero status (2)',
+      'Run_Start',
+      '/game/game.AppImage exited with non-zero status (4)',
+    ]);
+    assert.deepEqual(output.hookErrors, []);
+    assert.equal(output.gameExitCode, 4);
+  });
+});
+
 describe('Igor output', () => {
   it('finds compile errors, with 1-based lines', async () => {
     const output = parseIgorOutput(await sample('compile-errors-script.log'));

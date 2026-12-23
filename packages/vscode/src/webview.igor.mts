@@ -1,6 +1,8 @@
 import type { Asset } from '@bscotch/gamemaker-project';
 import { globalNamesRequest } from '@bscotch/gml-language-server/protocol';
 import {
+  describeIgorHookError,
+  IgorOutputParser,
   LineSplitter,
   parseLogReference,
   splitAssetName,
@@ -21,7 +23,7 @@ import { StitchEvents, stitchEvents } from './events.mjs';
 import type { StitchProject } from './extension.project.mjs';
 import type { StitchWorkspace } from './extension.workspace.mjs';
 import { registerCommand } from './lib.mjs';
-import { logger } from './log.mjs';
+import { logger, showErrorMessage } from './log.mjs';
 import { LogBuffer } from './runnerLogs.mjs';
 import { assetMainFile } from './tree.items.mjs';
 import { WebviewHost } from './webviews.host.mjs';
@@ -324,11 +326,23 @@ export class StitchIgorView implements vscode.WebviewViewProvider {
 
     // A killed runner can still have output after the next one has started
     const isCurrent = () => this.session === session;
+    const parser = new IgorOutputParser();
     for (const kind of ['stdout', 'stderr'] as const) {
       const splitter = new LineSplitter();
       const addLogs = (messages: string[]) => {
         if (!isCurrent() || !messages.length) return;
-        for (const message of messages) session.logs.add(kind, message);
+        for (const message of messages) {
+          session.logs.add(kind, message);
+          // (Hooks only run before the game does)
+          if (parser.gameStarted) continue;
+          const failed = parser.hookErrors.length;
+          parser.push(message);
+          for (const error of parser.hookErrors.slice(failed)) {
+            void showErrorMessage(
+              `${describeIgorHookError(error)}. See the Runner panel for its output.`,
+            );
+          }
+        }
         this.scheduleFlush();
       };
       runner[kind].on('data', (data) => addLogs(splitter.push(data)));
